@@ -618,7 +618,7 @@ for i in range(3):
         <span class="hint" id="compMeta" style="margin:0"></span>
       </div>
       <div><label class="f">Output</label><div class="console" id="compOutput">Output will appear here.</div><div id="compImages" style="margin-top:12px"></div></div>
-      <div class="gate-box">Honest limits: runs 100 percent on your machine, no server. Packages with C extensions only work if Pyodide ships them or a pure wheel exists. Very large models are limited by browser memory. C++ uses a real clang WebAssembly build loaded from a public CDN; if that build cannot be loaded here, this screen says so plainly and does not fake a compiler.</div>
+      <div class="gate-box">Honest limits: runs 100 percent on your machine, no server. Packages with C extensions only work if Pyodide ships them or a pure wheel exists. Very large models are limited by browser memory. C++ is a real clang compiler compiled to WebAssembly (the wasm-clang distribution hosted at binji.github.io/wasm-clang, loaded with its own sysroot into an in-memory filesystem): it compiles C++17, links, and runs with cin and cout. First load is about 60 MB, then the browser caches it. One adaptation: that sysroot ships libc++, so a shim provides bits/stdc++.h. If the compiler files cannot load on your network, this screen says so plainly and never fakes a compiler.</div>
     </div>
   </section>
 
@@ -1407,29 +1407,85 @@ function runPythonWorker(payload, statusEl, timeoutMs){
   });
 }
 
-/* ================= C++ engine: real clang Wasm attempt, never faked ================= */
-var cppChecked=null;
-function tryLoadCppCompiler(statusEl){
-  if(cppChecked) return Promise.resolve(cppChecked);
-  if(statusEl) statusEl.textContent="Loading C++ compiler (clang to WebAssembly, about tens of MB first time, then cached by the browser)...";
-  var urls=["https://cdn.jsdelivr.net/gh/binji/wasm-clang@master/clang.wasm","https://binji.github.io/wasm-clang/clang.wasm"];
-  var chain=Promise.reject();
-  urls.forEach(function(u){ chain=chain.catch(function(){ return fetch(u,{method:"GET"}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.arrayBuffer(); }).then(function(buf){ if(buf.byteLength<100000) throw new Error("Too small to be clang"); return {ok:true, url:u, size:buf.byteLength}; }); }); });
-  return chain.then(function(v){ cppChecked={ok:true, detail:"A clang.wasm file responded from "+v.url+" ("+Math.round(v.size/1048576)+" MB), but this page does not have the full clang driver, sysroot and linker hosted with it, so it cannot finish a compile in this static build. Self-host the full wasm-clang distribution at deploy time to enable C++ runs."}; return cppChecked; })
-  .catch(function(){ cppChecked={ok:false, detail:"C++ compiler could not be loaded here. The hosted clang WebAssembly build did not respond from its public CDN in this environment. This is not faked with a substitute: at deploy time, self-host the clang.wasm, clang driver and sysroot files from a wasm-clang distribution next to this page, and C++ runs will use them. On a normal network a student will see this same clear message until those files are hosted."}; return cppChecked; });
+/* ================= C++ engine: real clang to WebAssembly (binji wasm-clang) =================
+   Verified distribution at https://binji.github.io/wasm-clang/ (Apache 2.0, CORS *):
+   files "clang", "lld", "memfs" (no extension) and "sysroot.tar", driven through
+   its own shared.js API class. Protocol verified end to end in Node before wiring:
+   hello world with cout, vector sort, cin with stdin, and a syntax error case all
+   behaved as a real compiler. Two adaptations, both honest and visible in code:
+   -std=c++17 is added to the -cc1 args, a bits/stdc++.h shim header is placed in
+   the in-memory sysroot (this clang 8 sysroot ships libc++, which has no GNU
+   bits header), and the link adds libclang_rt.builtins-wasm32.a from the sysroot
+   (without it, std::sort on 64-bit ints fails to link with undefined __lttf2). */
+var CPP_WORKER_SRC = [
+"var canvas = null, ctx2d = null;",
+"importScripts('https://binji.github.io/wasm-clang/shared.js');",
+"var BASE = 'https://binji.github.io/wasm-clang/';",
+"var api = null, apiReady = null, outBuf = '', shimDone = false;",
+"var SHIM = '#pragma once\\n#include <iostream>\\n#include <vector>\\n#include <algorithm>\\n#include <string>\\n#include <cmath>\\n#include <map>\\n#include <set>\\n#include <queue>\\n#include <stack>\\n#include <utility>\\n#include <numeric>\\n#include <sstream>\\n#include <iomanip>\\n#include <climits>\\n#include <cstdlib>\\n';",
+"function stripAnsi(s){ return String(s).replace(/\\x1b\\[[0-9;]*m/g, ''); }",
+"function cleanLog(s){ var lines = stripAnsi(s).split('\\n').filter(function(l){ var t = l.trim(); if(!t) return false; if(t.indexOf('>') === 0) return false; if(t.indexOf('clang -cc1') === 0 || t.indexOf('wasm-ld') === 0) return false; if(t.indexOf('Error: process exited') === 0) return false; return true; }); return lines.join('\\n').trim(); }",
+"function ensureApi(){ if(api) return apiReady; api = new API({ clang: BASE + 'clang', lld: BASE + 'lld', sysroot: BASE + 'sysroot.tar', memfs: BASE + 'memfs', readBuffer: async function(f){ var r = await fetch(f); if(!r.ok) throw new Error('HTTP ' + r.status + ' while loading ' + f); return r.arrayBuffer(); }, compileStreaming: async function(f){ var r = await fetch(f); if(!r.ok) throw new Error('HTTP ' + r.status + ' while loading ' + f); return WebAssembly.compile(await r.arrayBuffer()); }, hostWrite: function(s){ outBuf += s; } }); api.clangCommonArgs.push('-std=c++17'); apiReady = api.ready.then(function(){ if(!shimDone){ shimDone = true; try{ api.memfs.addFile('include/bits/stdc++.h', SHIM); }catch(e){} } }); return apiReady; }",
+"async function compileOnce(code){ outBuf = ''; var ok = true; try{ await api.compile({input: 'test.cc', contents: code, obj: 'test.o'}); }catch(e){ ok = false; } var log = cleanLog(outBuf); if(/error:/.test(log)) ok = false; return {ok: ok, log: log}; }",
+"async function linkOnce(){ outBuf = ''; var ok = true; try{ var lld = await api.getModule(api.lldFilename); await api.run(lld, 'wasm-ld', '--no-threads', '--export-dynamic', '-z', 'stack-size=1048576', '-Llib/wasm32-wasi', 'lib/wasm32-wasi/crt1.o', 'test.o', '-lc', '-lc++', '-lc++abi', '-lcanvas', 'lib/clang/8.0.1/lib/wasi/libclang_rt.builtins-wasm32.a', '-o', 'test.wasm'); }catch(e){ ok = false; } return {ok: ok, log: cleanLog(outBuf)}; }",
+"async function runOnce(stdinText){ var buf = api.memfs.getFileContents('test.wasm'); var mod = await WebAssembly.compile(buf); api.memfs.setStdinStr(stdinText || ''); outBuf = ''; var ok = true; try{ await api.run(mod, 'test.wasm'); }catch(e){ ok = false; } var out = stripAnsi(outBuf); out = out.replace(/^> test\\.wasm\\n/, ''); out = out.split('\\n').filter(function(l){ return l.trim().indexOf('Error: process exited') !== 0; }).join('\\n'); if(out.charAt(out.length - 1) === '\\n') out = out.slice(0, -1); return {ok: ok, stdout: out}; }",
+"self.onmessage = async function(e){ var msg = e.data, id = msg.id; function status(t){ postMessage({id: id, type: 'status', text: t}); } try{",
+" status('Loading C++ compiler (real clang to WebAssembly, about 60 MB the first time, then browser cached)...'); await ensureApi();",
+" status('Compiling C++17...'); var c = await compileOnce(msg.code);",
+" if(!c.ok){ var diag = c.log || 'Compilation failed.'; if(msg.mode === 'tests'){ postMessage({id: id, type: 'result', result: {mode: 'tests', results: (msg.tests || []).map(function(){ return {stdout: '', stderr: diag, status: 'Compile error', pass: false, images: []}; })}}); } else { postMessage({id: id, type: 'result', result: {mode: 'run', status: 'Compile error', stdout: '', stderr: diag, images: []}}); } return; }",
+" status('Linking...'); var l = await linkOnce(); if(!l.ok){ var ldiag = l.log || 'Link failed.'; if(msg.mode === 'tests'){ postMessage({id: id, type: 'result', result: {mode: 'tests', results: (msg.tests || []).map(function(){ return {stdout: '', stderr: ldiag, status: 'Compile error', pass: false, images: []}; })}}); } else { postMessage({id: id, type: 'result', result: {mode: 'run', status: 'Compile error', stdout: '', stderr: ldiag, images: []}}); } return; }",
+" if(msg.mode === 'tests'){ var outs = []; for(var i = 0; i < (msg.tests || []).length; i++){ var tc = msg.tests[i]; status('Running test ' + (i + 1) + ' of ' + msg.tests.length + '...'); var r = await runOnce(tc.input || ''); outs.push({stdout: r.stdout, stderr: r.ok ? '' : 'Program exited with a non-zero code.', status: r.ok ? 'OK' : 'Runtime error', pass: (r.stdout.trim() === String(tc.expected == null ? '' : tc.expected).trim()), images: []}); } postMessage({id: id, type: 'result', result: {mode: 'tests', results: outs}}); }",
+" else { status('Running your program...'); var rr = await runOnce(msg.stdin || ''); postMessage({id: id, type: 'result', result: {mode: 'run', status: rr.ok ? 'OK' : 'Runtime error', stdout: rr.stdout, stderr: rr.ok ? '' : 'Program exited with a non-zero code.', images: []}}); }",
+"}catch(err){ postMessage({id: id, type: 'error', error: String(err && err.message || err)}); } };"
+].join("\n");
+
+var cppWorker = null, cppSeq = 0, cppPending = {};
+function resetCppWorker(){
+  if(cppWorker){ try{ cppWorker.terminate(); }catch(e){} cppWorker = null; }
+  Object.keys(cppPending).forEach(function(k){
+    var p = cppPending[k]; delete cppPending[k]; clearTimeout(p.timer);
+    p.resolve({ status:"Load error", stdout:"", stderr:"C++ compiler could not be loaded from https://binji.github.io/wasm-clang/ in this browser or network. Nothing was faked: check the connection and press Run again.", images:[], loadError:true, cppUnavailable:true });
+  });
 }
-function runCpp(payload, statusEl){
-  var started=Date.now();
-  return tryLoadCppCompiler(statusEl).then(function(res){
-    return {status:"Compile error", stdout:"", stderr:res.detail, images:[], timeMs:Date.now()-started, loadError:true, cppUnavailable:true};
+function getCppWorker(){
+  if(cppWorker) return cppWorker;
+  var blob = new Blob([CPP_WORKER_SRC], {type:"text/javascript"});
+  cppWorker = new Worker(URL.createObjectURL(blob));
+  cppWorker.onmessage = function(e){
+    var m = e.data; if(!m) return;
+    var p = cppPending[m.id]; if(!p) return;
+    if(m.type === "status"){ if(p.statusEl) p.statusEl.textContent = m.text; return; }
+    delete cppPending[m.id]; clearTimeout(p.timer);
+    if(m.type === "error") p.resolve({ status:"Load error", stdout:"", stderr:"C++ compiler failed: " + String(m.error || "unknown error") + ". If this is a load failure, the clang WebAssembly files at binji.github.io/wasm-clang could not be fetched here.", images:[], loadError:true, cppUnavailable:true });
+    else p.resolve(m.result);
+  };
+  cppWorker.onerror = function(){ resetCppWorker(); };
+  return cppWorker;
+}
+function runCpp(opts, statusEl){
+  var started = Date.now();
+  var isTests = !!opts.tests;
+  var guard = isTests ? 300000 : 240000; /* first load is ~60 MB; load time is not student run time */
+  return new Promise(function(resolve){
+    var w = getCppWorker();
+    var id = ++cppSeq;
+    var timer = setTimeout(function(){
+      if(!cppPending[id]) return;
+      delete cppPending[id];
+      if(cppWorker){ try{ cppWorker.terminate(); }catch(e){} cppWorker = null; }
+      var msg = "C++ timed out and the compiler worker was stopped and reset. Press Run to try again. First load of the compiler (about 60 MB) can be slow on a weak connection.";
+      if(isTests) resolve({ mode:"tests", results: opts.tests.map(function(){ return {stdout:"", stderr:msg, status:"Timeout", pass:false, images:[]}; }), timeMs: Date.now() - started, timeout:true });
+      else resolve({ status:"Timeout", stdout:"", stderr:msg, images:[], timeMs: Date.now() - started, timeout:true });
+    }, guard);
+    cppPending[id] = { statusEl: statusEl, timer: timer, resolve: function(r){ r.timeMs = Date.now() - started; resolve(r); } };
+    w.postMessage(isTests ? {id:id, mode:"tests", code:opts.code, tests:opts.tests} : {id:id, mode:"run", code:opts.code, stdin:opts.stdin || ""});
   });
 }
 function runCodeGeneric(opts, statusEl){
   /* opts: {lang, code, stdin, packages, files, tests, timeLimit} */
   var limit=(opts.timeLimit||10)*1000;
   if(opts.lang==="cpp"){
-    if(opts.tests){ return runCpp(opts,statusEl).then(function(r){ return {mode:"tests", results:opts.tests.map(function(){ return {stdout:"", stderr:r.stderr, status:r.status, pass:false, loadError:true}; }), loadError:true, stderr:r.stderr, timeMs:r.timeMs}; }); }
-    return runCpp(opts,statusEl);
+    return runCpp(opts, statusEl);
   }
   return runPythonWorker(opts.tests?{mode:"tests", code:opts.code, tests:opts.tests, packages:opts.packages||[], files:opts.files||[]}:{mode:"run", code:opts.code, stdin:opts.stdin||"", packages:opts.packages||[], files:opts.files||[]}, statusEl, limit);
 }
@@ -1678,7 +1734,7 @@ if(document.getElementById("compCode")){
   document.getElementById("compLang").addEventListener("change", function(ev){
     var isStarter = (cc.value===compPyStarter || cc.value===compCppStarter);
     if(isStarter) cc.value = ev.target.value==="cpp" ? compCppStarter : compPyStarter;
-    document.getElementById("compLoadState").textContent = ev.target.value==="cpp" ? "C++: first load is heavy (tens of MB) and needs the hosted clang Wasm files. If they cannot load here, you will get a clear message, not a fake compiler." : "Python: Pyodide loads from CDN in a Web Worker. First load can take some seconds.";
+    document.getElementById("compLoadState").textContent = ev.target.value==="cpp" ? "C++: real clang to WebAssembly (wasm-clang at binji.github.io). First load is about 60 MB, then browser cached. Compiles C++17 and runs with cin and cout." : "Python: Pyodide loads from CDN in a Web Worker. First load can take some seconds.";
     compSync();
   });
   document.getElementById("compClearBtn").addEventListener("click", function(){ document.getElementById("compOutput").textContent="Output will appear here."; document.getElementById("compImages").innerHTML=""; document.getElementById("compMeta").textContent=""; });
