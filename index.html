@@ -1,0 +1,1732 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>Secure Exam Portal Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    color-scheme:light;
+    --bg:#ffffff; --sidebar:#f7f7f5; --surface:#ffffff; --surface2:#f7f7f5; --hover:#f1f0ec;
+    --ink:#37352f; --ink-strong:#1d1c1a; --body2:#4a4844; --muted:#787774;
+    --line:#e9e7e2; --line-strong:#dcd9d2;
+    --accent:#4f7a6b; --accent-dark:#3e6355; --accent-soft:#edf3f0;
+    --warn-bg:#fbf3db; --warn-ink:#7a5c14; --warn-line:#eee0b5;
+    --danger:#b04a41; --danger-bg:#fbeeec; --danger-line:#f0cdc9;
+    --ok:#43705a; --ok-bg:#eaf3ee; --ok-line:#c4ddd0;
+    --radius:11px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);display:flex;align-items:stretch;
+    font-family:"Inter",-apple-system,"Segoe UI",system-ui,Roboto,Helvetica,Arial,sans-serif;
+    font-size:15.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  button,[role="button"],select,input:not([type="checkbox"]),textarea{font:inherit}
+  button,[role="button"],select,summary{cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+  ::selection{background:var(--accent-soft)}
+
+  /* ============ App shell: Notion style sidebar ============ */
+  .sidebar{width:246px;flex:none;background:var(--sidebar);border-right:1px solid var(--line);
+    position:sticky;top:0;height:100vh;height:100dvh;padding:14px 12px;display:flex;flex-direction:column}
+  .ws{display:flex;gap:10px;align-items:center;padding:4px 8px 10px}
+  .ws-mark{width:27px;height:27px;flex:none;border-radius:7px;background:var(--accent);color:#fff;
+    display:grid;place-items:center;font-size:13px;font-weight:700}
+  .ws-name{font-weight:650;font-size:14px;color:var(--ink-strong);line-height:1.25}
+  .ws-sub{color:var(--muted);font-size:12px;line-height:1.3}
+  .side-label{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--muted);padding:12px 9px 5px}
+  .sidenav{display:flex;flex-direction:column;gap:1px}
+  .navitem{display:flex;gap:9px;align-items:center;width:100%;text-align:left;
+    padding:7px 9px;min-height:34px;border:none;border-radius:7px;background:transparent;
+    font-size:14px;font-weight:500;color:var(--body2);transition:background 150ms ease,color 150ms ease}
+  .navitem svg{flex:none;color:var(--muted)}
+  .navitem:hover{background:var(--hover)}
+  .navitem.active{background:#e9e7e1;color:var(--ink-strong);font-weight:600}
+  .navitem.active svg{color:var(--accent-dark)}
+  .side-foot{margin-top:auto;padding:10px 9px 2px;color:var(--muted);font-size:12px;line-height:1.55;
+    border-top:1px solid var(--line)}
+  .main{flex:1;min-width:0}
+  .content{padding:44px 48px 72px}
+  body.exam-mode .sidebar,body.exam-mode footer{display:none}
+  body.exam-mode .content{padding-top:22px}
+
+  /* ============ Views + type ============ */
+  .view{display:none;max-width:920px;margin:0 auto}
+  .view.active{display:block}
+  #view-exam{max-width:1020px}
+  h1{font-size:31px;line-height:1.2;margin:0 0 10px;font-weight:700;letter-spacing:-.02em;color:var(--ink-strong)}
+  h2{font-size:17.5px;margin:0 0 8px;font-weight:650;letter-spacing:-.01em;color:var(--ink-strong)}
+  h3{font-size:15px;margin:0 0 6px;font-weight:650;color:var(--ink-strong)}
+  p.lede{color:var(--muted);font-size:16px;max-width:62ch;margin:0 0 26px;line-height:1.6}
+  .seclabel{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .muted{color:var(--muted)} .small{font-size:13.5px}
+  .hint{color:var(--muted);font-size:13.5px;margin-top:6px;line-height:1.5}
+  .rules{margin:8px 0;padding-left:19px}
+  .rules li{margin:6px 0;color:var(--body2);font-size:14.5px;line-height:1.55}
+
+  /* ============ Buttons ============ */
+  .btn{appearance:none;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);
+    min-height:38px;padding:0 15px;border-radius:8px;font-weight:550;font-size:14.5px;text-decoration:none;
+    display:inline-flex;align-items:center;gap:7px;justify-content:center;
+    transition:background 150ms ease,border-color 150ms ease}
+  .btn:hover{background:var(--surface2);border-color:var(--line-strong)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;min-height:40px;padding:0 18px}
+  .btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+  .btn.danger{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger)}
+  .btn.small{min-height:32px;height:32px;padding:0 11px;font-size:13.5px;border-radius:7px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn.linklike{background:none;border:none;color:var(--accent-dark);padding:0;min-height:34px;
+    font-weight:600;justify-content:flex-start}
+  .btn.linklike:hover{background:none;text-decoration:underline}
+
+  /* ============ Surfaces ============ */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+  .chip{display:inline-block;background:var(--accent-soft);color:var(--accent-dark);
+    border-radius:999px;padding:2px 10px;font-weight:600;font-size:12.5px}
+  .code-chip{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;
+    background:var(--surface2);border:1px solid var(--line-strong);border-radius:6px;padding:2px 9px;font-weight:600;color:var(--ink-strong)}
+  .pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;
+    font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--surface2);color:var(--muted)}
+  .pill.good{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-line)}
+  .pill.bad{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-line)}
+  .pill.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-line)}
+  .msg{border-radius:9px;padding:11px 14px;margin:12px 0;font-weight:550;font-size:14px;border:1px solid var(--line);background:var(--surface2)}
+  .msg.err{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-line)}
+  .msg.good{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-line)}
+  .msg.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-line)}
+  .inline-error{display:none;color:var(--danger);font-size:13.5px;font-weight:550;margin:2px 0 10px;line-height:1.5}
+  .inline-note{color:var(--muted);font-size:13.5px;margin:8px 0 0;line-height:1.5}
+  .livebar{color:var(--muted);font-size:13.5px;line-height:1.6;border-top:1px solid var(--line);
+    padding-top:16px;margin-top:36px}
+  .livebar strong{font-weight:600;color:var(--ink)}
+  #mobileWarn{display:none;color:var(--muted);font-size:13.5px;margin:0 0 14px}
+  @media (max-width:760px){#mobileWarn{display:block}}
+
+  /* ============ Home: Notion page feel ============ */
+  .entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:6px}
+  @media (max-width:760px){.entry-grid{grid-template-columns:1fr}}
+  .entry{border:1px solid var(--line);border-radius:12px;padding:22px;background:var(--surface);
+    transition:background 150ms ease,border-color 150ms ease}
+  .entry:hover{background:#fbfbfa;border-color:var(--line-strong)}
+  .entry-icon{width:36px;height:36px;border-radius:9px;background:var(--accent-soft);color:var(--accent-dark);
+    display:grid;place-items:center;margin-bottom:14px}
+  .entry h2{font-size:17px;margin-bottom:5px}
+  .entry p{color:var(--muted);font-size:14.5px;margin:0 0 8px;line-height:1.55}
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:30px}
+  @media (max-width:760px){.features{grid-template-columns:1fr}}
+  .feature{display:flex;gap:11px;align-items:flex-start}
+  .feature-icon{width:30px;height:30px;flex:none;border-radius:8px;background:var(--surface2);
+    border:1px solid var(--line);color:var(--accent-dark);display:grid;place-items:center}
+  .feature b{display:block;font-size:14.5px;font-weight:600;color:var(--ink-strong)}
+  .feature span{color:var(--muted);font-size:13.5px;line-height:1.5}
+  .doc-section{margin-top:38px}
+  .doc-section p{color:var(--body2);font-size:15px;line-height:1.65;max-width:68ch}
+
+  /* ============ Forms ============ */
+  .narrow{max-width:480px}
+  label.f{display:block;font-weight:600;font-size:14px;margin:18px 0 6px;color:var(--ink-strong)}
+  input[type="text"],input[type="password"],input[type="number"],select,textarea{
+    width:100%;padding:10px 12px;border:1px solid var(--line-strong);border-radius:8px;
+    background:var(--surface);color:var(--ink);font-size:15px;transition:border-color 150ms ease}
+  input[type="text"]:focus,input[type="password"]:focus,input[type="number"]:focus,select:focus,textarea:focus{
+    border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+  textarea{resize:vertical;line-height:1.55}
+  .checkline{display:flex;gap:11px;align-items:flex-start;background:var(--surface2);
+    border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin:14px 0;cursor:pointer;font-size:14.5px;line-height:1.55}
+  .checkline input{width:19px;height:19px;margin-top:2px;flex:none;accent-color:var(--accent)}
+
+  /* ============ System check ============ */
+  .checkgrid{display:grid;grid-template-columns:340px 1fr;gap:34px;align-items:start}
+  @media (max-width:860px){.checkgrid{grid-template-columns:1fr}}
+  video.cam{width:100%;aspect-ratio:4/3;background:#efeeea;border-radius:11px;object-fit:cover;display:block}
+  .cam-frame{border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--surface)}
+  .checkrow{display:flex;gap:10px;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)}
+  .checkrow:last-of-type{border-bottom:none}
+  .checkrow-label{font-weight:600;font-size:14.5px;color:var(--ink-strong)}
+  .checkrow-status{margin-left:auto;text-align:right;color:var(--muted);font-size:13.5px;max-width:56%;line-height:1.45}
+  .statusline{display:flex;gap:9px;align-items:center;margin:12px 0;font-weight:550;font-size:14px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+  .dot.ok{background:var(--ok)} .dot.bad{background:var(--danger)} .dot.wait{background:#c9ae62}
+  .check-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+
+  /* ============ Exam: Linear focus, fixed geometry ============ */
+  .exam-shell{max-width:1000px;margin:0 auto}
+  .exam-header{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    height:52px;min-height:52px;border-bottom:1px solid var(--line);padding:0 2px}
+  .exam-header-left{min-width:0;flex:1 1 auto}
+  .exam-title{font-weight:600;font-size:14px;color:var(--ink-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .exam-who-line{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .exam-header-mid{flex:none;text-align:center}
+  .exam-header-mid .chip{background:none;color:var(--muted);font-weight:550;font-size:13px;padding:0}
+  .exam-header-right{display:flex;align-items:center;gap:9px;flex:none}
+  .status-pill{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    width:118px;min-width:118px;height:28px;border:1px solid var(--line);border-radius:999px;
+    background:var(--surface);font-size:12.5px;font-weight:600;color:var(--body2);flex:none}
+  .timer{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;
+    font-size:14px;font-weight:700;width:74px;min-width:74px;height:30px;color:var(--ink-strong);
+    display:inline-flex;align-items:center;justify-content:center;
+    background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:0}
+  .timer.low{color:var(--danger);border-color:var(--danger-line);background:var(--danger-bg)}
+  .fs-reserve{height:46px;min-height:46px;display:flex;align-items:center}
+  .fs-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+    background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);
+    border-radius:9px;padding:5px 6px 5px 14px;font-weight:550;font-size:13.5px}
+  .fs-bar[hidden]{display:none}
+  .exam-layout{display:grid;grid-template-columns:minmax(0,680px) 228px;gap:30px;align-items:start;justify-content:center}
+  .question-card{display:flex;flex-direction:column;min-height:560px;
+    border:1px solid var(--line);border-radius:12px;padding:26px 28px;background:var(--surface)}
+  .reserved-note{height:24px;min-height:24px;font-size:13px;color:var(--muted);font-weight:550;
+    display:flex;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .progress{height:3px;background:var(--hover);border-radius:99px;overflow:hidden;margin:6px 0 2px}
+  .progress > div{height:100%;background:var(--accent);width:0%;transition:width 200ms ease}
+  #qMarks{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-top:12px}
+  .qtext{font-size:19.5px;line-height:1.45;font-weight:600;color:var(--ink-strong);margin:8px 0 16px;white-space:pre-wrap;min-height:58px;letter-spacing:-.01em}
+  .answer-zone{min-height:300px}
+  .opt{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;
+    padding:12px 15px;margin:8px 0;cursor:pointer;background:var(--surface);font-size:15px;
+    transition:background 150ms ease,border-color 150ms ease}
+  .opt:hover{background:var(--surface2)}
+  .opt input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--accent)}
+  .opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+  textarea.code{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:13.5px;line-height:1.55;min-height:228px;tab-size:4;background:#fbfbfa}
+  #codeTools{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}
+  #codeTools label.f{margin-top:10px}
+  #codeTools select{height:36px;padding:0 10px;font-size:14px}
+  .exam-footer{margin-top:auto;padding-top:16px;border-top:1px solid var(--line);
+    display:flex;align-items:center;gap:14px}
+  .exam-footer .hint{margin:0;flex:1}
+  .exam-footer .btn{order:2;flex:none}
+  .camera-card{padding:0;border:none;background:none}
+  .camera-box{position:relative;width:100%;aspect-ratio:4/3;background:#efeeea;border-radius:11px;overflow:hidden;border:1px solid var(--line)}
+  .camera-box video.cam{position:absolute;inset:0;height:100%;border-radius:0}
+  .camera-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:var(--muted);font-size:13px;font-weight:550;text-align:center;padding:12px}
+  .camera-box.has-feed .camera-empty{display:none}
+  .camera-cap{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  #flagToast{display:none !important}
+  .testresults{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre-wrap;
+    background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-top:12px;display:none;line-height:1.6}
+  @media (max-width:860px){
+    .exam-layout{grid-template-columns:1fr}
+    .exam-header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:30px 26px;
+      height:72px;min-height:72px;padding:8px 2px;row-gap:2px}
+    .exam-header-left{grid-row:1;grid-column:1;align-self:center}
+    .exam-who-line{display:none}
+    .exam-header-right{grid-row:1;grid-column:2}
+    .exam-header-mid{grid-row:2;grid-column:1 / -1;text-align:left}
+    .question-card{padding:20px;min-height:0}
+    .answer-zone{min-height:0}
+  }
+
+  /* ============ Finish + teacher ============ */
+  .scorebig{font-size:46px;font-weight:700;line-height:1.05;letter-spacing:-.02em;color:var(--ink-strong);
+    font-variant-numeric:tabular-nums}
+  .fin-row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+  .fin-row span:first-child{color:var(--muted)}
+  .fin-row span:last-child{font-weight:600;color:var(--ink-strong);text-align:right}
+  .dash-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .dash-actions{display:flex;gap:9px;flex-wrap:wrap;padding-top:6px}
+  .statrow{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 8px;
+    border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  @media (max-width:760px){.statrow{grid-template-columns:1fr 1fr}}
+  .stat{padding:15px 18px;background:var(--surface)}
+  .stat + .stat{border-left:1px solid var(--line)}
+  .stat b{font-size:22px;font-weight:650;display:block;color:var(--ink-strong);font-variant-numeric:tabular-nums;line-height:1.2}
+  .stat span{color:var(--muted);font-size:13px;font-weight:550}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+  #attemptList{border-top:1px solid var(--line);margin-top:14px}
+  .attemptcard{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    border-bottom:1px solid var(--line);padding:14px 10px;margin:0;background:var(--surface);
+    transition:background 150ms ease}
+  .attemptcard:hover{background:var(--surface2)}
+  .attemptcard .who{font-weight:600;font-size:15px;color:var(--ink-strong)}
+  .attemptcard .meta{color:var(--muted);font-size:13px;margin-top:2px;line-height:1.6}
+  .attemptcard .meta strong{color:var(--ink-strong)}
+  .flaggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:14px}
+  .flagcard{border:1px solid var(--line);border-radius:11px;padding:11px;background:var(--surface)}
+  .flagcard img{width:100%;border-radius:7px;display:block;background:#efeeea}
+  .flagcard .ft{font-weight:600;font-size:14px;margin-top:9px;color:var(--ink-strong)}
+  .flagcard .fm{color:var(--muted);font-size:12.5px;line-height:1.5}
+  .verdicts{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+  .verdicts .btn{min-height:30px;height:30px;padding:0 10px;font-size:12.5px;border-radius:999px}
+  .loglist{font-size:13.5px;color:var(--body2);line-height:1.6}
+  .loglist li{margin:5px 0}
+  .ansbox{border:1px solid var(--line);border-radius:11px;padding:18px;margin:10px 0;background:var(--surface);font-size:14.5px}
+  .ansbox .given{background:var(--surface2);border-radius:8px;padding:11px 13px;white-space:pre-wrap;margin-top:8px;line-height:1.55}
+  .ansbox .given.code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+  .markrow{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:14px}
+  .markrow input{width:110px}
+  footer{margin-top:52px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px;line-height:1.6}
+  .kbd{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;background:var(--surface2);border:1px solid var(--line);
+    border-bottom-width:2px;border-radius:6px;padding:0 6px}
+
+  /* ============ Mobile shell ============ */
+  @media (max-width:820px){
+    body{flex-direction:column}
+    .sidebar{width:100%;height:auto;position:sticky;top:0;z-index:30;flex-direction:row;align-items:center;
+      flex-wrap:nowrap;padding:8px 12px;border-right:none;border-bottom:1px solid var(--line);gap:10px}
+    .ws{padding:0 2px;flex:none;min-width:0}
+    .ws-mark{width:24px;height:24px;border-radius:6px;font-size:12px}
+    .ws-name{white-space:nowrap;font-size:13.5px}
+    .ws-sub{display:none}
+    .side-label,.side-foot{display:none}
+    .sidenav{flex-direction:row;flex-wrap:nowrap;margin-left:auto;overflow-x:auto;gap:2px;
+      scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .sidenav::-webkit-scrollbar{display:none}
+    .navitem{width:auto;flex:none;padding:6px 9px;min-height:32px;font-size:13.5px;white-space:nowrap}
+    .content{padding:26px 18px 56px}
+    h1{font-size:26px}
+    .stat + .stat{border-left:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important}
+  }
+
+  /* Compiler workspace */
+  .editor-wrap{display:flex;border:1px solid var(--line-strong);border-radius:10px;overflow:hidden;background:#fbfbfa}
+  .gutter{flex:none;width:46px;padding:12px 0;text-align:right;padding-right:10px;background:var(--surface2);color:var(--muted);font-family:"JetBrains Mono",monospace;font-size:13.5px;line-height:1.55;overflow:hidden;user-select:none;border-right:1px solid var(--line)}
+  .editor-wrap textarea.code{flex:1;border:none;border-radius:0;min-height:260px;background:#fbfbfa;resize:vertical}
+  .editor-wrap textarea.code:focus{box-shadow:none;border:none}
+  .console{background:#fbfbfa;border:1px solid var(--line);border-radius:9px;padding:12px 14px;font-family:"JetBrains Mono",monospace;font-size:13px;white-space:pre-wrap;min-height:90px;line-height:1.6;color:var(--ink)}
+  .comp-grid{display:grid;grid-template-columns:1fr;gap:14px}
+  .status-ok{color:var(--ok);font-weight:700}.status-err{color:var(--danger);font-weight:700}.status-warn{color:var(--warn-ink);font-weight:700}
+  .gate-box{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface2);font-size:14px}
+  .editor-wrap textarea{min-width:0}
+  @media (max-width:760px){.comp-two{grid-template-columns:1fr !important}}
+  </style>
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="ws">
+      <span class="ws-mark" aria-hidden="true">S</span>
+      <div>
+        <div class="ws-name">Secure Exam Portal</div>
+        <div class="ws-sub">Live Test workspace</div>
+      </div>
+    </div>
+    <div class="side-label">Workspace</div>
+    <nav class="sidenav" aria-label="Main">
+      <button class="navitem active" data-nav="home"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>Home</button>
+      <button class="navitem" data-nav="join"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Student entry</button>
+      <button class="navitem" data-nav="compiler"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 5l-2 14"/></svg>Compiler</button>
+      <button class="navitem" data-nav="teacher"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Teacher</button>
+      <button class="navitem" data-nav="how"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13M4 12h16M4 19h10"/></svg>How it works</button>
+    </nav>
+    <div class="side-foot">Demo exam <span class="code-chip">DEMO01</span><br>Results stay in this browser, on this device only.</div>
+  </aside>
+
+  <div class="main">
+  <div class="content">
+
+  <div id="mobileWarn" role="note">
+    <strong>Best on a laptop with Chrome.</strong> A phone screen is small for coding questions,
+    and some phones limit full screen and camera checks. You can still look around.
+  </div>
+
+  <!-- ============ HOME ============ -->
+  <section class="view active" id="view-home">
+    <p class="seclabel" style="margin:0 0 12px">Secure exams, judged by a human</p>
+    <h1>Give the exam here.<br>Cheating gets caught on camera.</h1>
+    <p class="lede">One question at a time, a timer for every question, and a camera that saves a
+      photo snap of any suspicious moment. The teacher reviews every snap and decides. The system never fails anyone on its own.</p>
+
+    <div class="entry-grid">
+      <div class="entry">
+        <div class="entry-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div>
+        <p class="seclabel" style="margin:0 0 4px">For students</p>
+        <h2>Give an exam</h2>
+        <p>Enter your name, roll number and the exam code, do a short camera check, and the exam starts.</p>
+        <p>Demo code <span class="code-chip">DEMO01</span> · 8 questions, same paper for everyone</p>
+        <button class="btn linklike" data-nav="join">Open student entry <span aria-hidden="true">&rarr;</span></button>
+      </div>
+      <div class="entry">
+        <div class="entry-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <p class="seclabel" style="margin:0 0 4px">For the teacher</p>
+        <h2>Review attempts</h2>
+        <p>Answers, scores, the full event log, and camera flags with their photo snaps. Mark short answers by hand, download CSV.</p>
+        <p>Test PIN is shown on the teacher login screen.</p>
+        <button class="btn linklike" data-nav="teacher">Open teacher side <span aria-hidden="true">&rarr;</span></button>
+      </div>
+    </div>
+
+    <p style="margin:18px 0 0"><button class="btn" data-nav="compiler">Open the practice compiler (Python &amp; C++)</button> <span class="hint">Runs on your own machine in WebAssembly. No install, no admin rights.</span></p>
+    <div class="features">
+      <div class="feature">
+        <span class="feature-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+        <div><b>Locked and timed</b><span>Full screen, one question at a time, a timer per question. Leaving the screen loses that question.</span></div>
+      </div>
+      <div class="feature">
+        <span class="feature-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></span>
+        <div><b>Camera flags with proof</b><span>Suspicious moments are flagged with a real photo snap, time and question number.</span></div>
+      </div>
+      <div class="feature">
+        <span class="feature-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <div><b>Teacher decides</b><span>Every flag gets a human verdict: real cheating, false alarm, or reviewed. Nothing auto-fails.</span></div>
+      </div>
+    </div>
+
+    <div class="doc-section">
+      <h2>Honest limits, in plain words</h2>
+      <ul class="rules">
+        <li>Camera flags are <strong>proof for the teacher to judge</strong>, never an automatic fail.</li>
+        <li>A website <strong>cannot stop a second phone</strong> kept below the camera. Tight timers and skip-on-leave rules cover part of that gap.</li>
+        <li>Looking down to think and looking down at a phone can look the same to a light model. That is why every flag keeps a snap for a human to check.</li>
+        <li>This Live Test version keeps all data <strong>on this device only</strong>. A real class version needs public hosting, which is the next step.</li>
+      </ul>
+      <button class="btn linklike" data-nav="how">Read how it works <span aria-hidden="true">&rarr;</span></button>
+    </div>
+
+    <div class="livebar" role="note">
+      <strong>Live Test version.</strong> Results are stored on this device and this browser only.
+      A student attempt and the teacher review must happen in the same browser.
+      Nothing is sent to a server.
+    </div>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="view" id="view-how">
+    <h1>How it works</h1>
+    <p class="lede">Three layers work together. No single layer has to be perfect.</p>
+
+    <div class="doc-section" style="margin-top:0">
+      <h2>1. Camera behaviour model (main layer)</h2>
+      <p>It runs on the student's own laptop, inside the browser. No live video is sent anywhere.
+        It checks a few clear things:</p>
+      <ul class="rules">
+        <li>Face missing from the frame for several seconds</li>
+        <li>Two or more faces in the frame</li>
+        <li>Head turned away again and again</li>
+      </ul>
+      <p>On a flag it saves <strong>one photo snap of that moment</strong>, with the time and
+        question number. The teacher sees the snap later and decides: real cheating,
+        false alarm, or reviewed. Repeat flags of the same type are throttled, so there is no snap spam.</p>
+      <p class="small muted">If the browser has the built in FaceDetector API, the portal uses it.
+        If not, it uses a basic fallback that checks light and picture change only, and it is
+        labelled as basic wherever it runs.</p>
+    </div>
+
+    <div class="doc-section">
+      <h2>2. Locked exam screen</h2>
+      <ul class="rules">
+        <li>Exam runs in full screen, one question at a time, no going back</li>
+        <li>Every question has its own countdown timer</li>
+        <li>Tab switch, window switch, or leaving full screen: that question is skipped and marked zero, and the event is logged</li>
+        <li><strong>Fairness grace:</strong> a brief accidental blur or switch of under about 2 seconds that comes straight back, with no change of tab content, is logged as a warning only. It never skips the question. Only a real leave, or staying away longer, skips it</li>
+        <li><strong>System errors never punish:</strong> if the code runner fails to load or the camera drops mid exam, the event is logged and the question is marked for teacher review. It is never zeroed by the system alone</li>
+        <li>Nothing pops up during the exam. Flags and events are logged quietly in the background, and the student sees the summary only on the finish screen</li>
+        <li>Copy, paste and right click are blocked during the exam, and attempts are logged</li>
+      </ul>
+    </div>
+
+    <div class="doc-section">
+      <h2>3. Code sandbox</h2>
+      <p>Coding answers run on the student's own laptop in a WebAssembly sandbox. No install and no admin rights are needed.
+        Python runs with Pyodide. C++ is compiled with a real clang-to-WebAssembly build when it can be loaded.
+        Test cases use stdin and expected stdout. Python packages can be loaded with Pyodide packages or micropip (pure Python wheels from PyPI).
+        Files given by a question are placed in an in-memory sandbox filesystem and are cleared on reload.</p>
+      <p class="small muted">Honest limits: this runs 100 percent on your machine, with no server. Packages with C extensions only work if Pyodide ships them or a pure wheel exists. Very large models are limited by browser memory.</p>
+    </div>
+
+    <div class="doc-section">
+      <h2>Integrity score</h2>
+      <p>Every attempt gets a score out of 100, built only from real logged events:
+        leaving the screen, camera flags, copy attempts. It guides the teacher.
+        It never fails a student by itself.</p>
+      <button class="btn primary" data-nav="join">Try the demo exam</button>
+    </div>
+  </section>
+
+  <!-- ============ STUDENT JOIN ============ -->
+  <section class="view" id="view-join">
+    <div class="narrow">
+      <h1>Student entry</h1>
+      <p class="lede">Fill these three things. Then you will do a short system check before the exam.</p>
+      <form id="joinForm">
+        <label class="f" for="stuName">Your full name</label>
+        <input type="text" id="stuName" autocomplete="name" required placeholder="e.g. Ali Ahmad" />
+        <label class="f" for="stuRoll">Roll number</label>
+        <input type="text" id="stuRoll" required placeholder="e.g. 23P-0123" />
+        <label class="f" for="stuCode">Exam code</label>
+        <input type="text" id="stuCode" required value="DEMO01" style="text-transform:uppercase;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;letter-spacing:.08em" />
+        <p class="hint">Demo exam code is DEMO01. Every student gets the same paper.</p>
+        <div class="msg err" id="joinError" style="display:none"></div>
+        <button class="btn primary" type="submit" style="margin-top:18px;width:100%">Continue to system check</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ SYSTEM CHECK ============ -->
+  <section class="view" id="view-check">
+    <h1>System check</h1>
+    <p class="lede">Check your camera and screen before the exam starts. Read the rules, tick consent, then start.</p>
+    <div class="checkgrid">
+      <div>
+        <p class="camera-cap">Camera preview</p>
+        <div class="cam-frame">
+          <video class="cam" id="checkVideo" autoplay playsinline muted aria-label="Camera preview"></video>
+        </div>
+        <div class="check-actions">
+          <button class="btn primary" id="camBtn" type="button">Turn on camera</button>
+          <button class="btn" id="fsBtn" type="button">Enter full screen</button>
+        </div>
+        <p class="inline-error" id="camError"></p>
+        <p class="hint" style="margin-top:18px">Want proof that snap capture works before you start?
+          This button saves a test flag with a snap, exactly like a real flag.</p>
+        <button class="btn" id="testFlagBtn" type="button">Take a test flag snap</button>
+        <p class="inline-note" id="testFlagMsg" style="display:none">Test flag saved. The teacher can see this snap in your attempt after you finish.</p>
+      </div>
+      <div>
+        <p class="seclabel" style="margin:0 0 4px">Checks</p>
+        <div class="checkrow"><span class="dot wait" id="camDot"></span><span class="checkrow-label">Camera on (required)</span><span class="checkrow-status" id="camStatus">Camera is off. Press the button to turn it on.</span></div>
+        <div class="checkrow"><span class="dot wait" id="fsDot"></span><span class="checkrow-label">Full screen (required)</span><span class="checkrow-status" id="fsStatus">Not in full screen yet. Press Enter full screen.</span></div>
+        <div class="checkrow"><span class="dot wait" id="consentDot"></span><span class="checkrow-label">Consent (required)</span><span class="checkrow-status" id="consentStatus">Not ticked yet.</span></div>
+        <div class="checkrow"><span class="dot ok" id="modelDot"></span><span class="checkrow-label">Behaviour model</span><span class="checkrow-status" id="modelStatus">Checking which camera model this browser supports...</span></div>
+
+        <p class="seclabel" style="margin:22px 0 2px">Exam rules, in simple words</p>
+        <ul class="rules">
+          <li>Stay in full screen for the whole exam.</li>
+          <li>One question at a time. You cannot go back.</li>
+          <li>Every question has a timer. When time ends, the next question comes.</li>
+          <li>If you leave this screen, switch tab, or close full screen, <strong>that question is skipped and gets zero</strong>. The exam moves on. A brief accidental switch of under about 2 seconds that comes straight back does not skip your question, it is only noted.</li>
+          <li>Stay in front of the camera, alone, and face the screen.</li>
+          <li>If the camera sees something suspicious, it saves a photo snap of that moment. Your teacher will see it and decide. The system never fails you on its own.</li>
+          <li>Copy, paste and right click are off during the exam.</li>
+        </ul>
+        <label class="checkline" for="consent">
+          <input type="checkbox" id="consent" />
+          <span>I understand the rules. I agree that the camera stays on during the exam and that
+            snaps of flagged moments are saved for my teacher to review.</span>
+        </label>
+        <div class="gate-box" id="gateBox">Start is locked until all three are ready at the same time: <strong>camera on with a live picture, full screen on, and consent ticked</strong>. If the camera is off, allow the camera in your browser and press Turn on camera again. You cannot start without a camera.</div>
+        <p class="inline-note" id="noCamNote" style="display:none">Camera is not live yet, so you cannot start. Allow the camera and try again.</p>
+        <button class="btn primary" id="startExamBtn" type="button" disabled style="width:100%">Start exam in full screen</button>
+        <p class="hint" id="gateHint">Start unlocks only when camera is live, full screen is on, and consent is ticked, all at the same time.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXAM ============ -->
+  <section class="view" id="view-exam">
+    <div id="flagToast" hidden aria-hidden="true"></div>
+    <div class="exam-shell">
+      <div class="exam-header">
+        <div class="exam-header-left">
+          <div class="exam-title" id="examTitleHeader">Data Structures, Demo Quiz</div>
+          <div class="exam-who-line" id="examWho">Student</div>
+        </div>
+        <div class="exam-header-mid">
+          <span class="chip" id="qCount">Question 1 of 8</span>
+        </div>
+        <div class="exam-header-right">
+          <span class="status-pill" id="examStatusPill"><span class="dot wait" id="examCamDot"></span><span id="examCamStatus">Camera off</span></span>
+          <span class="timer" id="qTimer" aria-label="Time left for this question">0:00</span>
+        </div>
+      </div>
+      <div class="fs-reserve" aria-live="off">
+        <div class="fs-bar" id="fsBar" hidden>
+          <span>Full screen is off. Your question is still here.</span>
+          <button class="btn small primary" id="fsReturnBtn" type="button">Return to full screen</button>
+        </div>
+      </div>
+      <div class="exam-layout">
+        <div class="question-card">
+          <div class="reserved-note" id="qNote" aria-live="off"></div>
+          <div class="progress" aria-hidden="true"><div id="qProgress"></div></div>
+          <div class="small muted" id="qMarks"></div>
+          <div class="qtext" id="qText"></div>
+          <div class="answer-zone" id="qBody"></div>
+          <div id="codeTools" style="display:none">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+              <span class="pill good" id="codeLangPill">Python</span>
+              <span class="hint" id="codePkgNote" style="margin:0"></span>
+              <span class="hint" id="codeLimitNote" style="margin:0"></span>
+            </div>
+            <label class="f" for="codeStdin">Input (stdin) for a free run</label>
+            <textarea id="codeStdin" rows="2" placeholder="Type input your program reads, one value per line or space separated" style="font-family:'JetBrains Mono',monospace;font-size:13.5px"></textarea>
+            <label class="f" for="codePackages">Packages (Python only, comma separated, optional)</label>
+            <input type="text" id="codePackages" placeholder="e.g. numpy, python-dateutil" />
+            <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <button class="btn small primary" id="runBtn" type="button">Run code</button>
+              <button class="btn small" id="testBtn" type="button">Run test cases</button>
+              <button class="btn small" id="codeClearBtn" type="button">Clear output</button>
+              <span class="hint" id="runStatus" style="margin:0"></span>
+            </div>
+            <p class="hint" id="codeRunMeta" style="margin-top:8px"></p>
+            <div class="console" id="testResults" aria-live="off" style="display:none"></div>
+            <div id="codeImages" style="margin-top:12px"></div>
+          </div>
+          <div class="exam-footer">
+            <button class="btn primary" id="nextBtn" type="button">Submit and next question</button>
+            <p class="hint">No back button. Check your answer before you submit.</p>
+          </div>
+        </div>
+        <aside class="camera-card" aria-label="Camera preview">
+          <p class="camera-cap">Camera</p>
+          <div class="camera-box" id="examCamBox">
+            <video class="cam" id="examVideo" autoplay playsinline muted aria-label="Camera preview during exam"></video>
+            <div class="camera-empty" id="examCamEmpty">Camera preview<br>will appear here</div>
+          </div>
+          <p class="small muted" id="examModelNote" style="margin:10px 0 0;line-height:1.5"></p>
+          <button class="btn small" id="testFlagBtn2" type="button" style="margin-top:12px">Take a test flag snap</button>
+          <p class="small muted" style="margin:10px 0 0;line-height:1.5">Events are logged quietly for your teacher.
+            Nothing pops up while you answer.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ============ PRACTICE COMPILER ============ -->
+  <section class="view" id="view-compiler">
+    <h1>Compiler</h1>
+    <p class="lede">Write code and run it here, without starting an exam. It runs on your own machine in a WebAssembly sandbox. No install, no admin rights, no server.</p>
+    <div class="comp-grid">
+      <div>
+        <label class="f" for="compLang">Language</label>
+        <select id="compLang" style="max-width:280px"><option value="python">Python (Pyodide, WebAssembly)</option><option value="cpp">C++ (clang, WebAssembly)</option></select>
+        <p class="hint" id="compLoadState">Pick a language and press Run. First load can take some seconds.</p>
+      </div>
+      <div>
+        <label class="f">Code</label>
+        <div class="editor-wrap"><div class="gutter" id="compGutter">1</div><textarea class="code" id="compCode" spellcheck="false" aria-label="Practice code">print("Hello from Python")
+for i in range(3):
+    print("Loop", i)</textarea></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px" class="comp-two">
+        <div><label class="f" for="compStdin">Input (stdin)</label><textarea id="compStdin" rows="3" placeholder="Input for cin / input()"></textarea></div>
+        <div><label class="f" for="compPackages">Packages (Python only)</label><input type="text" id="compPackages" placeholder="e.g. numpy, python-dateutil" /><p class="hint">Bundled packages load with Pyodide. Pure Python wheels install with micropip from PyPI.</p></div>
+      </div>
+      <div>
+        <label class="f" for="compFileUrl">Add a file from a URL (practice only)</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="compFileUrl" placeholder="https://example.com/data.csv" style="flex:1;min-width:220px" /><button class="btn" id="compAddFileBtn" type="button">Add file to sandbox</button></div>
+        <p class="hint" id="compFileMsg">Sandbox files live in memory only and are cleared on reload. Code can open an added file by its file name.</p>
+      </div>
+      <div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center">
+        <button class="btn primary" id="compRunBtn" type="button">Run code</button>
+        <button class="btn" id="compClearBtn" type="button">Clear output</button>
+        <span class="hint" id="compMeta" style="margin:0"></span>
+      </div>
+      <div><label class="f">Output</label><div class="console" id="compOutput">Output will appear here.</div><div id="compImages" style="margin-top:12px"></div></div>
+      <div class="gate-box">Honest limits: runs 100 percent on your machine, no server. Packages with C extensions only work if Pyodide ships them or a pure wheel exists. Very large models are limited by browser memory. C++ uses a real clang WebAssembly build loaded from a public CDN; if that build cannot be loaded here, this screen says so plainly and does not fake a compiler.</div>
+    </div>
+  </section>
+
+  <!-- ============ FINISH ============ -->
+  <section class="view" id="view-finish">
+    <div class="narrow" style="max-width:560px">
+      <p class="seclabel" style="margin:0 0 10px">Exam finished</p>
+      <p class="muted" style="margin:0 0 4px">Auto marked score</p>
+      <div class="scorebig"><span id="finScore">0</span> <span class="muted" style="font-size:19px;font-weight:550">/ <span id="finAutoMax">0</span></span></div>
+      <p id="finPending" class="msg warn" style="display:none"></p>
+      <div style="margin-top:14px">
+        <div class="fin-row"><span>Camera flags and integrity</span><span id="finFlags"></span></div>
+      </div>
+      <div id="finList" style="margin-top:8px"></div>
+      <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:22px">
+        <button class="btn primary" data-nav="teacher">Open the teacher side</button>
+        <button class="btn" data-nav="home">Back to home</button>
+      </div>
+      <p class="hint">Teacher review works in this same browser, because this test version stores
+        attempts on this device only.</p>
+    </div>
+  </section>
+
+  <!-- ============ TEACHER LOGIN ============ -->
+  <section class="view" id="view-tlogin">
+    <div class="narrow" style="max-width:420px">
+      <h1>Teacher login</h1>
+      <p class="lede">For this test version the PIN is printed here on purpose, so you can test fast.</p>
+      <p>Test PIN: <span class="code-chip">1234</span> <span class="pill warn">Test only</span></p>
+      <form id="pinForm">
+        <label class="f" for="pinInput">Enter PIN</label>
+        <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" required />
+        <div class="msg err" id="pinError" style="display:none">Wrong PIN. Try again.</div>
+        <button class="btn primary" type="submit" style="margin-top:16px;width:100%">Open teacher dashboard</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ TEACHER DASHBOARD ============ -->
+  <section class="view" id="view-teacher">
+    <div class="dash-head">
+      <div>
+        <h1>Teacher dashboard</h1>
+        <p class="lede" style="margin-bottom:0">Attempts saved on this device and browser. Select one to see answers,
+          the event log, and camera flags with snaps.</p>
+      </div>
+      <div class="dash-actions">
+        <button class="btn primary" id="csvBtn" type="button">Download results CSV</button>
+        <button class="btn" id="clearBtn" type="button">Clear all attempts</button>
+      </div>
+    </div>
+    <div class="statrow">
+      <div class="stat"><b id="stAttempts">0</b><span>Attempts</span></div>
+      <div class="stat"><b id="stFinished">0</b><span>Finished</span></div>
+      <div class="stat"><b id="stFlags">0</b><span>Camera flags</span></div>
+      <div class="stat"><b id="stIntegrity">100</b><span>Average integrity</span></div>
+    </div>
+    <p class="seclabel" style="margin:20px 0 0">Attempts</p>
+    <div id="attemptList"></div>
+    <div class="doc-section">
+      <h2>Exam settings</h2>
+      <label class="checkline" for="variantToggle">
+        <input type="checkbox" id="variantToggle" />
+        <span><strong>Variants (optional).</strong> Off means every student gets the exact same paper,
+          which is the default. On means MCQ option order is shuffled per student, using the roll number.
+          Question text and correct answers never change, and no placeholder text is ever shown.</span>
+      </label>
+      <p class="hint">Demo exam: DEMO01, 8 questions, 25 marks total. 18 marks auto marked, 7 marks wait for your hand marking.</p>
+      <h3 style="margin-top:18px">Coding question settings (demo)</h3>
+      <p class="small muted">These settings are used by the two coding questions in DEMO01. Test cases are stdin in, expected stdout out.</p>
+      <div id="builderBox" class="small" style="line-height:1.7"></div>
+      <label class="f" for="builderPackages">Python packages for Q7 (comma separated)</label>
+      <input type="text" id="builderPackages" placeholder="e.g. numpy" style="max-width:420px" />
+      <label class="f" for="builderLimit">Time limit per run (seconds)</label>
+      <input type="number" id="builderLimit" min="2" max="30" value="10" style="max-width:160px" />
+      <p style="margin-top:10px"><button class="btn small primary" id="builderSaveBtn" type="button">Save coding settings</button> <span class="hint" id="builderMsg"></span></p>
+    </div>
+  </section>
+
+  <!-- ============ ATTEMPT DETAIL ============ -->
+  <section class="view" id="view-attempt">
+    <button class="btn linklike" id="backDashBtn" type="button"><span aria-hidden="true">&larr;</span> Back to dashboard</button>
+    <h1 id="attTitle" style="margin-top:10px">Attempt</h1>
+    <p class="lede" id="attMeta"></p>
+    <div class="statrow" style="margin-top:0">
+      <div class="stat"><b id="attScore">0</b><span>Total score</span></div>
+      <div class="stat"><b id="attIntegrity">100</b><span>Integrity score</span></div>
+      <div class="stat"><b id="attFlagsN">0</b><span>Camera flags</span></div>
+      <div class="stat"><b id="attEventsN">0</b><span>Logged events</span></div>
+    </div>
+    <h2 style="margin-top:26px">Answers</h2>
+    <div id="attAnswers"></div>
+    <h2 style="margin-top:28px">Camera flags and snaps</h2>
+    <p class="muted small" style="max-width:64ch">Each snap is the real picture from the camera at the flagged moment.
+      You decide the verdict. The model never fails anyone.</p>
+    <div class="flaggrid" id="attFlags"></div>
+    <h2 style="margin-top:28px">Event log</h2>
+    <div class="card" style="padding:18px 22px"><ul class="loglist" id="attLog" style="margin:0;padding-left:20px"></ul></div>
+  </section>
+
+  <footer>
+    Secure Exam Portal, Live Test version. Data stays in this browser (local storage) on this device.
+    Camera processing happens on the student's device. Snaps are saved only when a moment is flagged,
+    or when the test flag button is pressed.
+  </footer>
+  </div>
+  </div>
+
+<iframe id="jsSandbox" title="JavaScript sandbox" sandbox="allow-scripts"
+  style="display:none" aria-hidden="true"></iframe>
+
+<script>
+"use strict";
+/* ================= Exam data: one fixed paper for everyone ================= */
+var EXAM = {
+  code: "DEMO01",
+  title: "Data Structures, Demo Quiz",
+  questions: [
+    { type:"mcq", marks:2, seconds:90,
+      text:"A sorted list has 50 numbers. You search for one number with binary search. About how many steps do you need in the worst case?",
+      options:["About 6 steps","About 25 steps","About 50 steps","About 1 step"], correct:0 },
+    { type:"mcq", marks:2, seconds:90,
+      text:"Which data structure works like a line of people at a ticket counter? The first person in is the first person out.",
+      options:["Stack","Queue","Tree","Graph"], correct:1 },
+    { type:"mcq", marks:2, seconds:90,
+      text:"On average, what is the time complexity of looking up a value in a good hash table?",
+      options:["O(n)","O(log n)","O(1)","O(n log n)"], correct:2 },
+    { type:"mcq", marks:2, seconds:90,
+      text:"A text editor uses a stack for Undo. You type the letter A, then the letter B, then you press Undo one time. Which letter is removed?",
+      options:["Letter A","Both letters","No letter","Letter B"], correct:3 },
+    { type:"short", marks:4, seconds:180,
+      text:"In your own words: what is a hash collision? Name one way to handle it." },
+    { type:"short", marks:3, seconds:180,
+      text:"A recursive function calls itself. Why does it need a base case? What happens if there is no base case?" },
+    { type:"code", lang:"python", marks:5, seconds:420, packages:[], timeLimit:10,
+      text:"Python: Read numbers from input (stdin), separated by spaces. Print the sum of the even numbers only.\nExample: input 1 2 3 4 should print 6.",
+      starter:"import sys\ndata = sys.stdin.read().strip().split()\nnums = [int(x) for x in data if x]\n# Write your code here: add up only the even numbers\ntotal = 0\nprint(total)\n",
+      tests:[ {input:"1 2 3 4", expected:"6"}, {input:"5 7 9", expected:"0"}, {input:"2 4 6 8", expected:"20"}, {input:"", expected:"0"} ] },
+    { type:"code", lang:"cpp", marks:5, seconds:420, packages:[], timeLimit:10,
+      text:"C++: Read integers from input (cin) until end of input. Sort them from smallest to largest and print them separated by one space.\nExample: input 4 1 3 2 should print 1 2 3 4.",
+      starter:"#include <bits/stdc++.h>\nusing namespace std;\nint main(){\n    vector<long long> v;\n    long long x;\n    while(cin >> x){ v.push_back(x); }\n    // Write your code here: sort v from smallest to largest\n    for(size_t i=0;i<v.size();i++){ if(i) cout << ' '; cout << v[i]; }\n    if(!v.empty()) cout << '\\n';\n    return 0;\n}\n",
+      tests:[ {input:"4 1 3 2", expected:"1 2 3 4"}, {input:"5 5 1", expected:"1 5 5"}, {input:"9", expected:"9"}, {input:"", expected:""} ] }
+  ]
+};
+var TOTAL_MARKS = EXAM.questions.reduce(function(s,q){return s+q.marks;},0);
+var AUTO_MAX = EXAM.questions.reduce(function(s,q){return s+(q.type==="short"?0:q.marks);},0);
+
+/* ================= Storage (this device and browser only) ================= */
+var LS_ATTEMPTS = "sep_live_attempts_v1";
+var LS_SETTINGS = "sep_live_settings_v1";
+function loadAttempts(){ try{ return JSON.parse(localStorage.getItem(LS_ATTEMPTS)) || []; }catch(e){ return []; } }
+function saveAttempts(list){ try{ localStorage.setItem(LS_ATTEMPTS, JSON.stringify(list)); }catch(e){} }
+function loadSettings(){ try{ return JSON.parse(localStorage.getItem(LS_SETTINGS)) || {variants:false}; }catch(e){ return {variants:false}; } }
+function saveSettings(s){ try{ localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); }catch(e){} }
+function persistAttempt(att){
+  var list = loadAttempts();
+  var i = list.findIndex(function(a){ return a.id === att.id; });
+  if(i >= 0) list[i] = att; else list.push(att);
+  saveAttempts(list);
+}
+function nowTime(){ return new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"}); }
+function fmtDate(iso){ try{ return new Date(iso).toLocaleString([], {dateStyle:"medium", timeStyle:"short"}); }catch(e){ return iso; } }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function seededShuffle(arr, seedStr){
+  var seed = 0; for(var i=0;i<seedStr.length;i++) seed = (seed*31 + seedStr.charCodeAt(i)) >>> 0;
+  var a = arr.slice();
+  for(var j=a.length-1;j>0;j--){ seed = (seed*1103515245 + 12345) >>> 0; var k = seed % (j+1); var t=a[j]; a[j]=a[k]; a[k]=t; }
+  return a;
+}
+
+/* ================= Router ================= */
+var VIEWS = ["home","how","join","check","exam","finish","tlogin","teacher","attempt","compiler"];
+function showView(name){
+  VIEWS.forEach(function(v){ document.getElementById("view-"+v).classList.toggle("active", v===name); });
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("[data-nav]").forEach(function(el){
+  el.addEventListener("click", function(){
+    var target = el.getAttribute("data-nav");
+    if(target === "teacher"){ showView(teacherAuthed ? "teacher" : "tlogin"); if(teacherAuthed) renderDashboard(); }
+    else showView(target);
+  });
+});
+if(window.innerWidth < 760){ /* mobile note is CSS driven */ }
+
+/* ================= Camera state ================= */
+var camStream = null, camOn = false, camDenied = false;
+var faceDetector = null, modelKind = "none";
+if("FaceDetector" in window){ try{ faceDetector = new FaceDetector({fastMode:true, maxDetectedFaces:5}); modelKind = "facedetector"; }catch(e){ faceDetector = null; } }
+if(!faceDetector) modelKind = "basic";
+function modelLabel(){
+  return modelKind === "facedetector"
+    ? "Face model: built in browser FaceDetector API, runs on this device."
+    : "Basic camera check: this browser has no FaceDetector, so the fallback checks light and picture change only. It is a basic check, not a face model.";
+}
+document.getElementById("modelStatus").textContent = modelLabel();
+document.getElementById("modelDot").className = "dot " + (modelKind === "facedetector" ? "ok" : "wait");
+
+function attachStream(){
+  if(!camStream) return;
+  ["checkVideo","examVideo"].forEach(function(id){
+    var v = document.getElementById(id);
+    if(v && v.srcObject !== camStream) v.srcObject = camStream;
+  });
+}
+function setCamUI(on, denied){
+  var dot = document.getElementById("camDot"), st = document.getElementById("camStatus");
+  var edot = document.getElementById("examCamDot"), est = document.getElementById("examCamStatus");
+  var box = document.getElementById("examCamBox");
+  if(on){ dot.className="dot ok"; st.textContent="Camera is on. You can see yourself above."; edot.className="dot ok"; est.textContent="Camera on"; if(box) box.classList.add("has-feed"); }
+  else if(denied){ dot.className="dot bad"; st.textContent="Camera is blocked or denied."; edot.className="dot bad"; est.textContent="Camera off"; if(box) box.classList.remove("has-feed"); }
+  else { dot.className="dot wait"; st.textContent="Camera is off. Press the button to turn it on."; edot.className="dot wait"; est.textContent="Camera off"; if(box) box.classList.remove("has-feed"); }
+  document.getElementById("examModelNote").textContent = modelLabel();
+}
+function startCamera(){
+  var errBox = document.getElementById("camError");
+  errBox.style.display = "none";
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    camDenied = true; setCamUI(false, true);
+    errBox.textContent = "This browser cannot open a camera here. Camera needs a secure page (HTTPS or localhost) and a browser like Chrome. You cannot start the exam until a live camera picture is working. Try Chrome on a secure (HTTPS) page.";
+    errBox.style.display = "block";
+    document.getElementById("noCamNote").style.display = "block";
+    return Promise.resolve(false);
+  }
+  return navigator.mediaDevices.getUserMedia({video:{width:{ideal:640}, height:{ideal:480}}, audio:false})
+    .then(function(stream){
+      camStream = stream; camOn = true; camDenied = false;
+      stream.getVideoTracks().forEach(function(track){
+        track.addEventListener("ended", function(){
+          camOn = false; setCamUI(false, false);
+          if(currentAttempt){
+            logEvent(currentAttempt, "Camera dropped", "The camera stopped during the exam. This is a system event, not a fault. The question was not zeroed and is marked for teacher review.");
+            persistAttempt(currentAttempt);
+          }
+        });
+      });
+      attachStream(); setCamUI(true, false);
+      if(typeof updateStartGate === "function") setTimeout(updateStartGate, 300);
+      document.getElementById("noCamNote").style.display = "none";
+      startWatchLoop();
+      return true;
+    })
+    .catch(function(err){
+      camDenied = true; camOn = false; setCamUI(false, true);
+      errBox.textContent = "Camera permission was denied or no camera was found (" + (err && err.name ? err.name : "error") + "). Check the camera icon in the browser address bar and allow the camera, then press the button again. You cannot start the exam until the camera is on with a live picture.";
+      errBox.style.display = "block";
+      document.getElementById("noCamNote").style.display = "block";
+      return false;
+    });
+}
+document.getElementById("camBtn").addEventListener("click", startCamera);
+
+/* ================= Snapshots ================= */
+function takeSnapshot(){
+  var c = document.createElement("canvas"); c.width = 320; c.height = 240;
+  var ctx = c.getContext("2d");
+  var v = document.getElementById("examVideo");
+  var checkV = document.getElementById("checkVideo");
+  var src = (v && v.readyState >= 2 && v.videoWidth) ? v : ((checkV && checkV.readyState >= 2 && checkV.videoWidth) ? checkV : null);
+  if(src){ ctx.drawImage(src, 0, 0, 320, 240); }
+  else {
+    ctx.fillStyle = "#edeae3"; ctx.fillRect(0,0,320,240);
+    ctx.fillStyle = "#6b6660"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("No camera picture", 160, 112);
+    ctx.font = "13px sans-serif"; ctx.fillText("Camera was off at this moment", 160, 136);
+  }
+  try{ return c.toDataURL("image/jpeg", 0.72); }catch(e){ return ""; }
+}
+
+/* ================= Behaviour watch ================= */
+var watchTimer = null, missingSince = 0, awayCount = 0, darkCount = 0;
+var lastFlagAt = {};   /* throttle per flag type */
+var prevFrame = null;
+function flagAllowed(type){
+  var t = Date.now();
+  if(lastFlagAt[type] && t - lastFlagAt[type] < 30000) return false;
+  lastFlagAt[type] = t; return true;
+}
+function raiseFlag(type, detail, silent){
+  if(!currentAttempt) return;
+  var snap = takeSnapshot();
+  currentAttempt.flags.push({
+    type:type, detail:detail, time:new Date().toISOString(), timeLabel:nowTime(),
+    question:(examActive ? currentQ + 1 : 0), snapshot:snap, verdict:""
+  });
+  logEvent(currentAttempt, "Camera flag: " + type, detail);
+  persistAttempt(currentAttempt);
+  /* Silent by design: during the exam nothing pops up, moves, or takes focus.
+     The flag, its snap, and the reason reach the student on the finish screen
+     and the teacher in the review. */
+  if(currentViewName() === "attempt") renderAttemptDetail(currentAttempt.id);
+}
+function showFlagToast(msg){
+  /* Kept for compatibility with older call sites. It never displays anything
+     while the exam is active; before the exam it writes one calm inline note. */
+  if(examActive || currentViewName() === "exam") return;
+  var m = document.getElementById("testFlagMsg");
+  if(m){ m.textContent = msg; m.style.display = "block"; }
+}
+function currentViewName(){
+  for(var i=0;i<VIEWS.length;i++){ if(document.getElementById("view-"+VIEWS[i]).classList.contains("active")) return VIEWS[i]; }
+  return "";
+}
+function startWatchLoop(){
+  if(watchTimer) return;
+  watchTimer = setInterval(watchTick, 2000);
+}
+function watchTick(){
+  if(!camOn || !camStream) return;
+  var inExamOrCheck = (currentViewName() === "exam" || currentViewName() === "check");
+  if(!inExamOrCheck || !currentAttempt) return;
+  var v = document.getElementById("examVideo");
+  if(!v || v.readyState < 2) v = document.getElementById("checkVideo");
+  if(!v || v.readyState < 2) return;
+  if(faceDetector){
+    faceDetector.detect(v).then(function(faces){
+      if(faces.length === 0){
+        if(!missingSince) missingSince = Date.now();
+        if(Date.now() - missingSince > 6000 && flagAllowed("Face missing")){
+          raiseFlag("Face missing", "No face was seen in the camera for several seconds.");
+          missingSince = Date.now();
+        }
+        awayCount = 0;
+      } else {
+        missingSince = 0;
+        if(faces.length >= 2 && flagAllowed("Two or more faces")){
+          raiseFlag("Two or more faces", faces.length + " faces were seen in the camera at the same time.");
+        }
+        var box = faces[0].boundingBox;
+        var cx = (box.x + box.width/2) / (v.videoWidth || 640);
+        if(cx < 0.22 || cx > 0.78){ awayCount++; } else { awayCount = 0; }
+        if(awayCount >= 3 && flagAllowed("Looking away")){
+          raiseFlag("Looking away", "The face stayed near the edge of the frame again and again, like looking away from the screen.");
+          awayCount = 0;
+        }
+      }
+    }).catch(function(){ /* one failed frame is not a flag */ });
+  } else {
+    /* Basic fallback: light and picture change only. Labelled basic everywhere it runs. */
+    var c = document.createElement("canvas"); c.width = 48; c.height = 36;
+    var ctx = c.getContext("2d"); ctx.drawImage(v, 0, 0, 48, 36);
+    var data;
+    try{ data = ctx.getImageData(0,0,48,36).data; }catch(e){ return; }
+    var sum = 0; for(var i=0;i<data.length;i+=4) sum += (data[i]+data[i+1]+data[i+2])/3;
+    var avg = sum / (data.length/4);
+    if(avg < 10){
+      darkCount++;
+      if(darkCount >= 3 && flagAllowed("Camera covered or too dark")){
+        raiseFlag("Camera covered or too dark", "Basic check: the camera picture stayed almost fully dark for several seconds.");
+        darkCount = 0;
+      }
+    } else darkCount = 0;
+    prevFrame = avg;
+  }
+}
+
+/* ================= Attempt + events ================= */
+var currentAttempt = null;
+function logEvent(att, type, detail){
+  att.events.push({ time:new Date().toISOString(), timeLabel:nowTime(),
+    question:(examActive ? currentQ + 1 : 0), type:type, detail:detail || "" });
+}
+var DEDUCT = { "Two or more faces":12, "Face missing":8, "Looking away":6,
+  "Left the screen":10, "Full screen closed":10, "No camera":5, "Copy or paste attempt":3 };
+function integrityScore(att){
+  var score = 100;
+  att.events.forEach(function(e){
+    Object.keys(DEDUCT).forEach(function(k){ if(e.type.indexOf(k) === 0) score -= DEDUCT[k]; });
+  });
+  return Math.max(0, score);
+}
+
+/* ================= Join + system check ================= */
+var pendingStudent = null;
+document.getElementById("joinForm").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var name = document.getElementById("stuName").value.trim();
+  var roll = document.getElementById("stuRoll").value.trim();
+  var code = document.getElementById("stuCode").value.trim().toUpperCase();
+  var err = document.getElementById("joinError");
+  if(code !== EXAM.code){
+    err.textContent = "That exam code is not right. The demo code is DEMO01.";
+    err.style.display = "block"; return;
+  }
+  err.style.display = "none";
+  pendingStudent = { name:name, roll:roll, code:code };
+  showView("check");
+  document.getElementById("modelStatus").textContent = modelLabel();
+});
+document.getElementById("consent").addEventListener("change", function(){ updateStartGate(); });
+document.getElementById("fsBtn").addEventListener("click", function(){
+  var el = document.documentElement;
+  if(el.requestFullscreen){ el.requestFullscreen().catch(function(){}); }
+});
+document.addEventListener("fullscreenchange", function(){
+  var on = !!document.fullscreenElement;
+  document.getElementById("fsDot").className = "dot " + (on ? "ok" : "wait");
+  document.getElementById("fsStatus").textContent = on ? "Full screen works on this browser." : "Full screen is off right now. The exam will open it at start.";
+  /* Exam-time handling (reserved bar + grace) lives with the exam engine. */
+  if(typeof handleFullscreenExam === "function") handleFullscreenExam(on);
+  if(typeof updateStartGate === "function") updateStartGate();
+});
+function makeTestFlag(){
+  if(!currentAttempt){
+    /* Before the exam starts, keep the snap in a pending flag that joins the attempt at start. */
+    pendingFlags.push({ type:"Test flag (manual)", detail:"Manual test flag from the system check screen, to prove snap capture works.",
+      time:new Date().toISOString(), timeLabel:nowTime(), question:0, snapshot:takeSnapshot(), verdict:"" });
+    document.getElementById("testFlagMsg").style.display = "block";
+    return;
+  }
+  raiseFlag("Test flag (manual)", "Manual test flag, to prove snap capture works.", true);
+  if(examActive){
+    var note = document.getElementById("qNote");
+    if(note) note.textContent = "Test snap saved. It is in your attempt for the teacher.";
+  } else {
+    var m = document.getElementById("testFlagMsg"); if(m){ m.textContent = "Test flag saved with a snap. Your teacher can see it in this attempt."; m.style.display = "block"; }
+  }
+}
+var pendingFlags = [];
+document.getElementById("testFlagBtn").addEventListener("click", makeTestFlag);
+document.getElementById("testFlagBtn2").addEventListener("click", makeTestFlag);
+</script>
+
+<script>
+"use strict";
+/* ================= Exam engine ================= */
+var examActive = false, currentQ = 0, qTimerId = null, qSecondsLeft = 0;
+var draft = {}, codeRunPassed = 0, codeRunTotal = 0, forfeitedFor = {};
+var questionOptions = []; /* resolved option order per question for this attempt */
+var lastInlineNote = "";   /* calm one-line note shown in the reserved area of the next question */
+var codeSystemError = false; /* a runner/load failure must never zero a question */
+/* Fairness grace: a leave under GRACE_MS that returns is a warning only */
+var GRACE_MS = 2000;
+var leaveTimer = null, leaveType = "";
+
+function resolveOptions(att){
+  var settings = loadSettings();
+  questionOptions = EXAM.questions.map(function(q, idx){
+    if(q.type !== "mcq") return null;
+    var order = q.options.map(function(_, i){ return i; });
+    if(settings.variants) order = seededShuffle(order, att.roll + ":" + idx);
+    return order;
+  });
+}
+document.getElementById("startExamBtn").addEventListener("click", function(){
+  if(!pendingStudent) { showView("join"); return; }
+  if(!gateReady()){ updateStartGate(); return; }
+  currentAttempt = {
+    id: "att_" + Date.now().toString(36),
+    name: pendingStudent.name, roll: pendingStudent.roll, code: EXAM.code,
+    examTitle: EXAM.title, startedAt: new Date().toISOString(), finishedAt: "",
+    status: "In progress", answers: [], events: [], flags: pendingFlags.slice(),
+    teacherMarks: {}, codePassed: 0, codeTotal: 0
+  };
+  pendingFlags = [];
+  /* Gate guarantees camera is live here. */
+  logEvent(currentAttempt, "Exam started", "Consent ticked. Same paper for every student" + (loadSettings().variants ? ", MCQ option order shuffled (variants on)." : "."));
+  currentAttempt.flags.forEach(function(f){ /* test flags taken before start */ });
+  persistAttempt(currentAttempt);
+  resolveOptions(currentAttempt);
+  document.getElementById("examTitleHeader").textContent = EXAM.title;
+  document.getElementById("examWho").textContent = currentAttempt.name + " · Roll " + currentAttempt.roll;
+  lastInlineNote = ""; codeSystemError = false;
+  var fsb = document.getElementById("fsBar"); if(fsb) fsb.hidden = true;
+  attachStream(); setCamUI(camOn, camDenied);
+  showView("exam");
+  var el = document.documentElement;
+  var p = el.requestFullscreen ? el.requestFullscreen() : Promise.reject();
+  Promise.resolve(p).catch(function(){ /* browser may need the return button */ })
+    .then(function(){
+      setTimeout(function(){ examActive = true; startQuestion(0); }, 400);
+    });
+});
+
+function startQuestion(idx){
+  if(idx >= EXAM.questions.length){ finishExam(); return; }
+  currentQ = idx; draft = {}; codeRunPassed = 0; codeRunTotal = 0; codeSystemError = false;
+  clearTimeout(leaveTimer); leaveTimer = null; leaveType = "";
+  var q = EXAM.questions[idx];
+  var noteEl = document.getElementById("qNote");
+  if(noteEl) noteEl.textContent = lastInlineNote || "";
+  lastInlineNote = "";
+  document.getElementById("qCount").textContent = "Question " + (idx+1) + " of " + EXAM.questions.length;
+  document.getElementById("qProgress").style.width = ((idx) / EXAM.questions.length * 100) + "%";
+  document.getElementById("qMarks").textContent = q.marks + " marks, " + (q.type === "mcq" ? "choose one answer" : q.type === "short" ? "write your answer" : "write code and run the test cases");
+  document.getElementById("qText").textContent = q.text;
+  document.getElementById("nextBtn").textContent = (idx === EXAM.questions.length - 1) ? "Submit and finish exam" : "Submit and next question";
+  var body = document.getElementById("qBody"); body.innerHTML = "";
+  document.getElementById("codeTools").style.display = "none";
+  if(q.type === "mcq"){
+    var order = questionOptions[idx];
+    order.forEach(function(origIdx){
+      var label = document.createElement("label"); label.className = "opt";
+      var radio = document.createElement("input"); radio.type = "radio"; radio.name = "mcq"; radio.value = origIdx;
+      radio.setAttribute("aria-label", q.options[origIdx]);
+      radio.addEventListener("change", function(){
+        draft.mcq = origIdx;
+        body.querySelectorAll(".opt").forEach(function(o){ o.classList.remove("sel"); });
+        label.classList.add("sel");
+      });
+      var span = document.createElement("span"); span.textContent = q.options[origIdx];
+      label.appendChild(radio); label.appendChild(span); body.appendChild(label);
+    });
+  } else if(q.type === "short"){
+    var ta = document.createElement("textarea"); ta.rows = 5; ta.id = "shortAns";
+    ta.setAttribute("aria-label", "Your written answer");
+    ta.placeholder = "Write your answer here in your own words.";
+    ta.addEventListener("input", function(){ draft.text = ta.value; });
+    body.appendChild(ta);
+  } else if(q.type === "code"){
+    var wrap = document.createElement("div"); wrap.className = "editor-wrap";
+    var gut = document.createElement("div"); gut.className = "gutter"; gut.id = "codeGutter"; gut.textContent = "1";
+    var code = document.createElement("textarea"); code.className = "code"; code.id = "codeAns";
+    code.setAttribute("aria-label", "Your code"); code.spellcheck = false;
+    var settings = loadSettings();
+    code.value = q.starter || "";
+    draft.code = code.value; draft.lang = q.lang || "python";
+    code.addEventListener("input", function(){ draft.code = code.value; syncGutter(code, gut); handleTabKey(code); });
+    code.addEventListener("scroll", function(){ gut.scrollTop = code.scrollTop; });
+    code.addEventListener("keydown", function(e){ if(e.key==="Tab"){ e.preventDefault(); var s=code.selectionStart; code.value=code.value.slice(0,s)+"    "+code.value.slice(code.selectionEnd); code.selectionStart=code.selectionEnd=s+4; draft.code=code.value; syncGutter(code,gut); } });
+    wrap.appendChild(gut); wrap.appendChild(code); body.appendChild(wrap);
+    syncGutter(code, gut);
+    document.getElementById("codeTools").style.display = "block";
+    document.getElementById("testResults").style.display = "none";
+    document.getElementById("codeImages").innerHTML = "";
+    document.getElementById("codeRunMeta").textContent = "";
+    document.getElementById("runStatus").textContent = "";
+    document.getElementById("codeLangPill").textContent = (q.lang==="cpp" ? "C++ (clang, WebAssembly)" : "Python (Pyodide, WebAssembly)");
+    var pkgs = (settings.builderPackages && q.lang==="python") ? settings.builderPackages : (q.packages||[]).join(", ");
+    document.getElementById("codePackages").value = pkgs || "";
+    document.getElementById("codePkgNote").textContent = pkgs ? ("Packages: "+pkgs) : "No extra packages set for this question.";
+    document.getElementById("codeLimitNote").textContent = "Time limit per run: "+((settings.builderLimit)||q.timeLimit||10)+"s";
+    document.getElementById("codeStdin").value = (q.tests && q.tests[0]) ? q.tests[0].input : "";
+  }
+  qSecondsLeft = q.seconds;
+  updateTimer();
+  clearInterval(qTimerId);
+  qTimerId = setInterval(function(){
+    qSecondsLeft--; updateTimer();
+    if(qSecondsLeft <= 0){ clearInterval(qTimerId); submitCurrent("Time over"); }
+  }, 1000);
+}
+function updateTimer(){
+  var t = document.getElementById("qTimer");
+  var m = Math.floor(Math.max(0,qSecondsLeft)/60), s = Math.max(0,qSecondsLeft)%60;
+  t.textContent = m + ":" + (s < 10 ? "0" : "") + s;
+  /* Under 10 seconds only the timer pill colour changes. Nothing else appears. */
+  t.classList.toggle("low", qSecondsLeft <= 10);
+}
+function gradeDraft(q, reason){
+  var a = { q: currentQ + 1, type: q.type, maxMarks: q.marks, autoMarks: null,
+            status: "Answered", reason: reason || "", given: "" };
+  if(q.type === "mcq"){
+    a.given = (draft.mcq == null) ? "(no answer)" : q.options[draft.mcq];
+    a.correctAnswer = q.options[q.correct];
+    if(reason === "forfeit"){ a.status = "Skipped (left the screen)"; a.autoMarks = 0; }
+    else if(draft.mcq == null){ a.status = "No answer"; a.autoMarks = 0; }
+    else { a.autoMarks = (draft.mcq === q.correct) ? q.marks : 0; a.status = (draft.mcq === q.correct) ? "Correct" : "Wrong"; }
+  } else if(q.type === "short"){
+    a.given = (draft.text || "").trim() || "(no answer)";
+    if(reason === "forfeit"){ a.status = "Skipped (left the screen)"; a.autoMarks = 0; }
+    else if(!draft.text || !draft.text.trim()){ a.status = "No answer"; a.autoMarks = 0; }
+    else a.status = "Waiting for teacher marking";
+  } else if(q.type === "code"){
+    a.given = draft.code || ""; a.lang = draft.lang || "python";
+    a.testNote = codeRunTotal ? (codeRunPassed + " of " + codeRunTotal + " test cases passed") : "Test cases were not run";
+    if(reason === "forfeit"){ a.status = "Skipped (left the screen)"; a.autoMarks = 0; }
+    else if(codeRunTotal){ a.autoMarks = Math.round(q.marks * codeRunPassed / codeRunTotal); a.status = "Code checked by test cases"; }
+    else if(codeSystemError){ a.autoMarks = null; a.status = "Waiting for teacher review (system issue)"; a.testNote = "The code runner had a system problem, so this was not auto marked. Your code was saved for your teacher."; }
+    else { a.autoMarks = 0; a.status = "Not run, no test result"; }
+  }
+  return a;
+}
+function submitCurrent(reason){
+  if(!examActive && reason !== "Time over") return;
+  var q = EXAM.questions[currentQ];
+  var a = gradeDraft(q, reason === "forfeit" ? "forfeit" : "");
+  if(reason === "Time over"){ lastInlineNote = "Time ended on the last question, so we moved on. Your answer was taken as it was."; if(a.status === "Answered") a.reason = "Time over, answer taken as it was"; }
+  currentAttempt.answers[currentQ] = a;
+  persistAttempt(currentAttempt);
+  startQuestion(currentQ + 1);
+}
+function forfeitCurrent(eventType){
+  if(!examActive || !currentAttempt) return;
+  if(forfeitedFor[currentQ]) return;
+  forfeitedFor[currentQ] = true;
+  logEvent(currentAttempt, eventType === "Full screen closed" ? "Full screen closed" : "Left the screen",
+    eventType + ". Question " + (currentQ+1) + " was skipped and marked zero.");
+  clearInterval(qTimerId);
+  /* No popup. The reason is stated calmly in the reserved note area of the
+     next question, and in full on the finish screen and the teacher log. */
+  lastInlineNote = "The last question was skipped because the exam screen was left. The reason is in your final summary.";
+  submitCurrent("forfeit");
+}
+/* Grace: schedule a possible forfeit; returning in time cancels it and logs
+   a warning only, so an accidental blur never costs a question. */
+function scheduleLeave(type){
+  if(!examActive || !currentAttempt || forfeitedFor[currentQ]) return;
+  if(leaveTimer) return;
+  leaveType = type;
+  leaveTimer = setTimeout(function(){
+    leaveTimer = null;
+    if(!examActive) return;
+    if(leaveType === "Tab hidden or app switched" && !document.hidden) return;
+    if(leaveType === "Window lost focus" && document.hasFocus() && !document.hidden) return;
+    if(leaveType === "Full screen closed" && document.fullscreenElement) return;
+    forfeitCurrent(leaveType);
+  }, GRACE_MS);
+}
+function cancelLeave(){
+  if(!leaveTimer) return;
+  clearTimeout(leaveTimer); leaveTimer = null;
+  if(examActive && currentAttempt){
+    logEvent(currentAttempt, "Brief leave warning",
+      leaveType + ", but the student returned within about " + (GRACE_MS/1000) + " seconds. Warning only, the question was not skipped.");
+    persistAttempt(currentAttempt);
+  }
+  leaveType = "";
+}
+function handleFullscreenExam(on){
+  var bar = document.getElementById("fsBar");
+  if(!examActive){ if(bar) bar.hidden = true; return; }
+  if(!on){ if(bar) bar.hidden = false; scheduleLeave("Full screen closed"); }
+  else { if(bar) bar.hidden = true; if(leaveType === "Full screen closed") cancelLeave(); }
+}
+document.getElementById("nextBtn").addEventListener("click", function(){ submitCurrent(""); });
+document.getElementById("fsReturnBtn").addEventListener("click", function(){
+  var el = document.documentElement;
+  if(el.requestFullscreen) el.requestFullscreen().catch(function(){});
+});
+document.addEventListener("visibilitychange", function(){
+  if(!examActive) return;
+  if(document.hidden) scheduleLeave("Tab hidden or app switched");
+  else cancelLeave();
+});
+window.addEventListener("blur", function(){
+  if(!examActive) return;
+  scheduleLeave("Window lost focus");
+});
+window.addEventListener("focus", function(){
+  if(!examActive) return;
+  if(!document.hidden && leaveType === "Window lost focus") cancelLeave();
+});
+/* Copy, paste, right click blocked during the exam, attempts logged (throttled) */
+["copy","paste","cut"].forEach(function(evt){
+  document.addEventListener(evt, function(e){
+    if(!examActive) return;
+    e.preventDefault();
+    if(flagAllowed("clipboard")) logEvent(currentAttempt, "Copy or paste attempt", "A " + evt + " attempt was blocked during question " + (currentQ+1) + ".");
+    persistAttempt(currentAttempt);
+  });
+});
+document.addEventListener("contextmenu", function(e){
+  if(!examActive) return;
+  e.preventDefault();
+  if(flagAllowed("clipboard")) logEvent(currentAttempt, "Copy or paste attempt", "Right click was blocked during question " + (currentQ+1) + ".");
+  persistAttempt(currentAttempt);
+});
+
+function finishExam(){
+  examActive = false;
+  clearInterval(qTimerId);
+  currentAttempt.status = "Finished";
+  currentAttempt.finishedAt = new Date().toISOString();
+  currentAttempt.codePassed = codeRunPassed; currentAttempt.codeTotal = codeRunTotal;
+  logEvent(currentAttempt, "Exam finished", "Student submitted the last question or time ran out.");
+  persistAttempt(currentAttempt);
+  if(document.fullscreenElement) document.exitFullscreen().catch(function(){});
+  var auto = 0;
+  currentAttempt.answers.forEach(function(a){ if(a && typeof a.autoMarks === "number") auto += a.autoMarks; });
+  document.getElementById("finScore").textContent = auto;
+  document.getElementById("finAutoMax").textContent = AUTO_MAX;
+  var pending = currentAttempt.answers.filter(function(a){ return a && (a.status === "Waiting for teacher marking" || a.status.indexOf("Waiting for teacher review") === 0); });
+  var pendEl = document.getElementById("finPending");
+  if(pending.length){
+    var pm = pending.reduce(function(s,a){ return s + a.maxMarks; }, 0);
+    pendEl.textContent = pending.length + " answer(s), worth " + pm + " marks, are waiting for your teacher to mark or review. Your final total can still go up.";
+    pendEl.style.display = "block";
+  } else pendEl.style.display = "none";
+  document.getElementById("finFlags").textContent =
+    "Camera flags in this attempt: " + currentAttempt.flags.length + ". Integrity score: " + integrityScore(currentAttempt) + " / 100. Your teacher reviews every flag with its snap.";
+  var list = document.getElementById("finList"); list.innerHTML = "";
+  currentAttempt.answers.forEach(function(a){
+    if(!a) return;
+    var row = document.createElement("p"); row.className = "small";
+    row.innerHTML = "<strong>Q" + a.q + ":</strong> " + esc(a.status) +
+      (typeof a.autoMarks === "number" && a.type !== "short" ? " (" + a.autoMarks + " / " + a.maxMarks + " marks)" : "");
+    list.appendChild(row);
+  });
+  document.getElementById("qProgress").style.width = "100%";
+  showView("finish");
+}
+
+/* ================= Gate: camera live + fullscreen + consent ================= */
+function cameraLive(){
+  if(!camOn || !camStream) return false;
+  var track = camStream.getVideoTracks && camStream.getVideoTracks()[0];
+  if(!track || track.readyState !== "live" || track.muted) { /* muted flag alone is not fatal on all browsers */ if(!track || track.readyState!=="live") return false; }
+  var v = document.getElementById("checkVideo");
+  if(!v || v.readyState < 2 || !v.videoWidth) return false;
+  try{
+    var c=document.createElement("canvas"); c.width=32; c.height=24; var x=c.getContext("2d"); x.drawImage(v,0,0,32,24);
+    var d=x.getImageData(0,0,32,24).data; var sum=0; for(var i=0;i<d.length;i+=4) sum+=d[i]+d[i+1]+d[i+2];
+    return sum>0; /* a real frame was captured */
+  }catch(e){ return v.readyState>=2 && !!v.videoWidth; }
+}
+function gateReady(){
+  var consent = document.getElementById("consent") && document.getElementById("consent").checked;
+  return !!(consent && cameraLive() && document.fullscreenElement);
+}
+function updateStartGate(){
+  var consentEl=document.getElementById("consent"); var consent=consentEl&&consentEl.checked;
+  var live=cameraLive(); var fs=!!document.fullscreenElement;
+  var cd=document.getElementById("consentDot"), cs=document.getElementById("consentStatus");
+  if(cd) cd.className="dot "+(consent?"ok":"wait"); if(cs) cs.textContent=consent?"Consent ticked.":"Not ticked yet.";
+  var fd=document.getElementById("fsDot"), fst=document.getElementById("fsStatus");
+  if(fd) fd.className="dot "+(fs?"ok":"wait"); if(fst) fst.textContent=fs?"Full screen is on. Required and ready.":"Not in full screen yet. Press Enter full screen.";
+  var camd=document.getElementById("camDot"), cams=document.getElementById("camStatus");
+  if(camd && !live && camOn){ /* will be corrected by interval */ }
+  if(cams && live) cams.textContent="Camera is on and a live picture was checked. Required and ready.";
+  var btn=document.getElementById("startExamBtn"); if(btn) btn.disabled=!(consent&&live&&fs);
+  var hint=document.getElementById("gateHint");
+  if(hint) hint.textContent = (consent&&live&&fs) ? "All three are ready. You can start now." : "Still needed: "+[!live?"camera on (live picture)":null, !fs?"full screen":null, !consent?"consent ticked":null].filter(Boolean).join(", ")+".";
+  var nc=document.getElementById("noCamNote"); if(nc) nc.style.display = live ? "none" : "block";
+}
+setInterval(function(){ if(currentViewName()==="check") updateStartGate(); }, 700);
+
+/* ================= Helpers for editors ================= */
+function syncGutter(ta, gut){ if(!ta||!gut) return; var n=(ta.value.match(/\n/g)||[]).length+1; var s=""; for(var i=1;i<=n;i++) s+=i+(i<n?"\n":""); gut.textContent=s; }
+function handleTabKey(ta){ /* tab handled in keydown listeners */ }
+function parsePackages(str){ return (str||"").split(",").map(function(s){return s.trim();}).filter(Boolean); }
+function normOut(s){ return String(s==null?"":s).replace(/\r\n/g,"\n").trim().replace(/[ \t]+\n/g,"\n"); }
+
+/* ================= Python engine: Pyodide in a Web Worker ================= */
+var PY_WORKER_SRC = [
+"importScripts('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js');",
+"let py=null, loadPromise=null;",
+"function ensure(){ if(py) return Promise.resolve(py); if(!loadPromise){ loadPromise=loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/'}).then(async function(p){ py=p; await py.loadPackage(['micropip']); return py; }); } return loadPromise; }",
+"self.onmessage=async function(e){ const msg=e.data; const id=msg.id; try{",
+" postMessage({id:id, type:'status', text:'Loading Python runtime (WebAssembly), this can take some seconds first time...'});",
+" const p=await ensure();",
+" const bundled=['numpy','pandas','matplotlib','scikit-learn','scipy','pillow','lxml','beautifulsoup4','regex','sympy'];",
+" const pkgs=msg.packages||[]; const toLoad=pkgs.filter(x=>bundled.includes(x.toLowerCase())); const toPip=pkgs.filter(x=>!bundled.includes(x.toLowerCase()));",
+" if(toLoad.length){ postMessage({id:id,type:'status',text:'Loading packages: '+toLoad.join(', ')}); await p.loadPackage(toLoad); }",
+" if(toPip.length){ postMessage({id:id,type:'status',text:'Installing with micropip: '+toPip.join(', ')}); const mp=p.pyimport('micropip'); await mp.install(toPip); }",
+" if(msg.files&&msg.files.length){ for(const f of msg.files){ try{ p.FS.writeFile(f.name, new Uint8Array(f.data)); }catch(err){} } }",
+" let stdout='', stderr=''; p.setStdout({batched:function(s){stdout+=s+'\\n';}}); p.setStderr({batched:function(s){stderr+=s+'\\n';}});",
+" const harness='import sys, io, json, traceback\\n'+",
+" 'def _run(code, stdin_text):\\n'+",
+" '    old_in, old_out, old_err = sys.stdin, sys.stdout, sys.stderr\\n'+",
+" '    sys.stdin = io.StringIO(stdin_text)\\n'+",
+" '    out, err = io.StringIO(), io.StringIO()\\n'+",
+" '    sys.stdout, sys.stderr = out, err\\n'+",
+" '    status=\"OK\"\\n'+",
+" '    try:\\n        exec(compile(code, \"<student>\", \"exec\"), {\"__name__\":\"__main__\"})\\n'+",
+" '    except BaseException as e:\\n        traceback.print_exc(file=err); status=\"Runtime error\"\\n'+",
+" '    finally:\\n        sys.stdin, sys.stdout, sys.stderr = old_in, old_out, old_err\\n'+",
+" '    images=[]\\n'+",
+" '    try:\\n'+",
+" '        import matplotlib\\n        matplotlib.use(\"Agg\")\\n        import matplotlib.pyplot as plt\\n        import base64\\n'+",
+" '        for n in plt.get_fignums():\\n            fig=plt.figure(n); buf=io.BytesIO(); fig.savefig(buf, format=\"png\", dpi=120, bbox_inches=\"tight\"); images.append(base64.b64encode(buf.getvalue()).decode())\\n        plt.close(\"all\")\\n'+",
+" '    except Exception:\\n        pass\\n'+",
+" '    return {\"stdout\": out.getvalue()+stdout_holder[0], \"stderr\": err.getvalue(), \"status\": status, \"images\": images}\\n'+",
+" 'stdout_holder=[\"\"]\\n';",
+" p.globals.set('__harness', harness); await p.runPythonAsync(harness);",
+" /* stdout from setStdout is not used inside _run because we redirect sys.stdout; keep holder empty */",
+" let result;",
+" if(msg.mode==='tests'){ const outs=[]; for(const tc of (msg.tests||[])){ p.globals.set('__code', msg.code); p.globals.set('__stdin', tc.input||''); const r=await p.runPythonAsync('_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r; outs.push({stdout:o.stdout||'', stderr:o.stderr||'', status:o.status, images:o.images||[], pass: ((o.stdout||'').trim()===String(tc.expected==null?'':tc.expected).trim())}); } result={mode:'tests', results:outs}; }",
+" else { p.globals.set('__code', msg.code); p.globals.set('__stdin', msg.stdin||''); const r=await p.runPythonAsync('_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r; result={mode:'run', stdout:o.stdout||stdout, stderr:o.stderr||stderr, status:o.status, images:o.images||[]}; }",
+" postMessage({id:id, type:'result', result:result});",
+"}catch(err){ postMessage({id:id, type:'error', error:String(err&&err.message||err)}); } };"
+].join("\n");
+
+var pyWorkerSeq=0;
+function runPythonWorker(payload, statusEl, timeoutMs){
+  timeoutMs = timeoutMs || 10000;
+  return new Promise(function(resolve){
+    var blob=new Blob([PY_WORKER_SRC],{type:"text/javascript"});
+    var url=URL.createObjectURL(blob);
+    var worker=new Worker(url);
+    var id=++pyWorkerSeq; var started=Date.now(); var done=false;
+    var timer=setTimeout(function(){ if(done) return; done=true; try{worker.terminate();}catch(e){} URL.revokeObjectURL(url); resolve({status:"Timeout", stdout:"", stderr:"Run timed out after "+Math.round(timeoutMs/1000)+" seconds and was stopped.", images:[], timeMs:Date.now()-started, timeout:true}); }, timeoutMs+25000); /* load time is not counted as run time strictly; worker load can exceed 10s first time, so overall guard is load+run */
+    worker.onmessage=function(e){ var m=e.data; if(!m||m.id!==id) return; if(m.type==="status"&&statusEl) statusEl.textContent=m.text; if(m.type==="result"){ if(done) return; done=true; clearTimeout(timer); try{worker.terminate();}catch(err){} URL.revokeObjectURL(url); var r=m.result; r.timeMs=Date.now()-started; resolve(r); } if(m.type==="error"){ if(done) return; done=true; clearTimeout(timer); try{worker.terminate();}catch(err){} URL.revokeObjectURL(url); resolve({status:"Load error", stdout:"", stderr:String(m.error||"Python could not load."), images:[], timeMs:Date.now()-started, loadError:true}); } };
+    worker.onerror=function(err){ if(done) return; done=true; clearTimeout(timer); URL.revokeObjectURL(url); resolve({status:"Load error", stdout:"", stderr:"Python worker failed to load. The Pyodide CDN may be blocked on this network.", images:[], timeMs:Date.now()-started, loadError:true}); };
+    worker.postMessage(Object.assign({id:id}, payload));
+  });
+}
+
+/* ================= C++ engine: real clang Wasm attempt, never faked ================= */
+var cppChecked=null;
+function tryLoadCppCompiler(statusEl){
+  if(cppChecked) return Promise.resolve(cppChecked);
+  if(statusEl) statusEl.textContent="Loading C++ compiler (clang to WebAssembly, about tens of MB first time, then cached by the browser)...";
+  var urls=["https://cdn.jsdelivr.net/gh/binji/wasm-clang@master/clang.wasm","https://binji.github.io/wasm-clang/clang.wasm"];
+  var chain=Promise.reject();
+  urls.forEach(function(u){ chain=chain.catch(function(){ return fetch(u,{method:"GET"}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.arrayBuffer(); }).then(function(buf){ if(buf.byteLength<100000) throw new Error("Too small to be clang"); return {ok:true, url:u, size:buf.byteLength}; }); }); });
+  return chain.then(function(v){ cppChecked={ok:true, detail:"A clang.wasm file responded from "+v.url+" ("+Math.round(v.size/1048576)+" MB), but this page does not have the full clang driver, sysroot and linker hosted with it, so it cannot finish a compile in this static build. Self-host the full wasm-clang distribution at deploy time to enable C++ runs."}; return cppChecked; })
+  .catch(function(){ cppChecked={ok:false, detail:"C++ compiler could not be loaded here. The hosted clang WebAssembly build did not respond from its public CDN in this environment. This is not faked with a substitute: at deploy time, self-host the clang.wasm, clang driver and sysroot files from a wasm-clang distribution next to this page, and C++ runs will use them. On a normal network a student will see this same clear message until those files are hosted."}; return cppChecked; });
+}
+function runCpp(payload, statusEl){
+  var started=Date.now();
+  return tryLoadCppCompiler(statusEl).then(function(res){
+    return {status:"Compile error", stdout:"", stderr:res.detail, images:[], timeMs:Date.now()-started, loadError:true, cppUnavailable:true};
+  });
+}
+function runCodeGeneric(opts, statusEl){
+  /* opts: {lang, code, stdin, packages, files, tests, timeLimit} */
+  var limit=(opts.timeLimit||10)*1000;
+  if(opts.lang==="cpp"){
+    if(opts.tests){ return runCpp(opts,statusEl).then(function(r){ return {mode:"tests", results:opts.tests.map(function(){ return {stdout:"", stderr:r.stderr, status:r.status, pass:false, loadError:true}; }), loadError:true, stderr:r.stderr, timeMs:r.timeMs}; }); }
+    return runCpp(opts,statusEl);
+  }
+  return runPythonWorker(opts.tests?{mode:"tests", code:opts.code, tests:opts.tests, packages:opts.packages||[], files:opts.files||[]}:{mode:"run", code:opts.code, stdin:opts.stdin||"", packages:opts.packages||[], files:opts.files||[]}, statusEl, limit);
+}
+function showImages(container, images){
+  if(!container) return; container.innerHTML="";
+  (images||[]).forEach(function(b64){ var img=document.createElement("img"); img.src="data:image/png;base64,"+b64; img.alt="Chart created by your Python code"; img.style.maxWidth="100%"; img.style.border="1px solid var(--line)"; img.style.borderRadius="9px"; img.style.marginTop="8px"; container.appendChild(img); });
+}
+function showTestResults(results, q, outEl, statusEl){
+  if(statusEl) statusEl.textContent="";
+  var norm=results.map(function(r){ if(Array.isArray(r)) return {label:r[0], pass:!!r[1], got:r[2]}; return {label:"Test", pass:!!r.pass, got:(r.stdout!=null?r.stdout:r.stderr||"")}; });
+  codeRunTotal=q.tests.length; codeRunPassed=norm.filter(function(r){return r.pass;}).length; codeSystemError=false;
+  draft.code=document.getElementById("codeAns")?document.getElementById("codeAns").value:draft.code;
+  var lines=norm.map(function(r,i){ return (r.pass?"PASS  ":"FAIL  ")+"Test "+(i+1)+"  -> got: "+String(r.got).trim().slice(0,300); });
+  lines.push(""); lines.push(codeRunPassed+" of "+codeRunTotal+" test cases passed. Marks if you submit now: "+Math.round(q.marks*codeRunPassed/codeRunTotal)+" / "+q.marks+".");
+  outEl.style.display="block"; outEl.textContent=lines.join("\n");
+}
+function handleRunResult(r, outEl, metaEl, imgBox, statusEl){
+  if(statusEl) statusEl.textContent="";
+  outEl.style.display="block";
+  if(r.loadError){ codeSystemError=true; if(currentAttempt&&examActive){ logEvent(currentAttempt,"System error: code runner", String(r.stderr||"Runner could not load")); persistAttempt(currentAttempt); } outEl.textContent=String(r.stderr||"The code runner could not load here."); if(metaEl) metaEl.textContent="Status: "+(r.cppUnavailable?"Compiler not loaded":"Load error")+" · This is a system problem, not your fault. Your code is saved and the question goes to your teacher for review."; return; }
+  var status=r.status||"OK"; var out=[r.stdout||"", r.stderr?("--- errors / stderr ---\n"+r.stderr):""].filter(Boolean).join("\n");
+  outEl.textContent=out||"(no output)";
+  if(metaEl) metaEl.innerHTML="Status: <span class='"+(status==="OK"?"status-ok":status==="Timeout"?"status-warn":"status-err")+"'>"+esc(status)+"</span> · Time: "+(r.timeMs!=null?r.timeMs+" ms":"")+" · Runs on your machine (WebAssembly sandbox, in-memory files, cleared on reload).";
+  showImages(imgBox, r.images);
+}
+document.getElementById("runBtn").addEventListener("click", function(){
+  var codeEl=document.getElementById("codeAns"); if(!codeEl) return;
+  var q=EXAM.questions[currentQ]; draft.code=codeEl.value; draft.lang=q.lang;
+  var outEl=document.getElementById("testResults"), statusEl=document.getElementById("runStatus");
+  statusEl.textContent = q.lang==="cpp" ? "Loading C++ compiler..." : "Loading Python runtime (WebAssembly), this can take some seconds first time...";
+  runCodeGeneric({lang:q.lang, code:codeEl.value, stdin:document.getElementById("codeStdin").value, packages:parsePackages(document.getElementById("codePackages").value), timeLimit:(loadSettings().builderLimit||q.timeLimit||10)}, statusEl)
+    .then(function(r){ handleRunResult(r, outEl, document.getElementById("codeRunMeta"), document.getElementById("codeImages"), statusEl); });
+});
+document.getElementById("testBtn").addEventListener("click", function(){
+  var codeEl=document.getElementById("codeAns"); if(!codeEl) return;
+  var q=EXAM.questions[currentQ]; draft.code=codeEl.value; draft.lang=q.lang;
+  var outEl=document.getElementById("testResults"), statusEl=document.getElementById("runStatus");
+  statusEl.textContent="Running test cases...";
+  runCodeGeneric({lang:q.lang, code:codeEl.value, tests:q.tests, packages:parsePackages(document.getElementById("codePackages").value), timeLimit:(loadSettings().builderLimit||q.timeLimit||10)}, statusEl)
+    .then(function(r){
+      if(r.loadError){ codeSystemError=true; if(currentAttempt){ logEvent(currentAttempt,"System error: code runner", String(r.stderr||"")); persistAttempt(currentAttempt); } statusEl.textContent=""; outEl.style.display="block"; outEl.textContent=String(r.stderr||"Runner could not load."); document.getElementById("codeRunMeta").textContent="System problem, not your fault. Code saved for teacher review, not marked zero for the load failure."; return; }
+      showTestResults(r.results, q, outEl, statusEl);
+      var firstImg=[]; r.results.forEach(function(x){ if(x.images) firstImg=firstImg.concat(x.images); }); showImages(document.getElementById("codeImages"), firstImg);
+    });
+});
+document.getElementById("codeClearBtn").addEventListener("click", function(){ var o=document.getElementById("testResults"); o.textContent=""; o.style.display="none"; document.getElementById("codeImages").innerHTML=""; document.getElementById("codeRunMeta").textContent=""; });
+
+</script>
+
+<script>
+"use strict";
+/* ================= Teacher side ================= */
+var teacherAuthed = false, openAttemptId = null;
+document.getElementById("pinForm").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var pin = document.getElementById("pinInput").value.trim();
+  if(pin === "1234"){
+    teacherAuthed = true;
+    document.getElementById("pinError").style.display = "none";
+    renderDashboard(); showView("teacher");
+  } else {
+    document.getElementById("pinError").style.display = "block";
+  }
+});
+function attemptTotal(att){
+  var total = 0;
+  att.answers.forEach(function(a, i){
+    if(!a) return;
+    if(a.type === "short"){ var tm = att.teacherMarks && att.teacherMarks[i]; total += (typeof tm === "number" ? tm : 0); }
+    else if(typeof a.autoMarks === "number") total += a.autoMarks;
+  });
+  return total;
+}
+function renderDashboard(){
+  var list = loadAttempts().slice().sort(function(a,b){ return (b.startedAt || "").localeCompare(a.startedAt || ""); });
+  document.getElementById("stAttempts").textContent = list.length;
+  document.getElementById("stFinished").textContent = list.filter(function(a){ return a.status === "Finished"; }).length;
+  document.getElementById("stFlags").textContent = list.reduce(function(s,a){ return s + a.flags.length; }, 0);
+  document.getElementById("stIntegrity").textContent = list.length
+    ? Math.round(list.reduce(function(s,a){ return s + integrityScore(a); }, 0) / list.length) : 100;
+  document.getElementById("variantToggle").checked = !!loadSettings().variants;
+  var box = document.getElementById("attemptList"); box.innerHTML = "";
+  if(!list.length){
+    box.innerHTML = '<div class="card"><h2>No attempts yet on this device</h2><p class="muted">Take the demo exam as a student in this browser first, then come back here. The attempt will appear on this list.</p></div>';
+    return;
+  }
+  list.forEach(function(att){
+    var card = document.createElement("div"); card.className = "attemptcard";
+    var integ = integrityScore(att);
+    var left = document.createElement("div");
+    left.innerHTML = '<div class="who">' + esc(att.name) + ' <span class="muted">(' + esc(att.roll) + ')</span></div>' +
+      '<div class="meta">' + esc(att.examTitle || "") + ", code " + esc(att.code) + ", started " + fmtDate(att.startedAt) + "</div>" +
+      '<div class="meta">Score: <strong>' + attemptTotal(att) + " / " + TOTAL_MARKS + "</strong> &nbsp; " +
+      '<span class="pill ' + (integ >= 85 ? "good" : integ >= 60 ? "warn" : "bad") + '">Integrity ' + integ + "</span> &nbsp; " +
+      '<span class="pill ' + (att.flags.length ? "warn" : "good") + '">' + att.flags.length + " camera flag(s)</span> &nbsp; " +
+      '<span class="pill">' + esc(att.status) + "</span></div>";
+    var btn = document.createElement("button"); btn.className = "btn primary"; btn.type = "button"; btn.textContent = "View attempt";
+    btn.addEventListener("click", function(){ openAttemptId = att.id; renderAttemptDetail(att.id); showView("attempt"); });
+    card.appendChild(left); card.appendChild(btn);
+    box.appendChild(card);
+  });
+}
+document.getElementById("variantToggle").addEventListener("change", function(ev){
+  var s = loadSettings(); s.variants = ev.target.checked; saveSettings(s);
+});
+document.getElementById("clearBtn").addEventListener("click", function(){
+  saveAttempts([]); renderDashboard();
+});
+document.getElementById("csvBtn").addEventListener("click", function(){
+  var list = loadAttempts();
+  var rows = [["Name","Roll","Exam","Code","Started","Finished","Status","Total score","Out of","Integrity","Camera flags","Events"]];
+  list.forEach(function(att){
+    rows.push([att.name, att.roll, att.examTitle, att.code, att.startedAt, att.finishedAt || "",
+      att.status, attemptTotal(att), TOTAL_MARKS, integrityScore(att), att.flags.length, att.events.length]);
+  });
+  var csv = rows.map(function(r){ return r.map(function(c){ return '"' + String(c == null ? "" : c).replace(/"/g,'""') + '"'; }).join(","); }).join("\n");
+  var blob = new Blob([csv], {type:"text/csv"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "exam-results.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+});
+document.getElementById("backDashBtn").addEventListener("click", function(){ renderDashboard(); showView("teacher"); });
+
+function getAttempt(id){ return loadAttempts().find(function(a){ return a.id === id; }); }
+function updateAttempt(id, fn){
+  var list = loadAttempts();
+  var att = list.find(function(a){ return a.id === id; });
+  if(!att) return;
+  fn(att); saveAttempts(list);
+  if(currentAttempt && currentAttempt.id === id) currentAttempt = att;
+}
+function renderAttemptDetail(id){
+  var att = getAttempt(id);
+  if(!att){ renderDashboard(); showView("teacher"); return; }
+  openAttemptId = id;
+  document.getElementById("attTitle").textContent = att.name + " (" + att.roll + ")";
+  document.getElementById("attMeta").textContent = (att.examTitle || "") + ", code " + att.code + ", started " + fmtDate(att.startedAt) +
+    (att.finishedAt ? ", finished " + fmtDate(att.finishedAt) : "") + ", status: " + att.status + ".";
+  document.getElementById("attScore").textContent = attemptTotal(att) + " / " + TOTAL_MARKS;
+  document.getElementById("attIntegrity").textContent = integrityScore(att);
+  document.getElementById("attFlagsN").textContent = att.flags.length;
+  document.getElementById("attEventsN").textContent = att.events.length;
+
+  var ansBox = document.getElementById("attAnswers"); ansBox.innerHTML = "";
+  if(!att.answers.length) ansBox.innerHTML = '<div class="card"><p class="muted">No answers recorded yet.</p></div>';
+  att.answers.forEach(function(a, i){
+    if(!a) return;
+    var q = EXAM.questions[i];
+    var div = document.createElement("div"); div.className = "ansbox";
+    var head = '<strong>Q' + a.q + " (" + a.type + ", " + a.maxMarks + ' marks):</strong> ' + esc(q ? q.text.split("\n")[0] : "") +
+      ' &nbsp;<span class="pill ' + (a.status === "Correct" || a.status === "Code checked by test cases" ? "good" : a.status.indexOf("Skipped") === 0 || a.status === "Wrong" ? "bad" : "warn") + '">' + esc(a.status) + "</span>";
+    var given = '<div class="given' + (a.type === "code" ? " code" : "") + '">' + esc(a.given || "(nothing)") + "</div>";
+    var extra = "";
+    if(a.type === "mcq") extra = '<p class="small muted">Correct answer: ' + esc(a.correctAnswer || "") + ". Auto marks: " + a.autoMarks + " / " + a.maxMarks + ".</p>";
+    if(a.type === "code") extra = '<p class="small muted">Language: ' + esc(a.lang || "") + ". " + esc(a.testNote || "") + (typeof a.autoMarks === "number" ? ". Auto marks: " + a.autoMarks + " / " + a.maxMarks + "." : ". Not auto marked, needs your review.") + "</p>";
+    div.innerHTML = head + given + extra;
+    if(a.type === "short" && a.status !== "Skipped (left the screen)" && a.given !== "(no answer)"){
+      var row = document.createElement("div"); row.className = "markrow";
+      var lab = document.createElement("label"); lab.textContent = "Your marks (0 to " + a.maxMarks + "):"; lab.setAttribute("for", "mark_" + i);
+      var inp = document.createElement("input"); inp.type = "number"; inp.id = "mark_" + i; inp.min = "0"; inp.max = a.maxMarks; inp.step = "0.5";
+      inp.value = (att.teacherMarks && typeof att.teacherMarks[i] === "number") ? att.teacherMarks[i] : "";
+      var save = document.createElement("button"); save.className = "btn small primary"; save.type = "button"; save.textContent = "Save marks";
+      save.addEventListener("click", function(){
+        var v = parseFloat(inp.value);
+        if(isNaN(v) || v < 0 || v > a.maxMarks){ inp.focus(); return; }
+        updateAttempt(id, function(x){ x.teacherMarks = x.teacherMarks || {}; x.teacherMarks[i] = v; });
+        renderAttemptDetail(id);
+      });
+      row.appendChild(lab); row.appendChild(inp); row.appendChild(save);
+      div.appendChild(row);
+    }
+    ansBox.appendChild(div);
+  });
+
+  var flagBox = document.getElementById("attFlags"); flagBox.innerHTML = "";
+  if(!att.flags.length) flagBox.innerHTML = '<div class="card"><p class="muted">No camera flags in this attempt.</p></div>';
+  att.flags.forEach(function(f, fi){
+    var card = document.createElement("div"); card.className = "flagcard";
+    var img = f.snapshot ? '<img src="' + f.snapshot + '" alt="Camera snap from the flagged moment: ' + esc(f.type) + '" />' : '<p class="muted">No snap saved.</p>';
+    card.innerHTML = img + '<div class="ft">' + esc(f.type) + '</div>' +
+      '<div class="fm">' + esc(f.timeLabel || "") + (f.question ? ", during question " + f.question : ", before the exam started") + "<br>" + esc(f.detail || "") + "</div>" +
+      (f.verdict ? '<div style="margin-top:8px"><span class="pill ' + (f.verdict === "Real cheating" ? "bad" : f.verdict === "False alarm" ? "good" : "warn") + '">Your verdict: ' + esc(f.verdict) + "</span></div>" : "");
+    var vrow = document.createElement("div"); vrow.className = "verdicts";
+    ["Reviewed","Real cheating","False alarm"].forEach(function(v){
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn" + (f.verdict === v ? " on" : "");
+      b.textContent = v; b.setAttribute("aria-label", "Mark this flag as " + v);
+      b.addEventListener("click", function(){
+        updateAttempt(id, function(x){ x.flags[fi].verdict = v; });
+        renderAttemptDetail(id);
+      });
+      vrow.appendChild(b);
+    });
+    card.appendChild(vrow);
+    flagBox.appendChild(card);
+  });
+
+  var log = document.getElementById("attLog"); log.innerHTML = "";
+  if(!att.events.length) log.innerHTML = "<li class='muted'>No events logged.</li>";
+  att.events.forEach(function(e){
+    var li = document.createElement("li");
+    li.innerHTML = "<strong>" + esc(e.timeLabel || "") + "</strong>, " + esc(e.type) + (e.detail ? ": " + esc(e.detail) : "") + (e.question ? " (question " + e.question + ")" : "");
+    log.appendChild(li);
+  });
+}
+setCamUI(false, false);
+</script>
+<script>
+"use strict";
+/* Sidebar sync: highlight the nav item for the visible view, and give the
+   exam a full focus layout with no sidebar. Pure presentation, no data. */
+(function(){
+  var map = { home:"home", join:"join", check:"join", exam:"join", finish:"join",
+              tlogin:"teacher", teacher:"teacher", attempt:"teacher", how:"how", compiler:"compiler" };
+  function sync(){
+    var active = document.querySelector(".view.active");
+    var name = active ? active.id.replace("view-","") : "home";
+    document.body.classList.toggle("exam-mode", name === "exam");
+    var target = map[name] || "home";
+    document.querySelectorAll(".sidenav .navitem").forEach(function(b){
+      b.classList.toggle("active", b.getAttribute("data-nav") === target);
+    });
+  }
+  document.querySelectorAll(".view").forEach(function(v){
+    new MutationObserver(sync).observe(v, { attributes:true, attributeFilter:["class"] });
+  });
+  sync();
+})();
+</script>
+
+<script>
+"use strict";
+/* Practice compiler + teacher builder */
+var compFiles = [];
+var compPyStarter = document.getElementById("compCode") ? document.getElementById("compCode").value : "";
+var compCppStarter = "#include <bits/stdc++.h>\nusing namespace std;\nint main(){\n    vector<int> v = {4, 1, 3, 2};\n    sort(v.begin(), v.end());\n    int x; vector<int> inp;\n    // If stdin has numbers, sort those instead\n    // (this demo reads stdin first)\n    return 0;\n}\n";
+/* Simpler honest C++ demo that uses cin when present is set on switch below */
+compCppStarter = "#include <bits/stdc++.h>\nusing namespace std;\nint main(){\n    vector<long long> v; long long x;\n    while(cin >> x){ v.push_back(x); }\n    if(v.empty()){ v = {4, 1, 3, 2}; }\n    sort(v.begin(), v.end());\n    for(size_t i=0;i<v.size();i++){ if(i) cout << ' '; cout << v[i]; }\n    cout << '\\n';\n    return 0;\n}\n";
+function compSync(){ syncGutter(document.getElementById("compCode"), document.getElementById("compGutter")); }
+if(document.getElementById("compCode")){
+  var cc=document.getElementById("compCode");
+  cc.addEventListener("input", compSync);
+  cc.addEventListener("scroll", function(){ document.getElementById("compGutter").scrollTop = cc.scrollTop; });
+  cc.addEventListener("keydown", function(e){ if(e.key==="Tab"){ e.preventDefault(); var s=cc.selectionStart; cc.value=cc.value.slice(0,s)+"    "+cc.value.slice(cc.selectionEnd); cc.selectionStart=cc.selectionEnd=s+4; compSync(); } });
+  compSync();
+  document.getElementById("compLang").addEventListener("change", function(ev){
+    var isStarter = (cc.value===compPyStarter || cc.value===compCppStarter);
+    if(isStarter) cc.value = ev.target.value==="cpp" ? compCppStarter : compPyStarter;
+    document.getElementById("compLoadState").textContent = ev.target.value==="cpp" ? "C++: first load is heavy (tens of MB) and needs the hosted clang Wasm files. If they cannot load here, you will get a clear message, not a fake compiler." : "Python: Pyodide loads from CDN in a Web Worker. First load can take some seconds.";
+    compSync();
+  });
+  document.getElementById("compClearBtn").addEventListener("click", function(){ document.getElementById("compOutput").textContent="Output will appear here."; document.getElementById("compImages").innerHTML=""; document.getElementById("compMeta").textContent=""; });
+  document.getElementById("compAddFileBtn").addEventListener("click", function(){
+    var url=document.getElementById("compFileUrl").value.trim(); var msg=document.getElementById("compFileMsg");
+    if(!url){ msg.textContent="Paste a file URL first."; return; }
+    msg.textContent="Downloading file into the sandbox...";
+    fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.arrayBuffer(); }).then(function(buf){
+      var name=url.split("/").pop().split("?")[0]||"downloaded-file"; compFiles.push({name:name, data:buf});
+      msg.textContent="Added "+name+" ("+buf.byteLength+" bytes) to the in-memory sandbox. Your code can open it by that name. Files are cleared on reload. Files now: "+compFiles.map(function(f){return f.name;}).join(", ");
+    }).catch(function(e){ msg.textContent="Could not download that file ("+e.message+"). The site may block cross-origin downloads. Try a file URL that allows CORS."; });
+  });
+  document.getElementById("compRunBtn").addEventListener("click", function(){
+    var lang=document.getElementById("compLang").value;
+    var out=document.getElementById("compOutput"); var meta=document.getElementById("compMeta");
+    var statusEl={ set textContent(v){ document.getElementById("compLoadState").textContent=v; }, get textContent(){ return document.getElementById("compLoadState").textContent; } };
+    document.getElementById("compLoadState").textContent = lang==="cpp" ? "Loading C++ compiler..." : "Loading Python runtime (WebAssembly), this can take some seconds first time...";
+    out.textContent="Running...";
+    var files=compFiles.map(function(f){ return {name:f.name, data:f.data.slice(0)}; });
+    runCodeGeneric({lang:lang, code:cc.value, stdin:document.getElementById("compStdin").value, packages:parsePackages(document.getElementById("compPackages").value), files:files, timeLimit:10}, statusEl)
+      .then(function(r){
+        document.getElementById("compLoadState").textContent="Done.";
+        if(r.loadError){ out.textContent=String(r.stderr||"Runner could not load."); meta.innerHTML="Status: <span class='status-err'>"+(r.cppUnavailable?"Compiler not loaded":"Load error")+"</span> · Time: "+r.timeMs+" ms"; return; }
+        var status=r.status||"OK";
+        out.textContent=[r.stdout||"", r.stderr?("--- errors / stderr ---\n"+r.stderr):""].filter(Boolean).join("\n")||"(no output)";
+        meta.innerHTML="Status: <span class='"+(status==="OK"?"status-ok":status==="Timeout"?"status-warn":"status-err")+"'>"+esc(status)+"</span> · Time: "+r.timeMs+" ms · Execution time includes first-load time on the first run.";
+        showImages(document.getElementById("compImages"), r.images);
+      });
+  });
+}
+/* Teacher builder */
+function renderBuilder(){
+  var box=document.getElementById("builderBox"); if(!box) return;
+  var s=loadSettings();
+  var html="";
+  EXAM.questions.forEach(function(q,i){ if(q.type!=="code") return; html+="<div><strong>Q"+(i+1)+" · "+(q.lang==="cpp"?"C++":"Python")+"</strong> · "+q.marks+" marks · Time limit "+(s.builderLimit||q.timeLimit||10)+"s per run<br>Starter code is set in the question. Test cases (stdin → expected stdout): "+q.tests.map(function(tc){ return "["+(tc.input||"(empty)")+" → "+(tc.expected||"(empty)")+"]"; }).join(" ")+(q.lang==="python"?"<br>Packages: "+((s.builderPackages)||(q.packages||[]).join(", ")||"none set"):"")+"</div>"; });
+  box.innerHTML=html;
+  var bp=document.getElementById("builderPackages"); if(bp) bp.value=s.builderPackages||"";
+  var bl=document.getElementById("builderLimit"); if(bl) bl.value=s.builderLimit||10;
+}
+var _origRenderDashboard = renderDashboard;
+renderDashboard = function(){ _origRenderDashboard(); renderBuilder(); };
+if(document.getElementById("builderSaveBtn")){
+  document.getElementById("builderSaveBtn").addEventListener("click", function(){
+    var s=loadSettings(); s.builderPackages=document.getElementById("builderPackages").value.trim(); var lim=parseInt(document.getElementById("builderLimit").value,10); s.builderLimit=(lim>=2&&lim<=30)?lim:10; saveSettings(s); document.getElementById("builderMsg").textContent="Saved. New coding runs will use these settings."; renderBuilder();
+  });
+}
+renderBuilder();
+</script>
+</body>
+</html>
