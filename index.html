@@ -364,6 +364,23 @@
   .filerow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:6px 8px 6px 12px;font-size:13.5px;background:var(--surface)}
   .filerow .fname{font-family:"JetBrains Mono",monospace;font-weight:600;color:var(--ink-strong);word-break:break-all}
   .drop-on{outline:2px dashed var(--accent);outline-offset:3px;border-radius:11px}
+
+  /* ============ Materials, paper file, builder ============ */
+  .mat-card{border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--surface);margin:0 0 18px}
+  .mat-img{max-width:100%;border-radius:9px;border:1px solid var(--line);display:block;margin-top:10px}
+  .mat-pdf{width:100%;height:520px;border:1px solid var(--line);border-radius:9px;margin-top:10px;background:#fff}
+  .mat-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:10px;background:var(--surface2)}
+  .qimg{max-width:100%;max-height:340px;border-radius:9px;border:1px solid var(--line);display:block;margin:4px 0 12px}
+  .bq-card{border:1px solid var(--line-strong);border-radius:12px;padding:18px;background:var(--surface);margin:0 0 16px}
+  .bq-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+  .bq-head .spacer{flex:1}
+  .icon-btn{appearance:none;border:1px solid var(--line-strong);background:var(--surface);border-radius:7px;min-height:30px;padding:0 10px;font:inherit;font-size:13px;font-weight:600;color:var(--body2);cursor:pointer}
+  .icon-btn:hover{background:var(--surface2)}
+  .icon-btn.danger{color:var(--danger);border-color:var(--danger-line);background:var(--danger-bg)}
+  .opt-edit{display:flex;gap:8px;align-items:center;margin:6px 0}
+  .opt-edit input[type="text"]{flex:1}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+  @media (max-width:760px){.two-col{grid-template-columns:1fr}.mat-pdf{height:380px}}
   </style>
 </head>
 <body>
@@ -415,7 +432,7 @@
         <div class="entry-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
         <p class="seclabel" style="margin:0 0 4px">For the teacher</p>
         <h2>Review attempts</h2>
-        <p>Answers, scores, the full event log, and camera flags with their photo snaps. Mark short answers by hand, download CSV.</p>
+        <p>Build exams, quizzes and assignments with any question type and attached files, then review answers, scores, the full event log, and camera flags with their photo snaps. Download CSV.</p>
         <p>Test PIN is shown on the teacher login screen.</p>
         <button class="btn linklike" data-nav="teacher">Open teacher side <span aria-hidden="true">&rarr;</span></button>
       </div>
@@ -523,7 +540,7 @@
         <input type="text" id="stuRoll" required placeholder="e.g. 23P-0123" />
         <label class="f" for="stuCode">Exam code</label>
         <input type="text" id="stuCode" required value="DEMO01" style="text-transform:uppercase;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;letter-spacing:.08em" />
-        <p class="hint">Demo exam code is DEMO01. Every student gets the same paper.</p>
+        <p class="hint">Your teacher gives you the code for your assessment. The demo exam code is DEMO01.</p>
         <div class="msg err" id="joinError" style="display:none"></div>
         <button class="btn primary" type="submit" style="margin-top:18px;width:100%">Continue to system check</button>
       </form>
@@ -642,6 +659,7 @@
         </div>
       </div>
 
+      <div id="paperTop"></div>
       <div id="paperQuestions"></div>
 
       <div class="qcard scratch-card">
@@ -808,6 +826,19 @@
       <div class="stat"><b id="stFlags">0</b><span>Camera flags</span></div>
       <div class="stat"><b id="stIntegrity">100</b><span>Average integrity</span></div>
     </div>
+    <div class="dash-head" style="margin-top:28px">
+      <div>
+        <p class="seclabel" style="margin:0 0 4px">Your assessments</p>
+        <h2 style="margin:0">Build exams, quizzes and assignments</h2>
+        <p class="small muted" style="margin:6px 0 0;max-width:64ch">Make any paper: MCQs, true/false, short and long answers, coding questions, file upload answers. Attach helping materials, or upload the paper itself as an image or PDF. Students get exactly what you build, in the same order and with the same marks.</p>
+      </div>
+      <div class="dash-actions">
+        <button class="btn primary" id="newAssessBtn" type="button">New assessment</button>
+      </div>
+    </div>
+    <div id="assessList" style="margin-top:12px"></div>
+    <p class="small" id="storageLine" style="margin:18px 0 0">Storage used on this device: checking...</p>
+    <p class="hint" style="max-width:74ch">Files, materials and evidence pictures are saved in this browser's IndexedDB on this device, which has hundreds of MB to GB of room, not the small local storage limit. Honest note: in this local version that is still this device's own storage. An online database comes with the server version. Free tiers exist, for example Cloudflare R2 (10 GB free) and Supabase (1 GB free). The choice is yours later.</p>
     <p class="seclabel" style="margin:20px 0 0">Attempts</p>
     <div id="attemptList"></div>
     <div class="doc-section">
@@ -833,6 +864,81 @@
     </div>
   </section>
 
+  <!-- ============ ASSESSMENT BUILDER ============ -->
+  <section class="view" id="view-builder">
+    <button class="btn linklike" id="builderBackBtn" type="button"><span aria-hidden="true">&larr;</span> Back to teacher dashboard</button>
+    <h1 style="margin-top:10px" id="builderTitle">Assessment builder</h1>
+    <p class="lede">Build the paper here. Students get exactly this: same order, same marks, same files.</p>
+    <div class="two-col">
+      <div>
+        <label class="f" for="bKind">Assessment type</label>
+        <select id="bKind"><option>Exam</option><option>Quiz</option><option>Assignment</option></select>
+      </div>
+      <div>
+        <label class="f" for="bMinutes">Total time (minutes)</label>
+        <input type="number" id="bMinutes" min="1" max="600" value="60" />
+      </div>
+    </div>
+    <label class="f" for="bTitle">Title</label>
+    <input type="text" id="bTitle" placeholder="e.g. Data Structures, Mid Term" />
+    <label class="f" for="bCode">Code (students type this to join)</label>
+    <input type="text" id="bCode" style="text-transform:uppercase;font-family:'JetBrains Mono',monospace;letter-spacing:.08em;max-width:300px" />
+    <p class="hint">Use a short code like DS-MID. It must be different from your other assessments.</p>
+    <label class="f" for="bInstructions">Instructions for students (shown at the top of the paper)</label>
+    <textarea id="bInstructions" rows="3" placeholder="e.g. Attempt all questions. Show your working."></textarea>
+    <label class="checkline" for="bAllowMat">
+      <input type="checkbox" id="bAllowMat" checked />
+      <span><strong>Allow reference materials.</strong> On means students can open the attached materials during the assessment. Off hides them from students.</span>
+    </label>
+
+    <h2 style="margin-top:26px">Paper file (optional)</h2>
+    <p class="small muted" style="max-width:66ch">Upload the paper itself as an image or a PDF. It is shown at the top of the student paper. You can then add just answer questions below it, or mix both ways: paper file plus built questions.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <label class="btn" for="bPaperInput">Upload paper image or PDF</label>
+      <input type="file" id="bPaperInput" accept="image/*,.pdf" hidden />
+      <span class="hint" id="bPaperInfo" style="margin:0">No paper file yet.</span>
+      <button class="btn small danger" id="bPaperRemove" type="button" hidden>Remove paper file</button>
+    </div>
+
+    <h2 style="margin-top:26px">Helping materials (optional)</h2>
+    <p class="small muted" style="max-width:66ch">Attach any files: a formula sheet, a dataset, a reading, a zip. Any format works (PDF, Word, images, zip, text). Images and PDFs open inside the student paper. Everything else gets an open and download button. Materials are read only for students.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input type="text" id="bMatLabel" placeholder="Label, e.g. Formula sheet" style="flex:1;min-width:200px" />
+      <label class="btn" for="bMatInput">Add material file</label>
+      <input type="file" id="bMatInput" hidden />
+    </div>
+    <p class="hint" id="bMatMsg"></p>
+    <div class="filelist" id="bMatList"></div>
+
+    <div class="dash-head" style="margin-top:28px">
+      <div><h2 style="margin:0">Questions</h2><p class="small muted" style="margin:4px 0 0">Total marks: <strong id="bTotalMarks">0</strong></p></div>
+      <div class="dash-actions">
+        <button class="btn small" type="button" data-addq="mcq">+ MCQ</button>
+        <button class="btn small" type="button" data-addq="tf">+ True / False</button>
+        <button class="btn small" type="button" data-addq="short">+ Short answer</button>
+        <button class="btn small" type="button" data-addq="long">+ Long answer</button>
+        <button class="btn small" type="button" data-addq="code">+ Coding</button>
+        <button class="btn small" type="button" data-addq="file">+ File upload</button>
+      </div>
+    </div>
+    <div id="bQuestions" style="margin-top:14px"></div>
+    <div class="msg err" id="bError" style="display:none"></div>
+    <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn primary" id="bSaveBtn" type="button">Save assessment</button>
+      <button class="btn" id="bPreviewBtn" type="button">Preview as student</button>
+      <span class="hint" id="bSaveMsg" style="margin:0;align-self:center"></span>
+    </div>
+  </section>
+
+  <!-- ============ PREVIEW AS STUDENT ============ -->
+  <section class="view" id="view-preview">
+    <button class="btn linklike" id="previewBackBtn" type="button"><span aria-hidden="true">&larr;</span> Back</button>
+    <p style="margin:12px 0 0"><span class="pill warn">Preview only. No attempt is started and nothing is saved.</span></p>
+    <div id="previewHead" style="margin-top:16px"></div>
+    <div id="previewTop"></div>
+    <div id="previewQuestions"></div>
+  </section>
+
   <!-- ============ ATTEMPT DETAIL ============ -->
   <section class="view" id="view-attempt">
     <button class="btn linklike" id="backDashBtn" type="button"><span aria-hidden="true">&larr;</span> Back to dashboard</button>
@@ -844,6 +950,7 @@
       <div class="stat"><b id="attFlagsN">0</b><span>Camera flags</span></div>
       <div class="stat"><b id="attEventsN">0</b><span>Logged events</span></div>
     </div>
+    <div id="attMaterials"></div>
     <h2 style="margin-top:26px">Answers</h2>
     <div id="attAnswers"></div>
     <h2 style="margin-top:28px">Camera flags and snaps</h2>
@@ -851,7 +958,7 @@
       You decide the verdict. The model never fails anyone.</p>
     <div class="flaggrid" id="attFlags"></div>
     <h2 style="margin-top:28px">Evidence strips</h2>
-    <p class="muted small" style="max-width:64ch">Pictures kept only around a flagged moment: the seconds before it, while it lasted, and two frames after the student was back. Nothing is recorded for the whole exam. You decide the verdict. The system never fails anyone.</p>
+    <p class="muted small" style="max-width:64ch">Pictures kept only around a flagged moment: the seconds before it, while it lasted, and two frames after the student was back. Nothing is recorded for the whole exam. You decide the verdict. The system never fails anyone. Screen frames are captured at up to 1920 px wide and camera frames at up to 1280 px wide, so apps and windows are readable. Very small text may still be hard to read. Click any picture to see it full size.</p>
     <div id="attEvidence"></div>
     <h2 style="margin-top:28px">Event log</h2>
     <div class="card" style="padding:18px 22px"><ul class="loglist" id="attLog" style="margin:0;padding-left:20px"></ul></div>
@@ -909,6 +1016,24 @@ var EXAM = {
 var TOTAL_MARKS = EXAM.questions.reduce(function(s,q){return s+q.marks;},0);
 var AUTO_MAX = EXAM.questions.reduce(function(s,q){return s+(q.type==="short"?0:q.marks);},0);
 
+/* ================= Assessments: DEMO01 built in, teacher builds the rest =================
+   Definitions (no file bytes) live in localStorage. File bytes live in
+   IndexedDB and are referenced by blobId. EXAM is rebound to the active
+   assessment when a student joins, so the whole exam engine, which reads
+   the EXAM / TOTAL_MARKS / AUTO_MAX globals, runs any assessment. */
+var DEMO_DEF = (function(){
+  var d = JSON.parse(JSON.stringify(EXAM));
+  d.id = "builtin-demo"; d.kind = "Exam"; d.builtin = true;
+  d.instructions = ""; d.allowMaterials = true; d.materials = []; d.paperFile = null; d.totalMinutes = null;
+  return d;
+})();
+function setActiveExam(def){
+  EXAM = JSON.parse(JSON.stringify(def));
+  if(!EXAM.questions) EXAM.questions = [];
+  TOTAL_MARKS = EXAM.questions.reduce(function(s,q){ return s + (q.marks || 0); }, 0);
+  AUTO_MAX = EXAM.questions.reduce(function(s,q){ return s + ((q.type === "short" || q.type === "long" || q.type === "file") ? 0 : (q.marks || 0)); }, 0);
+}
+
 /* ================= Storage (this device and browser only) ================= */
 var LS_ATTEMPTS = "sep_live_attempts_v1";
 var LS_SETTINGS = "sep_live_settings_v1";
@@ -916,6 +1041,108 @@ function loadAttempts(){ try{ return JSON.parse(localStorage.getItem(LS_ATTEMPTS
 function saveAttempts(list){ try{ localStorage.setItem(LS_ATTEMPTS, JSON.stringify(list)); }catch(e){} }
 function loadSettings(){ try{ return JSON.parse(localStorage.getItem(LS_SETTINGS)) || {variants:false}; }catch(e){ return {variants:false}; } }
 function saveSettings(s){ try{ localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); }catch(e){} }
+
+var LS_ASSESSMENTS = "sep_live_assessments_v1";
+function loadCustomAssessments(){ try{ return JSON.parse(localStorage.getItem(LS_ASSESSMENTS)) || []; }catch(e){ return []; } }
+function saveCustomAssessments(list){ try{ localStorage.setItem(LS_ASSESSMENTS, JSON.stringify(list)); }catch(e){} }
+function getAllAssessments(){ return [DEMO_DEF].concat(loadCustomAssessments()); }
+function findAssessmentByCode(code){
+  var c = String(code || "").trim().toUpperCase();
+  return getAllAssessments().find(function(a){ return String(a.code || "").toUpperCase() === c; }) || null;
+}
+function saveAssessmentDef(def){
+  var list = loadCustomAssessments();
+  var clean = JSON.parse(JSON.stringify(def)); delete clean.builtin;
+  var i = list.findIndex(function(a){ return a.id === clean.id; });
+  if(i >= 0) list[i] = clean; else list.push(clean);
+  saveCustomAssessments(list);
+}
+function assessmentBlobIds(def){
+  var ids = [];
+  (def.materials || []).forEach(function(m){ if(m.blobId) ids.push(m.blobId); });
+  if(def.paperFile && def.paperFile.blobId) ids.push(def.paperFile.blobId);
+  (def.questions || []).forEach(function(q){ if(q.imageBlobId) ids.push(q.imageBlobId); });
+  return ids;
+}
+function deleteAssessmentDef(id){
+  var list = loadCustomAssessments();
+  var def = list.find(function(a){ return a.id === id; });
+  if(!def) return;
+  var mine = assessmentBlobIds(def);
+  saveCustomAssessments(list.filter(function(a){ return a.id !== id; }));
+  var usedElsewhere = {};
+  getAllAssessments().forEach(function(a){ assessmentBlobIds(a).forEach(function(b){ usedElsewhere[b] = 1; }); });
+  mine.forEach(function(b){ if(!usedElsewhere[b]) idbDelete(b); });
+}
+
+/* ================= IndexedDB blob store =================
+   All file bytes (teacher materials, paper files, question pictures,
+   student file answers, evidence strip frames) live here, not in
+   localStorage. Same-origin IndexedDB quota is hundreds of MB to GB. */
+var IDB_NAME = "sep_live_blobs_v1", idbPromise = null;
+function idbOpen(){
+  if(idbPromise) return idbPromise;
+  idbPromise = new Promise(function(resolve, reject){
+    if(!("indexedDB" in window)){ reject(new Error("IndexedDB is not available in this browser.")); return; }
+    var req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = function(){ req.result.createObjectStore("blobs"); };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ reject(req.error || new Error("IndexedDB open failed.")); };
+  });
+  return idbPromise;
+}
+function idbPut(id, blob){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction("blobs", "readwrite");
+      tx.objectStore("blobs").put(blob, id);
+      tx.oncomplete = function(){ resolve(id); };
+      tx.onerror = function(){ reject(tx.error || new Error("IndexedDB write failed.")); };
+    });
+  });
+}
+function idbGet(id){
+  if(!id) return Promise.resolve(null);
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve){
+      var req = db.transaction("blobs", "readonly").objectStore("blobs").get(id);
+      req.onsuccess = function(){ resolve(req.result || null); };
+      req.onerror = function(){ resolve(null); };
+    });
+  }).catch(function(){ return null; });
+}
+function idbDelete(id){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve){
+      var tx = db.transaction("blobs", "readwrite");
+      tx.objectStore("blobs").delete(id);
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ resolve(); };
+    });
+  }).catch(function(){});
+}
+function idbStats(){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve){
+      var total = 0, count = 0;
+      var req = db.transaction("blobs", "readonly").objectStore("blobs").openCursor();
+      req.onsuccess = function(){
+        var cur = req.result;
+        if(cur){ count++; var v = cur.value; total += (v && v.size) ? v.size : 0; cur.continue(); }
+        else resolve({ bytes: total, count: count });
+      };
+      req.onerror = function(){ resolve({ bytes: total, count: count }); };
+    });
+  }).catch(function(){ return { bytes: 0, count: 0 }; });
+}
+function newBlobId(prefix){ return (prefix || "blob") + "_" + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36); }
+function fmtBytes(n){ n = n || 0; if(n < 1024) return n + " bytes"; if(n < 1048576) return (n / 1024).toFixed(1) + " KB"; if(n < 1073741824) return (n / 1048576).toFixed(1) + " MB"; return (n / 1073741824).toFixed(2) + " GB"; }
+function storeFileBlob(file){
+  var id = newBlobId("blob");
+  return idbPut(id, file).then(function(){ return { blobId: id, name: file.name, mime: file.type || "", size: file.size }; });
+}
+function blobObjectUrl(id){ return idbGet(id).then(function(b){ return b ? URL.createObjectURL(b) : null; }); }
+function dataUrlToBlob(d){ return fetch(d).then(function(r){ return r.blob(); }); }
 function persistAttempt(att){
   var list = loadAttempts();
   var i = list.findIndex(function(a){ return a.id === att.id; });
@@ -945,7 +1172,7 @@ function seededShuffle(arr, seedStr){
 }
 
 /* ================= Router ================= */
-var VIEWS = ["home","how","join","check","exam","finish","tlogin","teacher","attempt","compiler"];
+var VIEWS = ["home","how","join","check","exam","finish","tlogin","teacher","attempt","compiler","builder","preview"];
 function showView(name){
   VIEWS.forEach(function(v){ document.getElementById("view-"+v).classList.toggle("active", v===name); });
   window.scrollTo(0,0);
@@ -976,7 +1203,7 @@ function attachStream(){
   if(!camStream) return;
   ["checkVideo","examVideo"].forEach(function(id){
     var v = document.getElementById(id);
-    if(v && v.srcObject !== camStream) v.srcObject = camStream;
+    if(v && v.srcObject !== camStream){ try{ v.srcObject = camStream; }catch(e){} }
   });
 }
 function setCamUI(on, denied){
@@ -1047,7 +1274,7 @@ function attachScreenStream(){
   if(!screenStream) return;
   ["checkScreenVideo","examScreenVideo"].forEach(function(id){
     var v = document.getElementById(id);
-    if(v && v.srcObject !== screenStream) v.srcObject = screenStream;
+    if(v && v.srcObject !== screenStream){ try{ v.srcObject = screenStream; }catch(e){} }
   });
 }
 function setScreenUI(state){
@@ -1146,19 +1373,21 @@ var leaveCamBtn = document.getElementById("leaveCamBtn"); if(leaveCamBtn) leaveC
 
 /* ================= Snapshots ================= */
 function takeSnapshot(){
-  var c = document.createElement("canvas"); c.width = 320; c.height = 240;
-  var ctx = c.getContext("2d");
   var v = document.getElementById("examVideo");
   var checkV = document.getElementById("checkVideo");
   var src = (v && v.readyState >= 2 && v.videoWidth) ? v : ((checkV && checkV.readyState >= 2 && checkV.videoWidth) ? checkV : null);
-  if(src){ ctx.drawImage(src, 0, 0, 320, 240); }
+  var w = 320, h = 240;
+  if(src){ w = Math.min(src.videoWidth || 640, 1280); h = Math.max(1, Math.round(w * (src.videoHeight || 480) / (src.videoWidth || 640))); }
+  var c = document.createElement("canvas"); c.width = w; c.height = h;
+  var ctx = c.getContext("2d");
+  if(src){ ctx.drawImage(src, 0, 0, w, h); }
   else {
-    ctx.fillStyle = "#edeae3"; ctx.fillRect(0,0,320,240);
+    ctx.fillStyle = "#edeae3"; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "#6b6660"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("No camera picture", 160, 112);
-    ctx.font = "13px sans-serif"; ctx.fillText("Camera was off at this moment", 160, 136);
+    ctx.fillText("No camera picture", w / 2, h / 2 - 8);
+    ctx.font = "13px sans-serif"; ctx.fillText("Camera was off at this moment", w / 2, h / 2 + 16);
   }
-  try{ return c.toDataURL("image/jpeg", 0.72); }catch(e){ return ""; }
+  try{ return c.toDataURL("image/jpeg", 0.8); }catch(e){ return ""; }
 }
 
 /* ================= Behaviour watch ================= */
@@ -1279,10 +1508,12 @@ document.getElementById("joinForm").addEventListener("submit", function(ev){
   var roll = document.getElementById("stuRoll").value.trim();
   var code = document.getElementById("stuCode").value.trim().toUpperCase();
   var err = document.getElementById("joinError");
-  if(code !== EXAM.code){
-    err.textContent = "That exam code is not right. The demo code is DEMO01.";
+  var found = findAssessmentByCode(code);
+  if(!found){
+    err.textContent = "That code is not right. Check the code your teacher gave you. The demo code is DEMO01.";
     err.style.display = "block"; return;
   }
+  setActiveExam(found);
   var sameRoll = loadAttempts().filter(function(a){
     return a.code === code && String(a.roll).trim().toLowerCase() === roll.toLowerCase();
   });
@@ -1400,7 +1631,7 @@ function stopSessionHeartbeat(){
 }
 
 function defaultTotalMinutes(){
-  var s = EXAM.questions.reduce(function(sum, q){ return sum + (q.seconds || 0); }, 0);
+  var s = DEMO_DEF.questions.reduce(function(sum, q){ return sum + (q.seconds || 0); }, 0);
   var m = Math.round(s / 60);
   return m >= 1 ? m : 30;
 }
@@ -1408,6 +1639,11 @@ function totalMinutesSetting(){
   var s = loadSettings();
   var v = parseInt(s.totalMinutes, 10);
   return (v >= 1 && v <= 600) ? v : defaultTotalMinutes();
+}
+function activeTotalMinutes(){
+  if(EXAM.builtin) return totalMinutesSetting();
+  var v = parseInt(EXAM.totalMinutes, 10);
+  return (v >= 1 && v <= 600) ? v : 30;
 }
 function resolveOptions(att){
   var settings = loadSettings();
@@ -1419,14 +1655,14 @@ function resolveOptions(att){
   });
 }
 function defaultPaperState(){
-  var st = { mcq: {}, texts: {}, coding: {}, scratch: { text: "", cells: [""] } };
+  var st = { mcq: {}, texts: {}, coding: {}, files: {}, scratch: { text: "", cells: [""] } };
   var settings = loadSettings();
   EXAM.questions.forEach(function(q, idx){
     if(q.type === "code"){
       st.coding[idx] = {
         cells: [q.starter || ""],
         stdin: (q.tests && q.tests[0]) ? q.tests[0].input : "",
-        packages: (settings.builderPackages && q.lang === "python") ? settings.builderPackages : (q.packages || []).join(", "),
+        packages: (EXAM.builtin && settings.builderPackages && q.lang === "python") ? settings.builderPackages : (q.packages || []).join(", "),
         fileNames: []
       };
     }
@@ -1442,8 +1678,9 @@ function joinedCode(idx){
 }
 function isAnswered(idx){
   var q = EXAM.questions[idx];
-  if(q.type === "mcq") return paperState.mcq[idx] != null;
-  if(q.type === "short") return !!(paperState.texts[idx] && paperState.texts[idx].trim());
+  if(q.type === "mcq" || q.type === "tf") return paperState.mcq[idx] != null;
+  if(q.type === "short" || q.type === "long") return !!(paperState.texts[idx] && paperState.texts[idx].trim());
+  if(q.type === "file") return !!(paperState.files && paperState.files[idx] && paperState.files[idx].blobId);
   if(q.type === "code"){
     var j = joinedCode(idx).trim();
     return !!j && j !== (q.starter || "").trim();
@@ -1462,17 +1699,23 @@ function updateAnsweredCount(){
 function snapshotAnswers(codeResults){
   return EXAM.questions.map(function(q, idx){
     var a = { q: idx + 1, type: q.type, maxMarks: q.marks, autoMarks: null, status: "In progress", reason: "", given: "" };
-    if(q.type === "mcq"){
+    if(q.type === "mcq" || q.type === "tf"){
       var sel = paperState.mcq[idx];
       a.given = (sel == null) ? "(no answer)" : q.options[sel];
       a.correctAnswer = q.options[q.correct];
       if(sel == null){ a.status = "No answer"; a.autoMarks = 0; }
       else { a.autoMarks = (sel === q.correct) ? q.marks : 0; a.status = (sel === q.correct) ? "Correct" : "Wrong"; }
-    } else if(q.type === "short"){
+    } else if(q.type === "short" || q.type === "long"){
       var t = (paperState.texts[idx] || "").trim();
       a.given = t || "(no answer)";
       a.status = t ? "Waiting for teacher marking" : "No answer";
       if(!t) a.autoMarks = 0;
+    } else if(q.type === "file"){
+      var f = paperState.files ? paperState.files[idx] : null;
+      if(f && f.blobId){
+        a.given = f.name; a.fileBlobId = f.blobId; a.fileName = f.name; a.fileSize = f.size || 0; a.fileMime = f.mime || "";
+        a.status = "Waiting for teacher marking"; a.autoMarks = null;
+      } else { a.given = "(no answer)"; a.status = "No answer"; a.autoMarks = 0; }
     } else if(q.type === "code"){
       a.given = joinedCode(idx);
       a.lang = q.lang || "python";
@@ -1672,24 +1915,123 @@ function buildCodingArea(q, idx, card){
   renderFileNames();
 }
 
+/* ---------- Paper top: instructions, paper file, materials ---------- */
+function renderFileBlockInto(host, meta, heading){
+  if(!meta || !meta.blobId) return;
+  var card = document.createElement("div"); card.className = "mat-card";
+  var h = document.createElement("h2"); h.style.margin = "0"; h.textContent = heading || meta.name || "File";
+  card.appendChild(h);
+  var metaLine = document.createElement("p"); metaLine.className = "small muted"; metaLine.style.margin = "4px 0 0";
+  metaLine.textContent = (meta.name || "") + (meta.size ? " · " + fmtBytes(meta.size) : "");
+  card.appendChild(metaLine);
+  var mime = meta.mime || "";
+  if(mime.indexOf("image/") === 0){
+    var img = document.createElement("img"); img.className = "mat-img"; img.alt = meta.name || "Attached image";
+    blobObjectUrl(meta.blobId).then(function(u){ if(u) img.src = u; });
+    card.appendChild(img);
+  } else if(mime === "application/pdf" || /\.pdf$/i.test(meta.name || "")){
+    var fr = document.createElement("iframe"); fr.className = "mat-pdf"; fr.title = meta.name || "PDF file";
+    blobObjectUrl(meta.blobId).then(function(u){ if(u) fr.src = u; });
+    card.appendChild(fr);
+  } else {
+    var row = document.createElement("div"); row.className = "mat-row";
+    var nm = document.createElement("span"); nm.innerHTML = "<strong>" + esc(meta.name || "File") + "</strong>";
+    var btn = document.createElement("button"); btn.type = "button"; btn.className = "btn small"; btn.textContent = "Open / download";
+    btn.addEventListener("click", function(){
+      blobObjectUrl(meta.blobId).then(function(u){
+        if(!u) return;
+        var a = document.createElement("a"); a.href = u; a.download = meta.name || "file"; a.target = "_blank"; a.rel = "noopener";
+        document.body.appendChild(a); a.click(); a.remove();
+      });
+    });
+    row.appendChild(nm); row.appendChild(btn); card.appendChild(row);
+  }
+  host.appendChild(card);
+}
+function renderPaperTopInto(host, def){
+  if(!host) return;
+  host.innerHTML = "";
+  if(def.instructions){
+    var ic = document.createElement("div"); ic.className = "mat-card";
+    ic.innerHTML = "<h2 style='margin:0 0 6px'>Instructions</h2><div style='white-space:pre-wrap;line-height:1.6'>" + esc(def.instructions) + "</div>";
+    host.appendChild(ic);
+  }
+  if(def.paperFile) renderFileBlockInto(host, def.paperFile, "The paper");
+  if(def.allowMaterials !== false && def.materials && def.materials.length){
+    var mh = document.createElement("h2"); mh.style.margin = "4px 0 10px"; mh.textContent = "Materials";
+    host.appendChild(mh);
+    var p = document.createElement("p"); p.className = "small muted"; p.style.margin = "0 0 10px";
+    p.textContent = "Your teacher attached these files to help you. They are read only.";
+    host.appendChild(p);
+    def.materials.forEach(function(m){ renderFileBlockInto(host, m, m.label || "Material"); });
+  }
+}
+function qTypeLabel(t){
+  return { mcq: "Choose one", tf: "True or false", short: "Write your answer", long: "Long answer", code: "Code", file: "Upload a file" }[t] || t;
+}
+function addQuestionImage(card, q){
+  if(!q.imageBlobId) return;
+  var img = document.createElement("img"); img.className = "qimg"; img.alt = q.imageName || "Picture with this question";
+  blobObjectUrl(q.imageBlobId).then(function(u){ if(u) img.src = u; else img.style.display = "none"; });
+  card.appendChild(img);
+}
+function buildFileAnswerArea(q, idx, card){
+  var cur = document.createElement("p"); cur.className = "small"; cur.style.margin = "0 0 8px";
+  var fin = document.createElement("input"); fin.type = "file"; fin.hidden = true; fin.id = "qFileIn" + idx;
+  if(q.fileExts) fin.setAttribute("accept", q.fileExts);
+  fin.setAttribute("aria-label", "Upload your answer file for question " + (idx + 1));
+  var fbtn = document.createElement("label"); fbtn.className = "btn small"; fbtn.textContent = "Upload your answer file"; fbtn.setAttribute("for", "qFileIn" + idx);
+  var note = document.createElement("p"); note.className = "hint";
+  note.textContent = "Largest file: 10 MB." + (q.fileExts ? " Allowed types: " + q.fileExts + "." : " Any file type.");
+  var fmsg = document.createElement("p"); fmsg.className = "hint";
+  function renderFileState(){
+    var f = paperState.files ? paperState.files[idx] : null;
+    if(f && f.blobId) cur.innerHTML = "Your file: <strong>" + esc(f.name) + "</strong> (" + fmtBytes(f.size || 0) + "). Saved. You can upload again to replace it.";
+    else cur.textContent = "No file uploaded yet.";
+  }
+  fin.addEventListener("change", function(){
+    var file = fin.files && fin.files[0]; fin.value = "";
+    if(!file) return;
+    if(file.size > 10 * 1024 * 1024){
+      fmsg.textContent = "That file is too big. The largest file allowed is 10 MB. Your file is " + fmtBytes(file.size) + ". Nothing was uploaded.";
+      return;
+    }
+    if(q.fileExts){
+      var okExt = q.fileExts.split(",").map(function(s){ return s.trim().toLowerCase(); }).filter(Boolean)
+        .some(function(x){ return x && file.name.toLowerCase().slice(-x.length) === x; });
+      if(!okExt){ fmsg.textContent = "That file type is not allowed for this question. Allowed: " + q.fileExts + ". Nothing was uploaded."; return; }
+    }
+    fmsg.textContent = "Saving your file...";
+    storeFileBlob(file).then(function(meta){
+      paperState.files[idx] = meta; renderFileState();
+      fmsg.textContent = "Saved: " + meta.name + ".";
+      queueSave();
+    }).catch(function(){ fmsg.textContent = "The file could not be saved in this browser. Try again, or tell your teacher."; });
+  });
+  card.appendChild(cur); card.appendChild(fbtn); card.appendChild(fin); card.appendChild(note); card.appendChild(fmsg);
+  renderFileState();
+}
+
 /* ---------- Whole paper rendering ---------- */
 function buildPaper(){
   document.getElementById("examTitleHeader").textContent = EXAM.title;
   document.getElementById("examWho").textContent = currentAttempt.name + " · Roll " + currentAttempt.roll;
   document.getElementById("paperMeta").textContent =
-    EXAM.questions.length + " questions · Total marks: " + TOTAL_MARKS + " · Total time: " + examDurationMin + " minutes · Answer in any order. Everything saves as you type.";
+    (EXAM.kind || "Exam") + " · " + EXAM.questions.length + " questions · Total marks: " + TOTAL_MARKS + " · Total time: " + examDurationMin + " minutes · Answer in any order. Everything saves as you type.";
+  renderPaperTopInto(document.getElementById("paperTop"), EXAM);
   var host = document.getElementById("paperQuestions");
   host.innerHTML = "";
   EXAM.questions.forEach(function(q, idx){
     var card = document.createElement("div"); card.className = "qcard"; card.id = "qcard" + idx;
     var head = document.createElement("div"); head.className = "qcard-head";
     head.innerHTML = "<span class='qnum'>Question " + (idx + 1) + "</span><span class='pill'>" + q.marks + " marks</span>" +
-      "<span class='pill'>" + (q.type === "mcq" ? "Choose one" : q.type === "short" ? "Write your answer" : "Code") + "</span>";
+      "<span class='pill'>" + qTypeLabel(q.type) + "</span>" + (q.optional ? "<span class='pill warn'>Optional</span>" : "");
     card.appendChild(head);
     var qt = document.createElement("div"); qt.className = "qtext"; qt.style.minHeight = "0"; qt.textContent = q.text;
     card.appendChild(qt);
-    if(q.type === "mcq"){
-      var order = questionOptions[idx];
+    addQuestionImage(card, q);
+    if(q.type === "mcq" || q.type === "tf"){
+      var order = questionOptions[idx] || q.options.map(function(_, i){ return i; });
       order.forEach(function(origIdx){
         var label = document.createElement("label"); label.className = "opt" + (paperState.mcq[idx] === origIdx ? " sel" : "");
         var radio = document.createElement("input"); radio.type = "radio"; radio.name = "mcq" + idx; radio.value = origIdx;
@@ -1704,13 +2046,15 @@ function buildPaper(){
         var span = document.createElement("span"); span.textContent = q.options[origIdx];
         label.appendChild(radio); label.appendChild(span); card.appendChild(label);
       });
-    } else if(q.type === "short"){
-      var ta = document.createElement("textarea"); ta.rows = 6;
+    } else if(q.type === "short" || q.type === "long"){
+      var ta = document.createElement("textarea"); ta.rows = q.type === "long" ? 12 : 6;
       ta.setAttribute("aria-label", "Your written answer for question " + (idx + 1));
       ta.placeholder = "Write your answer here in your own words.";
       ta.value = paperState.texts[idx] || "";
       ta.addEventListener("input", function(){ paperState.texts[idx] = ta.value; queueSave(); });
       card.appendChild(ta);
+    } else if(q.type === "file"){
+      buildFileAnswerArea(q, idx, card);
     } else if(q.type === "code"){
       buildCodingArea(q, idx, card);
     }
@@ -1807,12 +2151,18 @@ var evidenceTimer = null, activeStrip = null, flagStripCloseAt = 0;
 function captureFrameFrom(videoEl, source){
   if(!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return null;
   try{
-    var w = 320, h = Math.max(1, Math.round(320 * (videoEl.videoHeight || 240) / (videoEl.videoWidth || 320)));
+    /* Screen frames at the shared screen's real resolution, capped at
+       1920 px wide, JPEG 0.85, so text on the student's screen is readable.
+       Camera frames up to 1280 px wide, JPEG 0.8. */
+    var maxW = source === "screen" ? 1920 : 1280;
+    var qual = source === "screen" ? 0.85 : 0.8;
+    var vw = videoEl.videoWidth, vh = videoEl.videoHeight || 720;
+    var w = Math.min(vw, maxW), h = Math.max(1, Math.round(w * vh / vw));
     var c = document.createElement("canvas"); c.width = w; c.height = h;
     var ctx = c.getContext("2d"); ctx.drawImage(videoEl, 0, 0, w, h);
-    var data = c.toDataURL("image/jpeg", 0.6);
+    var data = c.toDataURL("image/jpeg", qual);
     if(!data || data.length < 30) return null;
-    return { source: source, time: new Date().toISOString(), timeLabel: nowTime(), data: data };
+    return { source: source, time: new Date().toISOString(), timeLabel: nowTime(), data: data, w: w, h: h };
   }catch(e){ return null; }
 }
 function captureCamFrame(){
@@ -1858,7 +2208,7 @@ function triggerEvidence(type){
     type: type, startedAt: new Date().toISOString(), timeLabel: nowTime(),
     question: (examActive ? currentQ + 1 : 0), endedAt: "", frames: [] };
   var pre = camRing.concat(screenRing).slice().sort(function(a, b){ return String(a.time).localeCompare(String(b.time)); });
-  pre.forEach(function(f){ appendStripFrame(strip, { source: f.source, time: f.time, timeLabel: f.timeLabel, data: f.data }); });
+  pre.forEach(function(f){ appendStripFrame(strip, { source: f.source, time: f.time, timeLabel: f.timeLabel, data: f.data, w: f.w, h: f.h }); });
   if(String(type).indexOf("Camera flag:") === 0){ strip._flagOnly = true; flagStripCloseAt = Date.now() + 4500; }
   currentAttempt.evidence = currentAttempt.evidence || [];
   currentAttempt.evidence.push(strip);
@@ -1871,6 +2221,21 @@ function triggerEvidence(type){
   persistAttempt(currentAttempt);
   return strip.id;
 }
+/* Finished strips move their frame bytes into IndexedDB: the attempt
+   record in localStorage keeps only blob references, so evidence no
+   longer eats the small localStorage quota. */
+function migrateStripToIdb(strip){
+  if(!strip || strip._migrated) return Promise.resolve();
+  var jobs = (strip.frames || []).map(function(fr){
+    if(!fr.data) return Promise.resolve();
+    var data = fr.data;
+    return dataUrlToBlob(data).then(function(b){
+      var id = newBlobId("ev");
+      return idbPut(id, b).then(function(){ fr.blobId = id; delete fr.data; });
+    }).catch(function(){ /* frame stays as a data URL if the store fails */ });
+  });
+  return Promise.all(jobs).then(function(){ strip._migrated = true; });
+}
 function finishEvidenceStrip(){
   if(!activeStrip || !currentAttempt) { activeStrip = null; return; }
   for(var i = 0; i < 2; i++){
@@ -1879,8 +2244,10 @@ function finishEvidenceStrip(){
   }
   activeStrip.endedAt = new Date().toISOString();
   delete activeStrip._flagOnly; delete activeStrip._overflow;
+  var strip = activeStrip, att = currentAttempt;
   activeStrip = null; flagStripCloseAt = 0;
-  persistAttempt(currentAttempt);
+  persistAttempt(att);
+  migrateStripToIdb(strip).then(function(){ try{ persistAttempt(att); }catch(e){} });
 }
 function checkEvidenceRecovery(){
   if(!activeStrip) return;
@@ -1905,7 +2272,12 @@ function startEvidenceLoop(){
 }
 function stopEvidenceLoop(){
   if(evidenceTimer){ clearInterval(evidenceTimer); evidenceTimer = null; }
-  if(activeStrip && currentAttempt){ activeStrip.endedAt = new Date().toISOString(); delete activeStrip._flagOnly; delete activeStrip._overflow; try{ persistAttempt(currentAttempt); }catch(e){} }
+  if(activeStrip && currentAttempt){
+    activeStrip.endedAt = new Date().toISOString(); delete activeStrip._flagOnly; delete activeStrip._overflow;
+    var st = activeStrip, at = currentAttempt;
+    try{ persistAttempt(at); }catch(e){}
+    migrateStripToIdb(st).then(function(){ try{ persistAttempt(at); }catch(e){} });
+  }
   activeStrip = null; camRing = []; screenRing = [];
 }
 function updateExamPills(){
@@ -2023,13 +2395,18 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
       if(q.type === "code" && !paperState.coding[idx]) paperState.coding[idx] = defaultPaperState().coding[idx];
     });
     if(!paperState.scratch) paperState.scratch = { text: "", cells: [""] };
-    examDurationMin = resumed.durationMin || totalMinutesSetting();
+    if(!paperState.files) paperState.files = {};
+    examDurationMin = resumed.durationMin || activeTotalMinutes();
     logEvent(currentAttempt, "Exam resumed", "The student came back to an exam that was still in progress in this browser. Answers were restored as saved.");
   } else {
-    examDurationMin = totalMinutesSetting();
+    examDurationMin = activeTotalMinutes();
     currentAttempt = {
       id: "att_" + Date.now().toString(36),
       name: pendingStudent.name, roll: pendingStudent.roll, code: EXAM.code,
+      examId: EXAM.id || EXAM.code, kind: EXAM.kind || "Exam",
+      questions: JSON.parse(JSON.stringify(EXAM.questions)), totalMarks: TOTAL_MARKS,
+      materialsMeta: (EXAM.materials || []).map(function(m){ return { label: m.label || "", name: m.name || "", size: m.size || 0, mime: m.mime || "" }; }),
+      paperFileMeta: EXAM.paperFile ? { name: EXAM.paperFile.name || "", size: EXAM.paperFile.size || 0, mime: EXAM.paperFile.mime || "" } : null,
       examTitle: EXAM.title, startedAt: new Date().toISOString(), finishedAt: "",
       status: "In progress", answers: [], events: [], flags: pendingFlags.slice(), evidence: [],
       teacherMarks: {}, codePassed: 0, codeTotal: 0, durationMin: examDurationMin, quitAt: "",
@@ -2525,10 +2902,15 @@ function attemptTotal(att){
   var total = 0;
   att.answers.forEach(function(a, i){
     if(!a) return;
-    if(a.type === "short"){ var tm = att.teacherMarks && att.teacherMarks[i]; total += (typeof tm === "number" ? tm : 0); }
+    if(a.type === "short" || a.type === "long" || a.type === "file"){ var tm = att.teacherMarks && att.teacherMarks[i]; total += (typeof tm === "number" ? tm : 0); }
     else if(typeof a.autoMarks === "number") total += a.autoMarks;
   });
   return total;
+}
+function attTotalMarks(att){
+  if(att && att.answers && att.answers.length) return att.answers.reduce(function(s, a){ return s + (a ? (a.maxMarks || 0) : 0); }, 0);
+  if(att && typeof att.totalMarks === "number") return att.totalMarks;
+  return TOTAL_MARKS;
 }
 function renderDashboard(){
   var list = loadAttempts().slice().sort(function(a,b){ return (b.startedAt || "").localeCompare(a.startedAt || ""); });
@@ -2549,7 +2931,7 @@ function renderDashboard(){
     var left = document.createElement("div");
     left.innerHTML = '<div class="who">' + esc(att.name) + ' <span class="muted">(' + esc(att.roll) + ')</span></div>' +
       '<div class="meta">' + esc(att.examTitle || "") + ", code " + esc(att.code) + ", started " + fmtDate(att.startedAt) + "</div>" +
-      '<div class="meta">Score: <strong>' + attemptTotal(att) + " / " + TOTAL_MARKS + "</strong> &nbsp; " +
+      '<div class="meta">Score: <strong>' + attemptTotal(att) + " / " + attTotalMarks(att) + "</strong> &nbsp; " +
       '<span class="pill ' + (integ >= 85 ? "good" : integ >= 60 ? "warn" : "bad") + '">Integrity ' + integ + "</span> &nbsp; " +
       '<span class="pill ' + (att.flags.length ? "warn" : "good") + '">' + att.flags.length + " camera flag(s)</span> &nbsp; " +
       '<span class="pill">' + esc(att.status) + "</span> &nbsp; " +
@@ -2568,10 +2950,19 @@ document.getElementById("clearBtn").addEventListener("click", function(){
 });
 document.getElementById("csvBtn").addEventListener("click", function(){
   var list = loadAttempts();
-  var rows = [["Name","Roll","Exam","Code","Started","Finished","Status","Total score","Out of","Integrity","Camera flags","Events"]];
+  var maxQ = 0;
+  list.forEach(function(att){ maxQ = Math.max(maxQ, (att.answers || []).length); });
+  var head = ["Name","Roll","Exam","Code","Started","Finished","Status","Total score","Out of","Integrity","Camera flags","Events"];
+  for(var qi = 0; qi < maxQ; qi++) head.push("Q" + (qi + 1) + " answer");
+  var rows = [head];
   list.forEach(function(att){
-    rows.push([att.name, att.roll, att.examTitle, att.code, att.startedAt, att.finishedAt || "",
-      att.status, attemptTotal(att), TOTAL_MARKS, integrityScore(att), att.flags.length, att.events.length]);
+    var row = [att.name, att.roll, att.examTitle, att.code, att.startedAt, att.finishedAt || "",
+      att.status, attemptTotal(att), attTotalMarks(att), integrityScore(att), att.flags.length, att.events.length];
+    for(var qj = 0; qj < maxQ; qj++){
+      var a = (att.answers || [])[qj];
+      row.push(a ? String(a.given || "").replace(/\s*\n\s*/g, " ").slice(0, 300) : "");
+    }
+    rows.push(row);
   });
   var csv = rows.map(function(r){ return r.map(function(c){ return '"' + String(c == null ? "" : c).replace(/"/g,'""') + '"'; }).join(","); }).join("\n");
   var blob = new Blob([csv], {type:"text/csv"});
@@ -2593,10 +2984,16 @@ function makeEvThumbs(strip){
   (strip.frames || []).forEach(function(fr, fi){
     var b = document.createElement("button"); b.type = "button"; b.className = "ev-thumb";
     b.setAttribute("aria-label", "Enlarge " + fr.source + " picture " + (fi + 1));
-    var img = document.createElement("img"); img.src = fr.data || ""; img.alt = (fr.source === "screen" ? "Screen" : "Camera") + " picture from evidence strip: " + strip.type;
-    var lab = document.createElement("span"); lab.textContent = (fr.source === "screen" ? "Screen" : "Camera") + " · " + (fr.timeLabel || "");
+    var img = document.createElement("img"); img.alt = (fr.source === "screen" ? "Screen" : "Camera") + " picture from evidence strip: " + strip.type;
+    if(fr.data) img.src = fr.data;
+    else if(fr.blobId) blobObjectUrl(fr.blobId).then(function(u){ if(u) img.src = u; });
+    var lab = document.createElement("span"); lab.textContent = (fr.source === "screen" ? "Screen" : "Camera") + " · " + (fr.timeLabel || "") + (fr.w ? " · " + fr.w + "×" + fr.h + " px" : "");
     b.appendChild(img); b.appendChild(lab);
-    b.addEventListener("click", function(){ openEvLightbox(fr.data, (fr.source === "screen" ? "Screen" : "Camera") + " · " + strip.type + " · " + (fr.timeLabel || "")); });
+    b.addEventListener("click", function(){
+      var cap = (fr.source === "screen" ? "Screen" : "Camera") + " · " + strip.type + " · " + (fr.timeLabel || "") + (fr.w ? " · " + fr.w + "×" + fr.h + " px" : "");
+      if(fr.data) openEvLightbox(fr.data, cap);
+      else if(fr.blobId) blobObjectUrl(fr.blobId).then(function(u){ if(u) openEvLightbox(u, cap); });
+    });
     wrap.appendChild(b);
   });
   if(!(strip.frames || []).length){ var p = document.createElement("p"); p.className = "muted small"; p.textContent = "No pictures in this strip (camera or screen had no live frame at that moment)."; wrap.appendChild(p); }
@@ -2618,16 +3015,30 @@ function renderAttemptDetail(id){
   document.getElementById("attTitle").textContent = att.name + " (" + att.roll + ")";
   document.getElementById("attMeta").textContent = (att.examTitle || "") + ", code " + att.code + ", started " + fmtDate(att.startedAt) +
     (att.finishedAt ? ", finished " + fmtDate(att.finishedAt) : "") + ", status: " + att.status + ".";
-  document.getElementById("attScore").textContent = attemptTotal(att) + " / " + TOTAL_MARKS;
+  document.getElementById("attScore").textContent = attemptTotal(att) + " / " + attTotalMarks(att);
   document.getElementById("attIntegrity").textContent = integrityScore(att);
   document.getElementById("attFlagsN").textContent = att.flags.length;
   document.getElementById("attEventsN").textContent = att.events.length;
+
+  var matBox = document.getElementById("attMaterials");
+  if(matBox){
+    matBox.innerHTML = "";
+    var bits = [];
+    if(att.paperFileMeta) bits.push("Paper file: " + att.paperFileMeta.name + " (" + fmtBytes(att.paperFileMeta.size || 0) + ")");
+    (att.materialsMeta || []).forEach(function(m){ bits.push("Material: " + (m.label ? m.label + " · " : "") + m.name + " (" + fmtBytes(m.size || 0) + ")"); });
+    if(att.kind) bits.push("Assessment type: " + att.kind);
+    if(bits.length){
+      var mc = document.createElement("div"); mc.className = "ansbox"; mc.style.marginTop = "22px";
+      mc.innerHTML = "<strong>Files on this assessment</strong><div class='given'>" + bits.map(esc).join("\n") + "</div>";
+      matBox.appendChild(mc);
+    }
+  }
 
   var ansBox = document.getElementById("attAnswers"); ansBox.innerHTML = "";
   if(!att.answers.length) ansBox.innerHTML = '<div class="card"><p class="muted">No answers recorded yet.</p></div>';
   att.answers.forEach(function(a, i){
     if(!a) return;
-    var q = EXAM.questions[i];
+    var q = (att.questions && att.questions[i]) || EXAM.questions[i];
     var div = document.createElement("div"); div.className = "ansbox";
     var head = '<strong>Q' + a.q + " (" + a.type + ", " + a.maxMarks + ' marks):</strong> ' + esc(q ? q.text.split("\n")[0] : "") +
       ' &nbsp;<span class="pill ' + (a.status === "Correct" || a.status === "Code checked by test cases" ? "good" : a.status.indexOf("Skipped") === 0 || a.status === "Wrong" ? "bad" : "warn") + '">' + esc(a.status) + "</span>";
@@ -2642,7 +3053,34 @@ function renderAttemptDetail(id){
       }
     }
     div.innerHTML = head + given + extra;
-    if(a.type === "short" && a.status !== "Skipped (left the screen)" && a.given !== "(no answer)"){
+    if(q && q.imageBlobId){
+      var qimg = document.createElement("img"); qimg.className = "qimg"; qimg.alt = "Picture attached to this question";
+      blobObjectUrl(q.imageBlobId).then(function(u){ if(u) qimg.src = u; else qimg.style.display = "none"; });
+      div.appendChild(qimg);
+    }
+    if(a.fileBlobId){
+      var frow = document.createElement("div"); frow.className = "markrow";
+      var fl = document.createElement("span"); fl.innerHTML = "Student file: <strong>" + esc(a.fileName || "file") + "</strong> (" + fmtBytes(a.fileSize || 0) + ")";
+      var vb = document.createElement("button"); vb.type = "button"; vb.className = "btn small"; vb.textContent = "View file";
+      vb.addEventListener("click", function(){
+        blobObjectUrl(a.fileBlobId).then(function(u){
+          if(!u){ vb.textContent = "File not found on this device"; return; }
+          var aEl = document.createElement("a"); aEl.href = u; aEl.target = "_blank"; aEl.rel = "noopener";
+          document.body.appendChild(aEl); aEl.click(); aEl.remove();
+        });
+      });
+      var db = document.createElement("button"); db.type = "button"; db.className = "btn small"; db.textContent = "Download file";
+      db.addEventListener("click", function(){
+        blobObjectUrl(a.fileBlobId).then(function(u){
+          if(!u){ db.textContent = "File not found on this device"; return; }
+          var aEl = document.createElement("a"); aEl.href = u; aEl.download = a.fileName || "file";
+          document.body.appendChild(aEl); aEl.click(); aEl.remove();
+        });
+      });
+      frow.appendChild(fl); frow.appendChild(vb); frow.appendChild(db);
+      div.appendChild(frow);
+    }
+    if((a.type === "short" || a.type === "long" || a.type === "file") && a.given !== "(no answer)"){
       var row = document.createElement("div"); row.className = "markrow";
       var lab = document.createElement("label"); lab.textContent = "Your marks (0 to " + a.maxMarks + "):"; lab.setAttribute("for", "mark_" + i);
       var inp = document.createElement("input"); inp.type = "number"; inp.id = "mark_" + i; inp.min = "0"; inp.max = a.maxMarks; inp.step = "0.5";
@@ -2746,7 +3184,7 @@ setCamUI(false, false);
    exam a full focus layout with no sidebar. Pure presentation, no data. */
 (function(){
   var map = { home:"home", join:"join", check:"join", exam:"join", finish:"join",
-              tlogin:"teacher", teacher:"teacher", attempt:"teacher", how:"how", compiler:"compiler" };
+              tlogin:"teacher", teacher:"teacher", attempt:"teacher", builder:"teacher", preview:"teacher", how:"how", compiler:"compiler" };
   function sync(){
     var active = document.querySelector(".view.active");
     var name = active ? active.id.replace("view-","") : "home";
@@ -2817,7 +3255,7 @@ function renderBuilder(){
   var box=document.getElementById("builderBox"); if(!box) return;
   var s=loadSettings();
   var html="";
-  EXAM.questions.forEach(function(q,i){ if(q.type!=="code") return; html+="<div><strong>Q"+(i+1)+" · "+(q.lang==="cpp"?"C++":"Python")+"</strong> · "+q.marks+" marks · Time limit "+(s.builderLimit||q.timeLimit||10)+"s per run<br>Starter code is set in the question. Test cases (stdin → expected stdout): "+q.tests.map(function(tc){ return "["+(tc.input||"(empty)")+" → "+(tc.expected||"(empty)")+"]"; }).join(" ")+(q.lang==="python"?"<br>Packages: "+((s.builderPackages)||(q.packages||[]).join(", ")||"none set"):"")+"</div>"; });
+  DEMO_DEF.questions.forEach(function(q,i){ if(q.type!=="code") return; html+="<div><strong>Q"+(i+1)+" · "+(q.lang==="cpp"?"C++":"Python")+"</strong> · "+q.marks+" marks · Time limit "+(s.builderLimit||q.timeLimit||10)+"s per run<br>Starter code is set in the question. Test cases (stdin → expected stdout): "+q.tests.map(function(tc){ return "["+(tc.input||"(empty)")+" → "+(tc.expected||"(empty)")+"]"; }).join(" ")+(q.lang==="python"?"<br>Packages: "+((s.builderPackages)||(q.packages||[]).join(", ")||"none set"):"")+"</div>"; });
   box.innerHTML=html;
   var bp=document.getElementById("builderPackages"); if(bp) bp.value=s.builderPackages||"";
   var bl=document.getElementById("builderLimit"); if(bl) bl.value=s.builderLimit||10;
@@ -3194,5 +3632,458 @@ function nbAddLocalFiles(fileList){
 })();
 </script>
 
+<script>
+"use strict";
+/* ================= Teacher assessment builder + preview ================= */
+var builderDraft = null, previewReturn = "teacher";
+
+function freshQuestion(type){
+  if(type === "mcq") return { type: "mcq", text: "", marks: 2, options: ["", "", "", ""], correct: 0 };
+  if(type === "tf") return { type: "tf", text: "", marks: 1, options: ["True", "False"], correct: 0 };
+  if(type === "short") return { type: "short", text: "", marks: 3 };
+  if(type === "long") return { type: "long", text: "", marks: 5 };
+  if(type === "code") return { type: "code", lang: "python", text: "", marks: 5, starter: "", packages: [], timeLimit: 10, tests: [{ input: "", expected: "" }] };
+  if(type === "file") return { type: "file", text: "", marks: 5, fileExts: "" };
+  return { type: "short", text: "", marks: 3 };
+}
+function freshAssessment(){
+  return { id: newBlobId("as"), kind: "Exam", title: "", code: "", totalMinutes: 60, instructions: "",
+    allowMaterials: true, materials: [], paperFile: null, questions: [freshQuestion("mcq")] };
+}
+function builderTotalMarks(){ return (builderDraft.questions || []).reduce(function(s, q){ return s + (parseFloat(q.marks) || 0); }, 0); }
+function syncBuilderHead(){
+  if(!builderDraft) return;
+  builderDraft.kind = document.getElementById("bKind").value;
+  builderDraft.title = document.getElementById("bTitle").value.trim();
+  builderDraft.code = document.getElementById("bCode").value.trim().toUpperCase().replace(/\s+/g, "");
+  var mins = parseInt(document.getElementById("bMinutes").value, 10);
+  builderDraft.totalMinutes = (mins >= 1 && mins <= 600) ? mins : 60;
+  builderDraft.instructions = document.getElementById("bInstructions").value;
+  builderDraft.allowMaterials = document.getElementById("bAllowMat").checked;
+}
+function openBuilder(def){
+  builderDraft = def ? JSON.parse(JSON.stringify(def)) : freshAssessment();
+  document.getElementById("builderTitle").textContent = def ? "Edit assessment" : "New assessment";
+  document.getElementById("bKind").value = builderDraft.kind || "Exam";
+  document.getElementById("bTitle").value = builderDraft.title || "";
+  document.getElementById("bCode").value = builderDraft.code || "";
+  document.getElementById("bMinutes").value = builderDraft.totalMinutes || 60;
+  document.getElementById("bInstructions").value = builderDraft.instructions || "";
+  document.getElementById("bAllowMat").checked = builderDraft.allowMaterials !== false;
+  document.getElementById("bError").style.display = "none";
+  document.getElementById("bSaveMsg").textContent = "";
+  renderBuilderPaperInfo(); renderBuilderMaterials(); renderBuilderQuestions();
+  showView("builder");
+}
+function renderBuilderPaperInfo(){
+  var info = document.getElementById("bPaperInfo"), rm = document.getElementById("bPaperRemove");
+  if(builderDraft.paperFile){
+    info.textContent = builderDraft.paperFile.name + " (" + fmtBytes(builderDraft.paperFile.size || 0) + ")";
+    rm.hidden = false;
+  } else { info.textContent = "No paper file yet."; rm.hidden = true; }
+}
+function renderBuilderMaterials(){
+  var box = document.getElementById("bMatList"); box.innerHTML = "";
+  (builderDraft.materials || []).forEach(function(m, mi){
+    var row = document.createElement("div"); row.className = "filerow";
+    var lab = document.createElement("input"); lab.type = "text"; lab.value = m.label || ""; lab.placeholder = "Label";
+    lab.style.cssText = "max-width:190px;padding:6px 9px"; lab.setAttribute("aria-label", "Material label");
+    lab.addEventListener("input", function(){ builderDraft.materials[mi].label = lab.value; });
+    var nm = document.createElement("span"); nm.className = "fname"; nm.textContent = m.name;
+    var sz = document.createElement("span"); sz.className = "muted"; sz.textContent = fmtBytes(m.size || 0);
+    var rm = document.createElement("button"); rm.type = "button"; rm.className = "btn small"; rm.textContent = "Remove"; rm.style.marginLeft = "auto";
+    rm.addEventListener("click", function(){
+      var gone = builderDraft.materials.splice(mi, 1)[0];
+      renderBuilderMaterials();
+      var stillUsed = getAllAssessments().some(function(a){ return assessmentBlobIds(a).indexOf(gone.blobId) >= 0; }) ||
+        (builderDraft.materials || []).some(function(x){ return x.blobId === gone.blobId; });
+      if(!stillUsed) idbDelete(gone.blobId);
+    });
+    row.appendChild(lab); row.appendChild(nm); row.appendChild(sz); row.appendChild(rm);
+    box.appendChild(row);
+  });
+}
+function testsToText(tests){
+  return (tests || []).map(function(t){ return (t.input || "") + " => " + (t.expected || ""); }).join("\n");
+}
+function textToTests(text){
+  return String(text || "").split("\n").filter(function(l){ return l.trim() !== ""; }).map(function(l){
+    var i = l.indexOf("=>");
+    if(i < 0) return { input: l.trim(), expected: "" };
+    return { input: l.slice(0, i).trim(), expected: l.slice(i + 2).trim() };
+  });
+}
+function renderBuilderQuestions(){
+  var host = document.getElementById("bQuestions"); host.innerHTML = "";
+  document.getElementById("bTotalMarks").textContent = builderTotalMarks();
+  (builderDraft.questions || []).forEach(function(q, qi){
+    var card = document.createElement("div"); card.className = "bq-card";
+    var head = document.createElement("div"); head.className = "bq-head";
+    var num = document.createElement("strong"); num.textContent = "Question " + (qi + 1);
+    var typeSel = document.createElement("select"); typeSel.style.cssText = "width:auto;padding:6px 9px";
+    typeSel.setAttribute("aria-label", "Question type");
+    [["mcq", "MCQ"], ["tf", "True / False"], ["short", "Short answer"], ["long", "Long answer"], ["code", "Coding"], ["file", "File upload"]].forEach(function(pair){
+      var o = document.createElement("option"); o.value = pair[0]; o.textContent = pair[1]; typeSel.appendChild(o);
+    });
+    typeSel.value = q.type;
+    typeSel.addEventListener("change", function(){
+      var keep = { text: q.text, marks: q.marks, optional: q.optional, imageBlobId: q.imageBlobId, imageName: q.imageName };
+      var nq = freshQuestion(typeSel.value);
+      Object.keys(keep).forEach(function(k){ if(keep[k] !== undefined) nq[k] = keep[k]; });
+      if(typeSel.value === "code" && q.type === "code"){ nq = q; nq.type = "code"; }
+      builderDraft.questions[qi] = nq;
+      renderBuilderQuestions();
+    });
+    var spacer = document.createElement("span"); spacer.className = "spacer";
+    head.appendChild(num); head.appendChild(typeSel); head.appendChild(spacer);
+    [["↑", "Move up", function(){ if(qi > 0){ var t = builderDraft.questions[qi - 1]; builderDraft.questions[qi - 1] = builderDraft.questions[qi]; builderDraft.questions[qi] = t; renderBuilderQuestions(); } }],
+     ["↓", "Move down", function(){ if(qi < builderDraft.questions.length - 1){ var t = builderDraft.questions[qi + 1]; builderDraft.questions[qi + 1] = builderDraft.questions[qi]; builderDraft.questions[qi] = t; renderBuilderQuestions(); } }],
+     ["Duplicate", "Duplicate this question", function(){ builderDraft.questions.splice(qi + 1, 0, JSON.parse(JSON.stringify(q))); renderBuilderQuestions(); }],
+     ["Delete", "Delete this question", function(){ builderDraft.questions.splice(qi, 1); renderBuilderQuestions(); }]].forEach(function(cfg){
+      var b = document.createElement("button"); b.type = "button"; b.className = "icon-btn" + (cfg[0] === "Delete" ? " danger" : "");
+      b.textContent = cfg[0]; b.title = cfg[1]; b.setAttribute("aria-label", cfg[1] + " (question " + (qi + 1) + ")");
+      b.addEventListener("click", cfg[2]);
+      head.appendChild(b);
+    });
+    card.appendChild(head);
+
+    var txt = document.createElement("textarea"); txt.rows = 3; txt.value = q.text || "";
+    txt.placeholder = "Question text"; txt.setAttribute("aria-label", "Question " + (qi + 1) + " text");
+    txt.addEventListener("input", function(){ builderDraft.questions[qi].text = txt.value; });
+    card.appendChild(txt);
+
+    var row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:4px";
+    var mWrap = document.createElement("div");
+    var mLab = document.createElement("label"); mLab.className = "f"; mLab.style.margin = "8px 0 4px"; mLab.textContent = "Marks";
+    var mIn = document.createElement("input"); mIn.type = "number"; mIn.min = "0"; mIn.step = "0.5"; mIn.value = q.marks;
+    mIn.style.maxWidth = "110px"; mIn.setAttribute("aria-label", "Marks for question " + (qi + 1));
+    mIn.addEventListener("input", function(){ builderDraft.questions[qi].marks = parseFloat(mIn.value) || 0; document.getElementById("bTotalMarks").textContent = builderTotalMarks(); });
+    mWrap.appendChild(mLab); mWrap.appendChild(mIn); row.appendChild(mWrap);
+    var oLab = document.createElement("label"); oLab.className = "checkline"; oLab.style.margin = "0";
+    var oIn = document.createElement("input"); oIn.type = "checkbox"; oIn.checked = !!q.optional;
+    oIn.addEventListener("change", function(){ builderDraft.questions[qi].optional = oIn.checked; });
+    var oSpan = document.createElement("span"); oSpan.textContent = "Optional question";
+    oLab.appendChild(oIn); oLab.appendChild(oSpan); row.appendChild(oLab);
+    card.appendChild(row);
+
+    /* Optional picture on the question */
+    var imgRow = document.createElement("div");
+    imgRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px";
+    var imgIn = document.createElement("input"); imgIn.type = "file"; imgIn.accept = "image/*"; imgIn.hidden = true; imgIn.id = "bQImg" + qi;
+    var imgBtn = document.createElement("label"); imgBtn.className = "btn small"; imgBtn.textContent = "Add a picture to this question"; imgBtn.setAttribute("for", "bQImg" + qi);
+    var imgInfo = document.createElement("span"); imgInfo.className = "hint"; imgInfo.style.margin = "0";
+    imgInfo.textContent = q.imageBlobId ? (q.imageName || "Picture attached") : "No picture.";
+    var imgRm = document.createElement("button"); imgRm.type = "button"; imgRm.className = "btn small danger"; imgRm.textContent = "Remove picture"; imgRm.hidden = !q.imageBlobId;
+    imgIn.addEventListener("change", function(){
+      var file = imgIn.files && imgIn.files[0]; imgIn.value = "";
+      if(!file) return;
+      imgInfo.textContent = "Saving picture...";
+      storeFileBlob(file).then(function(meta){
+        builderDraft.questions[qi].imageBlobId = meta.blobId;
+        builderDraft.questions[qi].imageName = meta.name;
+        imgInfo.textContent = meta.name; imgRm.hidden = false;
+      }).catch(function(){ imgInfo.textContent = "The picture could not be saved in this browser."; });
+    });
+    imgRm.addEventListener("click", function(){
+      delete builderDraft.questions[qi].imageBlobId; delete builderDraft.questions[qi].imageName;
+      imgInfo.textContent = "No picture."; imgRm.hidden = true;
+    });
+    imgRow.appendChild(imgBtn); imgRow.appendChild(imgIn); imgRow.appendChild(imgInfo); imgRow.appendChild(imgRm);
+    card.appendChild(imgRow);
+
+    var body = document.createElement("div"); body.style.marginTop = "8px";
+    if(q.type === "mcq"){
+      var hint = document.createElement("p"); hint.className = "hint"; hint.textContent = "Write the options, then pick which one is correct.";
+      body.appendChild(hint);
+      (q.options || []).forEach(function(opt, oi){
+        var orow = document.createElement("div"); orow.className = "opt-edit";
+        var oin = document.createElement("input"); oin.type = "text"; oin.value = opt; oin.placeholder = "Option " + (oi + 1);
+        oin.setAttribute("aria-label", "Option " + (oi + 1) + " for question " + (qi + 1));
+        oin.addEventListener("input", function(){ builderDraft.questions[qi].options[oi] = oin.value; });
+        var odel = document.createElement("button"); odel.type = "button"; odel.className = "icon-btn danger"; odel.textContent = "Remove";
+        odel.disabled = (q.options || []).length <= 2;
+        odel.addEventListener("click", function(){
+          builderDraft.questions[qi].options.splice(oi, 1);
+          if(builderDraft.questions[qi].correct >= builderDraft.questions[qi].options.length) builderDraft.questions[qi].correct = 0;
+          renderBuilderQuestions();
+        });
+        orow.appendChild(oin); orow.appendChild(odel); body.appendChild(orow);
+      });
+      var addO = document.createElement("button"); addO.type = "button"; addO.className = "btn small"; addO.textContent = "Add option";
+      addO.addEventListener("click", function(){ builderDraft.questions[qi].options.push(""); renderBuilderQuestions(); });
+      body.appendChild(addO);
+      var cLab = document.createElement("label"); cLab.className = "f"; cLab.textContent = "Correct option";
+      var cSel = document.createElement("select"); cSel.style.maxWidth = "320px";
+      (q.options || []).forEach(function(opt, oi){
+        var o = document.createElement("option"); o.value = oi; o.textContent = "Option " + (oi + 1) + (opt ? ": " + opt.slice(0, 40) : "");
+        cSel.appendChild(o);
+      });
+      cSel.value = q.correct || 0;
+      cSel.addEventListener("change", function(){ builderDraft.questions[qi].correct = parseInt(cSel.value, 10) || 0; });
+      body.appendChild(cLab); body.appendChild(cSel);
+    } else if(q.type === "tf"){
+      var tLab = document.createElement("label"); tLab.className = "f"; tLab.textContent = "Correct answer";
+      var tSel = document.createElement("select"); tSel.style.maxWidth = "220px";
+      ["True", "False"].forEach(function(v, vi){ var o = document.createElement("option"); o.value = vi; o.textContent = v; tSel.appendChild(o); });
+      tSel.value = q.correct || 0;
+      tSel.addEventListener("change", function(){ builderDraft.questions[qi].correct = parseInt(tSel.value, 10) || 0; });
+      body.appendChild(tLab); body.appendChild(tSel);
+    } else if(q.type === "short"){
+      body.innerHTML = '<p class="hint">Students get a text box. You mark it by hand.</p>';
+    } else if(q.type === "long"){
+      body.innerHTML = '<p class="hint">Students get a big text box. You mark it by hand.</p>';
+    } else if(q.type === "file"){
+      var fLab = document.createElement("label"); fLab.className = "f"; fLab.textContent = "Allowed file types (optional, comma separated)";
+      var fIn = document.createElement("input"); fIn.type = "text"; fIn.value = q.fileExts || ""; fIn.placeholder = "e.g. .pdf, .docx, .zip";
+      fIn.style.maxWidth = "420px";
+      fIn.addEventListener("input", function(){ builderDraft.questions[qi].fileExts = fIn.value; });
+      var fHint = document.createElement("p"); fHint.className = "hint";
+      fHint.textContent = "Students upload one file as their answer. Largest file: 10 MB (fixed). You download or view the file in the review. Leave the types empty to allow any file.";
+      body.appendChild(fLab); body.appendChild(fIn); body.appendChild(fHint);
+    } else if(q.type === "code"){
+      var lLab = document.createElement("label"); lLab.className = "f"; lLab.textContent = "Language";
+      var lSel = document.createElement("select"); lSel.style.maxWidth = "220px";
+      [["python", "Python"], ["cpp", "C++"]].forEach(function(pair){ var o = document.createElement("option"); o.value = pair[0]; o.textContent = pair[1]; lSel.appendChild(o); });
+      lSel.value = q.lang || "python";
+      lSel.addEventListener("change", function(){ builderDraft.questions[qi].lang = lSel.value; });
+      body.appendChild(lLab); body.appendChild(lSel);
+      var sLab = document.createElement("label"); sLab.className = "f"; sLab.textContent = "Starter code (students begin with this)";
+      var sTa = document.createElement("textarea"); sTa.rows = 6; sTa.className = "code"; sTa.value = q.starter || ""; sTa.spellcheck = false;
+      sTa.addEventListener("input", function(){ builderDraft.questions[qi].starter = sTa.value; });
+      body.appendChild(sLab); body.appendChild(sTa);
+      var pLab = document.createElement("label"); pLab.className = "f"; pLab.textContent = "Python packages (comma separated, optional)";
+      var pIn = document.createElement("input"); pIn.type = "text"; pIn.value = (q.packages || []).join(", "); pIn.placeholder = "e.g. numpy";
+      pIn.style.maxWidth = "420px";
+      pIn.addEventListener("input", function(){ builderDraft.questions[qi].packages = parsePackages(pIn.value); });
+      body.appendChild(pLab); body.appendChild(pIn);
+      var tlLab = document.createElement("label"); tlLab.className = "f"; tlLab.textContent = "Time limit per run (seconds)";
+      var tlIn = document.createElement("input"); tlIn.type = "number"; tlIn.min = "2"; tlIn.max = "30"; tlIn.value = q.timeLimit || 10; tlIn.style.maxWidth = "140px";
+      tlIn.addEventListener("input", function(){ var v = parseInt(tlIn.value, 10); builderDraft.questions[qi].timeLimit = (v >= 2 && v <= 30) ? v : 10; });
+      body.appendChild(tlLab); body.appendChild(tlIn);
+      var tLab2 = document.createElement("label"); tLab2.className = "f"; tLab2.textContent = "Test cases, one per line: input => expected output";
+      var tTa = document.createElement("textarea"); tTa.rows = 4; tTa.value = testsToText(q.tests); tTa.spellcheck = false;
+      tTa.style.cssText = "font-family:'JetBrains Mono',monospace;font-size:13.5px";
+      tTa.placeholder = "1 2 3 4 => 6";
+      tTa.addEventListener("input", function(){ builderDraft.questions[qi].tests = textToTests(tTa.value); });
+      body.appendChild(tLab2); body.appendChild(tTa);
+    }
+    card.appendChild(body);
+    host.appendChild(card);
+  });
+}
+function cleanDraftQuestions(){
+  (builderDraft.questions || []).forEach(function(q){
+    q.text = String(q.text || "");
+    q.marks = parseFloat(q.marks) || 0;
+    if(q.type === "mcq"){
+      q.options = (q.options || []).map(function(o){ return String(o); });
+      while(q.options.length < 2) q.options.push("");
+      if(typeof q.correct !== "number" || q.correct < 0 || q.correct >= q.options.length) q.correct = 0;
+    }
+    if(q.type === "tf"){ q.options = ["True", "False"]; if(q.correct !== 1) q.correct = 0; }
+    if(q.type === "code"){ if(!q.tests || !q.tests.length) q.tests = [{ input: "", expected: "" }]; q.seconds = 420; }
+    if(q.type === "mcq" || q.type === "tf") q.seconds = 90;
+    if(q.type === "short") q.seconds = 180;
+    if(q.type === "long") q.seconds = 300;
+    if(q.type === "file") q.seconds = 300;
+  });
+}
+function saveBuilder(){
+  syncBuilderHead(); cleanDraftQuestions();
+  var err = document.getElementById("bError");
+  function fail(msg){ err.textContent = msg; err.style.display = "block"; err.scrollIntoView({ block: "center" }); }
+  if(!builderDraft.title) return fail("Give the assessment a title first.");
+  if(!builderDraft.code) return fail("Give the assessment a code. Students type this code to join.");
+  var clash = getAllAssessments().find(function(a){ return a.id !== builderDraft.id && String(a.code || "").toUpperCase() === builderDraft.code; });
+  if(clash) return fail("The code " + builderDraft.code + " is already used by \"" + (clash.title || clash.code) + "\". Pick a different code.");
+  if(!(builderDraft.questions || []).length && !builderDraft.paperFile) return fail("Add at least one question, or upload a paper file.");
+  var emptyQ = (builderDraft.questions || []).findIndex(function(q){ return !String(q.text || "").trim(); });
+  if(emptyQ >= 0) return fail("Question " + (emptyQ + 1) + " has no text. Write the question, or delete it.");
+  err.style.display = "none";
+  saveAssessmentDef(builderDraft);
+  document.getElementById("bSaveMsg").textContent = "Saved. Students can join now with code " + builderDraft.code + ".";
+  renderDashboard(); showView("teacher");
+}
+
+/* ================= Preview as student ================= */
+function renderPreview(def){
+  var d = JSON.parse(JSON.stringify(def));
+  var total = (d.questions || []).reduce(function(s, q){ return s + (q.marks || 0); }, 0);
+  document.getElementById("previewHead").innerHTML =
+    "<h1 style='font-size:24px;margin:0 0 6px'>" + esc(d.title || "(no title)") + "</h1>" +
+    "<p class='muted' style='margin:0'>" + esc(d.kind || "Exam") + " · " + (d.questions || []).length + " questions · Total marks: " + total +
+    " · Total time: " + (d.totalMinutes || "-") + " minutes · Code: <span class='code-chip'>" + esc(d.code || "") + "</span></p>" +
+    "<p class='small muted' style='margin:8px 0 0'>You can attempt the questions in any order. Everything saves as you type.</p>";
+  renderPaperTopInto(document.getElementById("previewTop"), d);
+  var host = document.getElementById("previewQuestions"); host.innerHTML = "";
+  (d.questions || []).forEach(function(q, idx){
+    var card = document.createElement("div"); card.className = "qcard";
+    var head = document.createElement("div"); head.className = "qcard-head";
+    head.innerHTML = "<span class='qnum'>Question " + (idx + 1) + "</span><span class='pill'>" + q.marks + " marks</span>" +
+      "<span class='pill'>" + qTypeLabel(q.type) + "</span>" + (q.optional ? "<span class='pill warn'>Optional</span>" : "");
+    card.appendChild(head);
+    var qt = document.createElement("div"); qt.className = "qtext"; qt.style.minHeight = "0"; qt.textContent = q.text;
+    card.appendChild(qt);
+    if(q.imageBlobId){
+      var img = document.createElement("img"); img.className = "qimg"; img.alt = q.imageName || "Picture with this question";
+      blobObjectUrl(q.imageBlobId).then(function(u){ if(u) img.src = u; else img.style.display = "none"; });
+      card.appendChild(img);
+    }
+    if(q.type === "mcq" || q.type === "tf"){
+      (q.options || []).forEach(function(opt){
+        var label = document.createElement("label"); label.className = "opt";
+        var radio = document.createElement("input"); radio.type = "radio"; radio.disabled = true;
+        var span = document.createElement("span"); span.textContent = opt;
+        label.appendChild(radio); label.appendChild(span); card.appendChild(label);
+      });
+    } else if(q.type === "short" || q.type === "long"){
+      var ta = document.createElement("textarea"); ta.rows = q.type === "long" ? 12 : 6; ta.disabled = true;
+      ta.placeholder = "Write your answer here in your own words.";
+      card.appendChild(ta);
+    } else if(q.type === "file"){
+      var fb = document.createElement("button"); fb.type = "button"; fb.className = "btn small"; fb.disabled = true; fb.textContent = "Upload your answer file";
+      var fn = document.createElement("p"); fn.className = "hint";
+      fn.textContent = "Largest file: 10 MB." + (q.fileExts ? " Allowed types: " + q.fileExts + "." : " Any file type.");
+      card.appendChild(fb); card.appendChild(fn);
+    } else if(q.type === "code"){
+      var lp = document.createElement("p");
+      lp.innerHTML = '<span class="pill good">' + (q.lang === "cpp" ? "C++ (clang, WebAssembly)" : "Python (Pyodide, WebAssembly)") + '</span> <span class="hint" style="margin:0">Students write code in cells here and run it. Marked by test cases at submit.</span>';
+      card.appendChild(lp);
+      var cta = document.createElement("textarea"); cta.className = "code"; cta.rows = 8; cta.disabled = true; cta.value = q.starter || ""; cta.spellcheck = false;
+      card.appendChild(cta);
+    }
+    host.appendChild(card);
+  });
+  showView("preview");
+}
+
+/* ================= Dashboard: assessments list + storage ================= */
+function renderAssessments(){
+  var box = document.getElementById("assessList"); if(!box) return;
+  box.innerHTML = "";
+  getAllAssessments().forEach(function(def){
+    var total = (def.questions || []).reduce(function(s, q){ return s + (q.marks || 0); }, 0);
+    var card = document.createElement("div"); card.className = "attemptcard";
+    var left = document.createElement("div");
+    left.innerHTML = '<div class="who">' + esc(def.title || "(no title)") + ' <span class="pill">' + esc(def.kind || "Exam") + "</span>" +
+      (def.builtin ? ' <span class="pill good">Built in demo</span>' : "") + "</div>" +
+      '<div class="meta">Code <strong>' + esc(def.code) + "</strong> · " + (def.questions || []).length + " question(s) · " + total + " marks" +
+      (def.materials && def.materials.length ? " · " + def.materials.length + " material file(s)" : "") +
+      (def.paperFile ? " · paper file attached" : "") + "</div>";
+    var btns = document.createElement("div"); btns.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+    var pv = document.createElement("button"); pv.type = "button"; pv.className = "btn"; pv.textContent = "Preview as student";
+    pv.addEventListener("click", function(){ previewReturn = "teacher"; renderPreview(def); });
+    btns.appendChild(pv);
+    if(!def.builtin){
+      var ed = document.createElement("button"); ed.type = "button"; ed.className = "btn"; ed.textContent = "Edit";
+      ed.addEventListener("click", function(){ openBuilder(def); });
+      btns.appendChild(ed);
+    }
+    var dup = document.createElement("button"); dup.type = "button"; dup.className = "btn"; dup.textContent = "Duplicate";
+    dup.addEventListener("click", function(){
+      var copy = JSON.parse(JSON.stringify(def)); delete copy.builtin;
+      copy.id = newBlobId("as");
+      copy.title = (copy.title || "Assessment") + " (copy)";
+      var base = String(copy.code || "COPY").toUpperCase(), code = base + "-2", n = 3;
+      while(findAssessmentByCode(code)) { code = base + "-" + n; n++; }
+      copy.code = code;
+      saveAssessmentDef(copy);
+      renderAssessments();
+    });
+    btns.appendChild(dup);
+    if(!def.builtin){
+      var del = document.createElement("button"); del.type = "button"; del.className = "btn danger"; del.textContent = "Delete";
+      del.addEventListener("click", function(){
+        if(del.dataset.armed){ deleteAssessmentDef(def.id); renderAssessments(); }
+        else {
+          del.dataset.armed = "1"; del.textContent = "Tap again to delete";
+          setTimeout(function(){ delete del.dataset.armed; del.textContent = "Delete"; }, 3000);
+        }
+      });
+      btns.appendChild(del);
+    }
+    card.appendChild(left); card.appendChild(btns);
+    box.appendChild(card);
+  });
+}
+function updateStorageLine(){
+  var el = document.getElementById("storageLine"); if(!el) return;
+  idbStats().then(function(s){
+    el.textContent = "Storage used on this device: " + fmtBytes(s.bytes) + " (" + s.count + " saved file(s) and picture(s) in IndexedDB)";
+  });
+}
+var _rdWithAssessments = renderDashboard;
+renderDashboard = function(){ _rdWithAssessments(); renderAssessments(); updateStorageLine(); };
+
+document.getElementById("newAssessBtn").addEventListener("click", function(){ openBuilder(null); });
+document.getElementById("builderBackBtn").addEventListener("click", function(){ renderDashboard(); showView("teacher"); });
+document.getElementById("previewBackBtn").addEventListener("click", function(){
+  if(previewReturn === "builder") showView("builder");
+  else { renderDashboard(); showView("teacher"); }
+});
+document.querySelectorAll("[data-addq]").forEach(function(b){
+  b.addEventListener("click", function(){
+    if(!builderDraft) return;
+    builderDraft.questions.push(freshQuestion(b.getAttribute("data-addq")));
+    renderBuilderQuestions();
+    var cards = document.querySelectorAll("#bQuestions .bq-card");
+    if(cards.length) cards[cards.length - 1].scrollIntoView({ block: "center" });
+  });
+});
+document.getElementById("bSaveBtn").addEventListener("click", saveBuilder);
+document.getElementById("bPreviewBtn").addEventListener("click", function(){
+  if(!builderDraft) return;
+  syncBuilderHead(); cleanDraftQuestions();
+  previewReturn = "builder";
+  renderPreview(builderDraft);
+});
+document.getElementById("bPaperInput").addEventListener("change", function(){
+  var input = document.getElementById("bPaperInput");
+  var file = input.files && input.files[0]; input.value = "";
+  if(!file || !builderDraft) return;
+  var info = document.getElementById("bPaperInfo"); info.textContent = "Saving paper file...";
+  storeFileBlob(file).then(function(meta){ builderDraft.paperFile = meta; renderBuilderPaperInfo(); })
+    .catch(function(){ info.textContent = "The paper file could not be saved in this browser."; });
+});
+document.getElementById("bPaperRemove").addEventListener("click", function(){
+  if(builderDraft && builderDraft.paperFile){ builderDraft.paperFile = null; renderBuilderPaperInfo(); }
+});
+document.getElementById("bMatInput").addEventListener("change", function(){
+  var input = document.getElementById("bMatInput");
+  var file = input.files && input.files[0]; input.value = "";
+  var msg = document.getElementById("bMatMsg");
+  if(!file || !builderDraft) return;
+  var label = document.getElementById("bMatLabel").value.trim();
+  msg.textContent = "Saving " + file.name + "...";
+  storeFileBlob(file).then(function(meta){
+    meta.label = label || file.name;
+    builderDraft.materials.push(meta);
+    document.getElementById("bMatLabel").value = "";
+    msg.textContent = "Added " + file.name + ".";
+    renderBuilderMaterials();
+  }).catch(function(){ msg.textContent = "That file could not be saved in this browser."; });
+});
+
+/* Extra test hooks for build verification (no effect on normal use) */
+if(window.__SEP_TEST__){
+  Object.assign(window.__SEP_TEST__, {
+    getAllAssessments: getAllAssessments,
+    findAssessmentByCode: findAssessmentByCode,
+    saveAssessmentDef: saveAssessmentDef,
+    deleteAssessmentDef: deleteAssessmentDef,
+    setActiveExam: setActiveExam,
+    examInfo: function(){ return { code: EXAM.code, title: EXAM.title, kind: EXAM.kind, total: TOTAL_MARKS, auto: AUTO_MAX, nq: EXAM.questions.length, types: EXAM.questions.map(function(q){ return q.type; }) }; },
+    idbStats: idbStats, idbPut: idbPut, idbGet: idbGet, idbDelete: idbDelete,
+    captureScreenFrame: captureScreenFrame, captureCamFrame: captureCamFrame,
+    migrateStripToIdb: migrateStripToIdb,
+    openBuilder: openBuilder, saveBuilder: saveBuilder,
+    builderDraft: function(){ return builderDraft; },
+    renderPreview: renderPreview,
+    attTotalMarks: attTotalMarks,
+    freshAssessment: freshAssessment, freshQuestion: freshQuestion
+  });
+}
+</script>
 </body>
 </html>
