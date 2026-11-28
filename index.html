@@ -292,6 +292,28 @@
     *{transition:none !important}
   }
 
+
+  /* ============ Whole paper exam ============ */
+  .paper-header{position:sticky;top:0;z-index:60;background:var(--bg);height:56px;min-height:56px}
+  .paper-head{margin:20px 0 16px}
+  .paper-cam{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;border:1px solid var(--line);
+    border-radius:12px;padding:14px 16px;margin:0 0 18px;background:var(--surface)}
+  .qcard{border:1px solid var(--line);border-radius:12px;padding:22px 24px;background:var(--surface);margin:0 0 18px}
+  .qcard-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+  .qnum{font-weight:700;font-size:15px;color:var(--ink-strong)}
+  .qcard .qtext{font-size:17.5px;margin:6px 0 14px}
+  .scratch-card{background:var(--surface2)}
+  .leave-overlay{position:fixed;inset:0;z-index:300;background:rgba(247,247,245,.98);
+    display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:28px 16px}
+  .leave-overlay[hidden]{display:none}
+  .overlay-card{max-width:520px;width:100%;background:var(--surface);border:1px solid var(--line-strong);
+    border-radius:14px;padding:26px 28px;margin:auto 0}
+  .quit-zone{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+  @media (max-width:860px){
+    .paper-header{height:auto;min-height:0}
+    .qcard{padding:18px}
+  }
+
   /* Compiler workspace */
   .editor-wrap{display:flex;border:1px solid var(--line-strong);border-radius:10px;overflow:hidden;background:#fbfbfa}
   .gutter{flex:none;width:46px;padding:12px 0;text-align:right;padding-right:10px;background:var(--surface2);color:var(--muted);font-family:"JetBrains Mono",monospace;font-size:13.5px;line-height:1.55;overflow:hidden;user-select:none;border-right:1px solid var(--line)}
@@ -363,7 +385,7 @@
   <section class="view active" id="view-home">
     <p class="seclabel" style="margin:0 0 12px">Secure exams, judged by a human</p>
     <h1>Give the exam here.<br>Cheating gets caught on camera.</h1>
-    <p class="lede">One question at a time, a timer for every question, and a camera that saves a
+    <p class="lede">The whole paper on one page, one total timer, free order, and a camera that saves a
       photo snap of any suspicious moment. The teacher reviews every snap and decides. The system never fails anyone on its own.</p>
 
     <div class="entry-grid">
@@ -389,7 +411,7 @@
     <div class="features">
       <div class="feature">
         <span class="feature-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-        <div><b>Locked and timed</b><span>Full screen, one question at a time, a timer per question. Leaving the screen loses that question.</span></div>
+        <div><b>Locked and timed</b><span>Full screen, the whole paper at once, one total timer. Leaving the screen is recorded, and the exam stays locked until the student returns or quits.</span></div>
       </div>
       <div class="feature">
         <span class="feature-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></span>
@@ -405,7 +427,7 @@
       <h2>Honest limits, in plain words</h2>
       <ul class="rules">
         <li>Camera flags are <strong>proof for the teacher to judge</strong>, never an automatic fail.</li>
-        <li>A website <strong>cannot stop a second phone</strong> kept below the camera. Tight timers and skip-on-leave rules cover part of that gap.</li>
+        <li>A website <strong>cannot stop a second phone</strong> kept below the camera, and it cannot block the Esc key or stop the window from closing. Leaving is recorded instead, and the exam stays locked until the student returns or quits.</li>
         <li>Looking down to think and looking down at a phone can look the same to a light model. That is why every flag keeps a snap for a human to check.</li>
         <li>This Live Test version keeps all data <strong>on this device only</strong>. A real class version needs public hosting, which is the next step.</li>
       </ul>
@@ -444,12 +466,12 @@
     <div class="doc-section">
       <h2>2. Locked exam screen</h2>
       <ul class="rules">
-        <li>Exam runs in full screen, one question at a time, no going back</li>
-        <li>Every question has its own countdown timer</li>
-        <li>Tab switch, window switch, or leaving full screen: that question is skipped and marked zero, and the event is logged</li>
-        <li><strong>Fairness grace:</strong> a brief accidental blur or switch of under about 2 seconds that comes straight back, with no change of tab content, is logged as a warning only. It never skips the question. Only a real leave, or staying away longer, skips it</li>
+        <li>Exam runs in full screen. The student sees the whole paper at once and can attempt questions in any order</li>
+        <li>One total countdown timer for the whole exam. At zero, the exam submits as it is</li>
+        <li>Tab switch, window switch, Back button, or leaving full screen: the event is logged with its time, and a calm full page screen asks the student to go back to the exam or to quit by typing <strong>I quit</strong>. No question is skipped or marked zero for leaving</li>
+        <li>Quitting is final: answers are submitted as they are, the attempt is marked Quit, and that roll number cannot join the same exam again. A finished exam also cannot be opened again. An exam still in progress in the same browser can be resumed</li>
         <li><strong>System errors never punish:</strong> if the code runner fails to load or the camera drops mid exam, the event is logged and the question is marked for teacher review. It is never zeroed by the system alone</li>
-        <li>Nothing pops up during the exam. Flags and events are logged quietly in the background, and the student sees the summary only on the finish screen</li>
+        <li>Camera flags and events are logged quietly in the background, and the student sees the summary only on the finish screen</li>
         <li>Copy, paste and right click are blocked during the exam, and attempts are logged</li>
       </ul>
     </div>
@@ -477,6 +499,7 @@
     <div class="narrow">
       <h1>Student entry</h1>
       <p class="lede">Fill these three things. Then you will do a short system check before the exam.</p>
+      <div class="msg warn" role="note"><strong>Please read before you start:</strong> Once you start, you cannot leave this exam. You can only finish it or quit it. If you quit, the exam ends, your answers are submitted as they are, and you cannot join this exam again.</div>
       <form id="joinForm">
         <label class="f" for="stuName">Your full name</label>
         <input type="text" id="stuName" autocomplete="name" required placeholder="e.g. Ali Ahmad" />
@@ -521,9 +544,9 @@
         <p class="seclabel" style="margin:22px 0 2px">Exam rules, in simple words</p>
         <ul class="rules">
           <li>Stay in full screen for the whole exam.</li>
-          <li>One question at a time. You cannot go back.</li>
-          <li>Every question has a timer. When time ends, the next question comes.</li>
-          <li>If you leave this screen, switch tab, or close full screen, <strong>that question is skipped and gets zero</strong>. The exam moves on. A brief accidental switch of under about 2 seconds that comes straight back does not skip your question, it is only noted.</li>
+          <li>You see the <strong>whole paper at once</strong>. Attempt the questions in any order. There is one total timer for the whole exam.</li>
+          <li>Once you start, you cannot leave this exam. You can only finish it or quit it. If you quit, the exam ends, your answers are submitted as they are, and you cannot join this exam again.</li>
+          <li>If you leave this screen, switch tab, or close full screen, it is <strong>recorded</strong>. No question is skipped and nothing is marked zero for leaving. The exam stays locked until you come back, or you type <strong>I quit</strong> to end it.</li>
           <li>Stay in front of the camera, alone, and face the screen.</li>
           <li>If the camera sees something suspicious, it saves a photo snap of that moment. Your teacher will see it and decide. The system never fails you on its own.</li>
           <li>Copy, paste and right click are off during the exam.</li>
@@ -544,76 +567,94 @@
   <!-- ============ EXAM ============ -->
   <section class="view" id="view-exam">
     <div id="flagToast" hidden aria-hidden="true"></div>
-    <div class="exam-shell">
-      <div class="exam-header">
+    <div class="exam-shell" style="max-width:860px">
+      <div class="exam-header paper-header">
         <div class="exam-header-left">
           <div class="exam-title" id="examTitleHeader">Data Structures, Demo Quiz</div>
           <div class="exam-who-line" id="examWho">Student</div>
         </div>
         <div class="exam-header-mid">
-          <span class="chip" id="qCount">Question 1 of 8</span>
+          <span class="chip" id="ansCount">0 of 8 answered</span>
         </div>
         <div class="exam-header-right">
           <span class="status-pill" id="examStatusPill"><span class="dot wait" id="examCamDot"></span><span id="examCamStatus">Camera off</span></span>
-          <span class="timer" id="qTimer" aria-label="Time left for this question">0:00</span>
+          <span class="timer" id="examTimer" aria-label="Total time left for this exam">0:00</span>
+          <button class="btn small primary" id="finishBtn" type="button">Finish</button>
         </div>
       </div>
-      <div class="fs-reserve" aria-live="off">
-        <div class="fs-bar" id="fsBar" hidden>
-          <span>Full screen is off. Your question is still here.</span>
-          <button class="btn small primary" id="fsReturnBtn" type="button">Return to full screen</button>
-        </div>
+
+      <div class="paper-head">
+        <h1 style="font-size:24px;margin:0 0 6px" id="paperTitle">Your exam paper</h1>
+        <p class="muted" id="paperMeta" style="margin:0"></p>
+        <p class="small muted" style="margin:8px 0 0">You can attempt the questions in any order. Scroll freely. Your work saves as you type.
+          Do not leave this screen. If you leave, it is recorded, and the exam stays locked until you come back or quit.</p>
       </div>
-      <div class="exam-layout">
-        <div class="question-card">
-          <div class="reserved-note" id="qNote" aria-live="off"></div>
-          <div class="progress" aria-hidden="true"><div id="qProgress"></div></div>
-          <div class="small muted" id="qMarks"></div>
-          <div class="qtext" id="qText"></div>
-          <div class="answer-zone" id="qBody"></div>
-          <div id="codeTools" style="display:none">
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
-              <span class="pill good" id="codeLangPill">Python</span>
-              <span class="hint" id="codePkgNote" style="margin:0"></span>
-              <span class="hint" id="codeLimitNote" style="margin:0"></span>
-            </div>
-            <label class="f" for="codeStdin">Input (stdin) for a free run</label>
-            <textarea id="codeStdin" rows="2" placeholder="Type input your program reads, one value per line or space separated" style="font-family:'JetBrains Mono',monospace;font-size:13.5px"></textarea>
-            <label class="f" for="codePackages">Packages (Python only, comma separated, optional)</label>
-            <input type="text" id="codePackages" placeholder="e.g. numpy, python-dateutil" />
-            <label class="f">Your files (optional)</label>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <label class="btn small" for="examLocalFiles">Add file from your computer</label>
-              <input type="file" id="examLocalFiles" multiple hidden />
-            </div>
-            <p class="hint">Files from your computer: add them here, then use the file name in your code.</p>
-            <div class="filelist" id="examFileList"></div>
-            <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-              <button class="btn small primary" id="runBtn" type="button">Run code</button>
-              <button class="btn small" id="testBtn" type="button">Run test cases</button>
-              <button class="btn small" id="codeClearBtn" type="button">Clear output</button>
-              <span class="hint" id="runStatus" style="margin:0"></span>
-            </div>
-            <p class="hint" id="codeRunMeta" style="margin-top:8px"></p>
-            <div class="console" id="testResults" aria-live="off" style="display:none"></div>
-            <div id="codeImages" style="margin-top:12px"></div>
-          </div>
-          <div class="exam-footer">
-            <button class="btn primary" id="nextBtn" type="button">Submit and next question</button>
-            <p class="hint">No back button. Check your answer before you submit.</p>
-          </div>
-        </div>
-        <aside class="camera-card" aria-label="Camera preview">
+
+      <div class="paper-cam">
+        <div>
           <p class="camera-cap">Camera</p>
-          <div class="camera-box" id="examCamBox">
+          <div class="camera-box" id="examCamBox" style="max-width:228px">
             <video class="cam" id="examVideo" autoplay playsinline muted aria-label="Camera preview during exam"></video>
             <div class="camera-empty" id="examCamEmpty">Camera preview<br>will appear here</div>
           </div>
-          <p class="small muted" id="examModelNote" style="margin:10px 0 0;line-height:1.5"></p>
-          <button class="btn small" id="testFlagBtn2" type="button" style="margin-top:12px">Take a test flag snap</button>
-          <p class="small muted" style="margin:10px 0 0;line-height:1.5">Events are logged quietly for your teacher.
-            Nothing pops up while you answer.</p>
-        </aside>
+        </div>
+        <div>
+          <p class="small muted" id="examModelNote" style="margin:22px 0 0;line-height:1.5"></p>
+          <button class="btn small" id="testFlagBtn2" type="button" style="margin-top:10px">Take a test flag snap</button>
+          <p class="small muted" style="margin:10px 0 0;line-height:1.5">Events are logged quietly for your teacher. Nothing pops up while you answer.</p>
+        </div>
+      </div>
+
+      <div id="paperQuestions"></div>
+
+      <div class="qcard scratch-card">
+        <div class="qcard-head">
+          <span class="qnum">Scratch work</span>
+          <span class="pill warn">Not marked</span>
+        </div>
+        <p class="small muted" style="margin:0 0 6px">Rough work only. Your teacher can see it, but it is not marked.</p>
+        <label class="f" for="scratchText">Scratch notes</label>
+        <textarea id="scratchText" rows="4" placeholder="Write rough notes here."></textarea>
+        <label class="f" for="scratchStdin">Input (stdin) for scratch runs</label>
+        <textarea id="scratchStdin" rows="2" style="font-family:'JetBrains Mono',monospace;font-size:13.5px" placeholder="Text your scratch code reads with input()"></textarea>
+        <div id="scratchCells"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+          <button class="btn small" id="scratchAddBtn" type="button">Add code cell</button>
+          <button class="btn small" id="scratchRunAllBtn" type="button">Run all cells</button>
+          <span class="hint" id="scratchStatus" style="margin:0"></span>
+        </div>
+      </div>
+
+      <div class="card" style="text-align:center;margin-top:6px">
+        <h2>Done with the whole paper?</h2>
+        <p class="muted small" style="margin:0 0 12px">Use the Finish button at the top of this page. After you finish, you cannot change any answer.</p>
+      </div>
+    </div>
+
+    <div class="leave-overlay" id="leaveOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
+      <div class="overlay-card">
+        <h1 id="leaveTitle" style="font-size:24px">You left the exam screen</h1>
+        <p style="color:var(--body2);line-height:1.6">This is recorded. To continue, go back to the exam. To end the exam now, quit below.</p>
+        <button class="btn primary" id="backToExamBtn" type="button" style="width:100%">Back to exam</button>
+        <div class="quit-zone">
+          <h2 style="font-size:15.5px">Quit this exam</h2>
+          <p class="small muted" style="margin:0 0 10px;line-height:1.55">If you quit, the exam ends now. Your answers are submitted as they are, and you cannot join this exam again.</p>
+          <label class="f" for="quitInput" style="margin-top:0">Type <span class="code-chip">I quit</span> to quit</label>
+          <input type="text" id="quitInput" autocomplete="off" placeholder="Type I quit here" />
+          <button class="btn danger" id="quitExamBtn" type="button" disabled style="width:100%;margin-top:12px">Quit exam</button>
+        </div>
+        <p class="small muted" style="line-height:1.55;margin:16px 0 0">The browser Esc key and closing the window cannot be blocked by any website. Leaving is recorded, and this exam stays locked until you return or quit.</p>
+      </div>
+    </div>
+
+    <div class="leave-overlay" id="finishConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="finishConfirmTitle">
+      <div class="overlay-card">
+        <h1 id="finishConfirmTitle" style="font-size:24px">Finish and submit?</h1>
+        <p style="color:var(--body2);line-height:1.6">Finish and submit? You cannot change answers after this.</p>
+        <div style="display:flex;gap:9px;flex-wrap:wrap">
+          <button class="btn primary" id="finishConfirmBtn" type="button">Finish and submit</button>
+          <button class="btn" id="finishCancelBtn" type="button">Keep working</button>
+        </div>
       </div>
     </div>
   </section>
@@ -673,7 +714,8 @@
   <!-- ============ FINISH ============ -->
   <section class="view" id="view-finish">
     <div class="narrow" style="max-width:560px">
-      <p class="seclabel" style="margin:0 0 10px">Exam finished</p>
+      <p class="seclabel" style="margin:0 0 10px" id="finTitle">Exam finished</p>
+      <p id="finMessage" style="margin:0 0 14px;line-height:1.6"></p>
       <p class="muted" style="margin:0 0 4px">Auto marked score</p>
       <div class="scorebig"><span id="finScore">0</span> <span class="muted" style="font-size:19px;font-weight:550">/ <span id="finAutoMax">0</span></span></div>
       <p id="finPending" class="msg warn" style="display:none"></p>
@@ -742,6 +784,9 @@
       <input type="text" id="builderPackages" placeholder="e.g. numpy" style="max-width:420px" />
       <label class="f" for="builderLimit">Time limit per run (seconds)</label>
       <input type="number" id="builderLimit" min="2" max="30" value="10" style="max-width:160px" />
+      <label class="f" for="builderTotalMin">Total time for the whole exam (minutes)</label>
+      <input type="number" id="builderTotalMin" min="1" max="600" value="26" style="max-width:160px" />
+      <p class="hint">One total timer for the whole paper. Students see the whole paper at once and can answer in any order. DEMO01 default is 26 minutes, the sum of the old per-question times.</p>
       <p style="margin-top:10px"><button class="btn small primary" id="builderSaveBtn" type="button">Save coding settings</button> <span class="hint" id="builderMsg"></span></p>
     </div>
   </section>
@@ -824,7 +869,19 @@ function saveSettings(s){ try{ localStorage.setItem(LS_SETTINGS, JSON.stringify(
 function persistAttempt(att){
   var list = loadAttempts();
   var i = list.findIndex(function(a){ return a.id === att.id; });
-  if(i >= 0) list[i] = att; else list.push(att);
+  if(i >= 0){
+    /* Merge, never clobber: another tab may have appended log events to the
+       stored copy (for example a blocked second session). Events or flags
+       that exist only in the stored copy are kept and merged back in, in
+       time order, so no log entry is ever lost to a whole-record save. */
+    var stored = list[i];
+    var seenE = {}; att.events.forEach(function(e){ seenE[JSON.stringify(e)] = 1; });
+    (stored.events || []).forEach(function(e){ if(!seenE[JSON.stringify(e)]) att.events.push(e); });
+    att.events.sort(function(a, b){ return String(a.time || "").localeCompare(String(b.time || "")); });
+    var seenF = {}; att.flags.forEach(function(f){ seenF[JSON.stringify(f)] = 1; });
+    (stored.flags || []).forEach(function(f){ if(!seenF[JSON.stringify(f)]) att.flags.push(f); });
+    list[i] = att;
+  } else list.push(att);
   saveAttempts(list);
 }
 function nowTime(){ return new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"}); }
@@ -1041,6 +1098,7 @@ function integrityScore(att){
 
 /* ================= Join + system check ================= */
 var pendingStudent = null;
+var pendingResumeId = null;
 document.getElementById("joinForm").addEventListener("submit", function(ev){
   ev.preventDefault();
   var name = document.getElementById("stuName").value.trim();
@@ -1051,8 +1109,30 @@ document.getElementById("joinForm").addEventListener("submit", function(ev){
     err.textContent = "That exam code is not right. The demo code is DEMO01.";
     err.style.display = "block"; return;
   }
+  var sameRoll = loadAttempts().filter(function(a){
+    return a.code === code && String(a.roll).trim().toLowerCase() === roll.toLowerCase();
+  });
+  var closed = sameRoll.find(function(a){ return a.status === "Finished" || a.status === "Quit"; });
+  if(closed){
+    err.textContent = "This roll number has already finished or quit this exam. It cannot be opened again.";
+    err.style.display = "block"; return;
+  }
+  var inProg = sameRoll.find(function(a){ return a.status === "In progress"; });
+  if(inProg && typeof sessionLockBlocks === "function" && sessionLockBlocks(inProg)){
+    var listB = loadAttempts();
+    var attB = listB.find(function(a){ return a.id === inProg.id; });
+    if(attB){
+      attB.events.push({ time: new Date().toISOString(), timeLabel: nowTime(), question: 0,
+        type: "Second session blocked",
+        detail: "The same roll number tried to open this exam in a second tab or window while it was already open. The second one was blocked." });
+      saveAttempts(listB);
+    }
+    err.textContent = "This exam is already open in another tab or window of this browser. Finish or quit it there first. One student can have only one exam open at a time.";
+    err.style.display = "block"; return;
+  }
   err.style.display = "none";
   pendingStudent = { name:name, roll:roll, code:code };
+  pendingResumeId = inProg ? inProg.id : null;
   showView("check");
   document.getElementById("modelStatus").textContent = modelLabel();
 });
@@ -1092,16 +1172,69 @@ document.getElementById("testFlagBtn2").addEventListener("click", makeTestFlag);
 
 <script>
 "use strict";
-/* ================= Exam engine ================= */
-var examActive = false, currentQ = 0, qTimerId = null, qSecondsLeft = 0;
-var draft = {}, codeRunPassed = 0, codeRunTotal = 0, forfeitedFor = {};
+/* ================= Exam engine: whole paper + playground ================= */
+var examActive = false, currentQ = 0;
+var draft = {}, codeRunPassed = 0, codeRunTotal = 0;
 var questionOptions = []; /* resolved option order per question for this attempt */
-var lastInlineNote = "";   /* calm one-line note shown in the reserved area of the next question */
 var codeSystemError = false; /* a runner/load failure must never zero a question */
-/* Fairness grace: a leave under GRACE_MS that returns is a warning only */
+/* Fairness grace: a blur under GRACE_MS that returns is not counted as leaving */
 var GRACE_MS = 2000;
-var leaveTimer = null, leaveType = "";
+var paperState = null;       /* { mcq:{}, texts:{}, coding:{}, scratch:{text:"",cells:[]} } */
+var qFilesMem = {};          /* coding question index -> [{name, data:ArrayBuffer}] (kept in memory; names are saved) */
+var totalTimerId = null, examEndsAt = 0, examDurationMin = 0;
+var saveTimer = null, blurTimer = null, leavePending = false, submittingExam = false;
+var cellSeq = 0;
 
+/* ---------- Single active session (this browser, local version) ----------
+   A lock record in localStorage holds the attempt id, this tab's id and a
+   heartbeat time. The tab id lives in sessionStorage, so it survives a
+   refresh in the same tab but is different in a new tab or window. While an
+   exam is active this tab beats the heartbeat every 2 seconds. Another tab
+   with the same roll number is blocked while the heartbeat is fresh. */
+var TAB_ID = (function(){
+  try{
+    var t = sessionStorage.getItem("sep_tab_id");
+    if(!t){ t = "tab_" + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36); sessionStorage.setItem("sep_tab_id", t); }
+    return t;
+  }catch(e){ return "tab_fallback"; }
+})();
+var LS_SESSION_LOCK = "sep_live_session_lock_v1";
+var sessionHbId = null;
+function readSessionLock(){
+  try{ return JSON.parse(localStorage.getItem(LS_SESSION_LOCK)) || null; }catch(e){ return null; }
+}
+function claimSessionLock(){
+  if(!currentAttempt) return;
+  try{ localStorage.setItem(LS_SESSION_LOCK, JSON.stringify({ attemptId: currentAttempt.id, roll: currentAttempt.roll, tabId: TAB_ID, ts: Date.now() })); }catch(e){}
+}
+function sessionLockBlocks(att){
+  var lock = readSessionLock();
+  if(!lock || !att) return false;
+  if(lock.attemptId !== att.id) return false;
+  if(lock.tabId === TAB_ID) return false;
+  return (Date.now() - lock.ts) < 8000;
+}
+function startSessionHeartbeat(){
+  claimSessionLock();
+  if(sessionHbId) clearInterval(sessionHbId);
+  sessionHbId = setInterval(claimSessionLock, 2000);
+}
+function stopSessionHeartbeat(){
+  if(sessionHbId){ clearInterval(sessionHbId); sessionHbId = null; }
+  var lock = readSessionLock();
+  if(lock && lock.tabId === TAB_ID){ try{ localStorage.removeItem(LS_SESSION_LOCK); }catch(e){} }
+}
+
+function defaultTotalMinutes(){
+  var s = EXAM.questions.reduce(function(sum, q){ return sum + (q.seconds || 0); }, 0);
+  var m = Math.round(s / 60);
+  return m >= 1 ? m : 30;
+}
+function totalMinutesSetting(){
+  var s = loadSettings();
+  var v = parseInt(s.totalMinutes, 10);
+  return (v >= 1 && v <= 600) ? v : defaultTotalMinutes();
+}
 function resolveOptions(att){
   var settings = loadSettings();
   questionOptions = EXAM.questions.map(function(q, idx){
@@ -1111,238 +1244,591 @@ function resolveOptions(att){
     return order;
   });
 }
-document.getElementById("startExamBtn").addEventListener("click", function(){
-  if(!pendingStudent) { showView("join"); return; }
-  if(!gateReady()){ updateStartGate(); return; }
-  currentAttempt = {
-    id: "att_" + Date.now().toString(36),
-    name: pendingStudent.name, roll: pendingStudent.roll, code: EXAM.code,
-    examTitle: EXAM.title, startedAt: new Date().toISOString(), finishedAt: "",
-    status: "In progress", answers: [], events: [], flags: pendingFlags.slice(),
-    teacherMarks: {}, codePassed: 0, codeTotal: 0
-  };
-  pendingFlags = [];
-  /* Gate guarantees camera is live here. */
-  logEvent(currentAttempt, "Exam started", "Consent ticked. Same paper for every student" + (loadSettings().variants ? ", MCQ option order shuffled (variants on)." : "."));
-  currentAttempt.flags.forEach(function(f){ /* test flags taken before start */ });
+function defaultPaperState(){
+  var st = { mcq: {}, texts: {}, coding: {}, scratch: { text: "", cells: [""] } };
+  var settings = loadSettings();
+  EXAM.questions.forEach(function(q, idx){
+    if(q.type === "code"){
+      st.coding[idx] = {
+        cells: [q.starter || ""],
+        stdin: (q.tests && q.tests[0]) ? q.tests[0].input : "",
+        packages: (settings.builderPackages && q.lang === "python") ? settings.builderPackages : (q.packages || []).join(", "),
+        fileNames: []
+      };
+    }
+  });
+  return st;
+}
+function joinedCode(idx){
+  var q = EXAM.questions[idx];
+  var st = paperState.coding[idx];
+  if(!st) return "";
+  if(q.lang === "cpp") return nbJoinCpp(st.cells);
+  return st.cells.join("\n\n");
+}
+function isAnswered(idx){
+  var q = EXAM.questions[idx];
+  if(q.type === "mcq") return paperState.mcq[idx] != null;
+  if(q.type === "short") return !!(paperState.texts[idx] && paperState.texts[idx].trim());
+  if(q.type === "code"){
+    var j = joinedCode(idx).trim();
+    return !!j && j !== (q.starter || "").trim();
+  }
+  return false;
+}
+function answeredCount(){
+  var n = 0;
+  EXAM.questions.forEach(function(q, idx){ if(isAnswered(idx)) n++; });
+  return n;
+}
+function updateAnsweredCount(){
+  var el = document.getElementById("ansCount");
+  if(el) el.textContent = answeredCount() + " of " + EXAM.questions.length + " answered";
+}
+function snapshotAnswers(codeResults){
+  return EXAM.questions.map(function(q, idx){
+    var a = { q: idx + 1, type: q.type, maxMarks: q.marks, autoMarks: null, status: "In progress", reason: "", given: "" };
+    if(q.type === "mcq"){
+      var sel = paperState.mcq[idx];
+      a.given = (sel == null) ? "(no answer)" : q.options[sel];
+      a.correctAnswer = q.options[q.correct];
+      if(sel == null){ a.status = "No answer"; a.autoMarks = 0; }
+      else { a.autoMarks = (sel === q.correct) ? q.marks : 0; a.status = (sel === q.correct) ? "Correct" : "Wrong"; }
+    } else if(q.type === "short"){
+      var t = (paperState.texts[idx] || "").trim();
+      a.given = t || "(no answer)";
+      a.status = t ? "Waiting for teacher marking" : "No answer";
+      if(!t) a.autoMarks = 0;
+    } else if(q.type === "code"){
+      a.given = joinedCode(idx);
+      a.lang = q.lang || "python";
+      a.cells = paperState.coding[idx] ? paperState.coding[idx].cells.slice() : [];
+      var r = codeResults ? codeResults[idx] : null;
+      if(r && r.systemError){
+        a.autoMarks = null; a.status = "Waiting for teacher review (system issue)";
+        a.testNote = "The code runner had a system problem at submit time, so this was not auto marked. The code is saved for the teacher.";
+      } else if(r){
+        a.autoMarks = Math.round(q.marks * r.passed / r.total);
+        a.status = "Code checked by test cases";
+        a.testNote = r.passed + " of " + r.total + " test cases passed";
+      } else {
+        a.autoMarks = null; a.status = "In progress";
+        a.testNote = "Test cases run at submit time.";
+      }
+    }
+    return a;
+  });
+}
+function savePaperNow(){
+  if(!currentAttempt || !paperState) return;
+  try{ currentAttempt.workspace = JSON.parse(JSON.stringify(paperState)); }catch(e){ currentAttempt.workspace = paperState; }
+  currentAttempt.answers = snapshotAnswers(null);
   persistAttempt(currentAttempt);
-  resolveOptions(currentAttempt);
+  updateAnsweredCount();
+}
+function queueSave(){
+  updateAnsweredCount();
+  if(saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(savePaperNow, 250);
+}
+
+/* ---------- Code cells (mini notebook inside a question card) ---------- */
+function makeCellEl(code, opts){
+  opts = opts || {};
+  var cell = document.createElement("div"); cell.className = "nb-cell"; cell.style.marginTop = "10px";
+  var head = document.createElement("div"); head.className = "nb-cell-head";
+  var lab = document.createElement("span"); lab.className = "nb-in"; lab.textContent = opts.label || "Cell:";
+  var spacer = document.createElement("span"); spacer.className = "spacer";
+  var run = document.createElement("button"); run.className = "btn small primary"; run.type = "button"; run.textContent = "Run cell";
+  var del = document.createElement("button"); del.className = "nb-del"; del.type = "button"; del.textContent = "×";
+  del.title = "Delete this cell"; del.setAttribute("aria-label", "Delete this cell");
+  head.appendChild(lab); head.appendChild(spacer); head.appendChild(run); head.appendChild(del);
+  var wrap = document.createElement("div"); wrap.className = "editor-wrap";
+  var gut = document.createElement("div"); gut.className = "gutter"; gut.textContent = "1";
+  var ta = document.createElement("textarea"); ta.className = "code"; ta.spellcheck = false; ta.value = code || "";
+  ta.setAttribute("aria-label", "Code cell");
+  ta.rows = Math.max(3, Math.min(16, (ta.value.match(/\n/g) || []).length + 1));
+  wrap.appendChild(gut); wrap.appendChild(ta);
+  var out = document.createElement("div"); out.className = "nb-out"; out.hidden = true;
+  var outLab = document.createElement("div"); outLab.className = "nb-outlabel"; outLab.textContent = "Output:";
+  var cons = document.createElement("div"); cons.className = "console nb-console";
+  var imgs = document.createElement("div");
+  out.appendChild(outLab); out.appendChild(cons); out.appendChild(imgs);
+  cell.appendChild(head); cell.appendChild(wrap); cell.appendChild(out);
+  cell._ta = ta; cell._out = out; cell._cons = cons; cell._imgs = imgs; cell._runBtn = run;
+  function sync(){ syncGutter(ta, gut); if(opts.onChange) opts.onChange(ta.value); }
+  ta.addEventListener("input", sync);
+  ta.addEventListener("scroll", function(){ gut.scrollTop = ta.scrollTop; });
+  ta.addEventListener("keydown", function(e){
+    if(e.key === "Tab"){ e.preventDefault(); var s = ta.selectionStart; ta.value = ta.value.slice(0, s) + "    " + ta.value.slice(ta.selectionEnd); ta.selectionStart = ta.selectionEnd = s + 4; sync(); }
+  });
+  syncGutter(ta, gut);
+  run.addEventListener("click", function(){ if(opts.onRun) opts.onRun(cell); });
+  del.addEventListener("click", function(){ if(opts.onDelete) opts.onDelete(cell); });
+  return cell;
+}
+function showCellOut(cell, text, isErr, images){
+  cell._out.hidden = false;
+  cell._cons.textContent = text || "(no output)";
+  cell._cons.classList.toggle("err", !!isErr);
+  showImages(cell._imgs, images || []);
+}
+function qFilesPayload(idx){
+  return (qFilesMem[idx] || []).map(function(f){ return { name: f.name, data: f.data.slice(0) }; });
+}
+function runCodingCell(qIdx, cellIdx, cellEl){
+  var q = EXAM.questions[qIdx];
+  var st = paperState.coding[qIdx];
+  var statusEl = document.getElementById("qStatus" + qIdx);
+  var pkgs = parsePackages(st.packages);
+  var code;
+  if(q.lang === "cpp"){
+    code = nbJoinCpp(st.cells);
+  } else {
+    code = st.cells.slice(0, cellIdx + 1).join("\n\n");
+    var split = nbSplitPip(code);
+    if(split.pkgs){ pkgs = pkgs.concat(split.pkgs); code = split.rest; }
+  }
+  if(statusEl) statusEl.textContent = q.lang === "cpp" ? "Loading C++ compiler..." : "Loading Python runtime (WebAssembly), this can take some seconds first time...";
+  runCodeGeneric({ lang: q.lang, code: code, stdin: st.stdin || "", packages: pkgs, files: qFilesPayload(qIdx), timeLimit: (loadSettings().builderLimit || q.timeLimit || 10) }, statusEl)
+    .then(function(r){
+      if(statusEl) statusEl.textContent = "";
+      if(r.loadError){ showCellOut(cellEl, String(r.stderr || "The code runner could not load here."), true, []); return; }
+      var out = [r.stdout || "", r.stderr ? ("--- errors / stderr ---\n" + r.stderr) : ""].filter(Boolean).join("\n");
+      showCellOut(cellEl, out || "(no output)", r.status !== "OK", r.images);
+    });
+}
+function runAllCodingCells(qIdx, lastCellEl){
+  var q = EXAM.questions[qIdx];
+  var st = paperState.coding[qIdx];
+  var statusEl = document.getElementById("qStatus" + qIdx);
+  var pkgs = parsePackages(st.packages);
+  var code = joinedCode(qIdx);
+  if(q.lang !== "cpp"){
+    var split = nbSplitPip(code);
+    if(split.pkgs){ pkgs = pkgs.concat(split.pkgs); code = split.rest; }
+  }
+  if(statusEl) statusEl.textContent = "Running all cells...";
+  runCodeGeneric({ lang: q.lang, code: code, stdin: st.stdin || "", packages: pkgs, files: qFilesPayload(qIdx), timeLimit: (loadSettings().builderLimit || q.timeLimit || 10) }, statusEl)
+    .then(function(r){
+      if(statusEl) statusEl.textContent = "";
+      if(!lastCellEl) return;
+      if(r.loadError){ showCellOut(lastCellEl, String(r.stderr || "The code runner could not load here."), true, []); return; }
+      var out = [r.stdout || "", r.stderr ? ("--- errors / stderr ---\n" + r.stderr) : ""].filter(Boolean).join("\n");
+      showCellOut(lastCellEl, out || "(no output)", r.status !== "OK", r.images);
+    });
+}
+function buildCodingArea(q, idx, card){
+  var st = paperState.coding[idx];
+  var langPill = document.createElement("p");
+  langPill.innerHTML = '<span class="pill good">' + (q.lang === "cpp" ? "C++ (clang, WebAssembly)" : "Python (Pyodide, WebAssembly)") + '</span> <span class="hint" style="margin:0">Add cells, run them here. Your code is marked by test cases when you submit.</span>';
+  card.appendChild(langPill);
+  var cellsBox = document.createElement("div"); cellsBox.id = "qCells" + idx;
+  card.appendChild(cellsBox);
+  function renderCells(){
+    cellsBox.innerHTML = "";
+    st.cells.forEach(function(code, ci){
+      var cellEl = makeCellEl(code, {
+        label: "Cell " + (ci + 1) + ":",
+        onChange: function(v){ st.cells[ci] = v; queueSave(); },
+        onRun: function(c){ runCodingCell(idx, ci, c); },
+        onDelete: function(){
+          if(st.cells.length <= 1){ st.cells[0] = ""; }
+          else st.cells.splice(ci, 1);
+          renderCells(); queueSave();
+        }
+      });
+      cellsBox.appendChild(cellEl);
+    });
+  }
+  renderCells();
+  var btnRow = document.createElement("div");
+  btnRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center";
+  var addBtn = document.createElement("button"); addBtn.className = "btn small"; addBtn.type = "button"; addBtn.textContent = "Add code cell";
+  addBtn.addEventListener("click", function(){ st.cells.push(""); renderCells(); queueSave(); var tas = cellsBox.querySelectorAll("textarea"); if(tas.length) tas[tas.length - 1].focus(); });
+  var runAllBtn = document.createElement("button"); runAllBtn.className = "btn small"; runAllBtn.type = "button"; runAllBtn.textContent = "Run all cells";
+  runAllBtn.addEventListener("click", function(){
+    var cells = cellsBox.querySelectorAll(".nb-cell");
+    runAllCodingCells(idx, cells.length ? cells[cells.length - 1] : null);
+  });
+  var status = document.createElement("span"); status.className = "hint"; status.id = "qStatus" + idx; status.style.margin = "0";
+  btnRow.appendChild(addBtn); btnRow.appendChild(runAllBtn); btnRow.appendChild(status);
+  card.appendChild(btnRow);
+  var stdinLab = document.createElement("label"); stdinLab.className = "f"; stdinLab.textContent = "Input (stdin) for your runs"; stdinLab.setAttribute("for", "qStdin" + idx);
+  var stdinTa = document.createElement("textarea"); stdinTa.id = "qStdin" + idx; stdinTa.rows = 2; stdinTa.value = st.stdin || "";
+  stdinTa.style.cssText = "font-family:'JetBrains Mono',monospace;font-size:13.5px";
+  stdinTa.addEventListener("input", function(){ st.stdin = stdinTa.value; queueSave(); });
+  card.appendChild(stdinLab); card.appendChild(stdinTa);
+  if(q.lang === "python"){
+    var pkgLab = document.createElement("label"); pkgLab.className = "f"; pkgLab.textContent = "Packages (comma separated, optional)"; pkgLab.setAttribute("for", "qPkg" + idx);
+    var pkgIn = document.createElement("input"); pkgIn.type = "text"; pkgIn.id = "qPkg" + idx; pkgIn.value = st.packages || ""; pkgIn.placeholder = "e.g. numpy, python-dateutil";
+    pkgIn.addEventListener("input", function(){ st.packages = pkgIn.value; queueSave(); });
+    card.appendChild(pkgLab); card.appendChild(pkgIn);
+  }
+  var fileLab = document.createElement("label"); fileLab.className = "f"; fileLab.textContent = "Your files (optional)";
+  card.appendChild(fileLab);
+  var fileRow = document.createElement("div"); fileRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center";
+  var fileBtn = document.createElement("label"); fileBtn.className = "btn small"; fileBtn.textContent = "Add file from your computer"; fileBtn.setAttribute("for", "qFiles" + idx);
+  var fileIn = document.createElement("input"); fileIn.type = "file"; fileIn.id = "qFiles" + idx; fileIn.multiple = true; fileIn.hidden = true;
+  var fileList = document.createElement("div"); fileList.className = "filelist";
+  function renderFileNames(){
+    fileList.innerHTML = "";
+    (st.fileNames || []).forEach(function(nm){
+      var row = document.createElement("div"); row.className = "filerow";
+      var s = document.createElement("span"); s.className = "fname"; s.textContent = nm;
+      row.appendChild(s); fileList.appendChild(row);
+    });
+  }
+  fileIn.addEventListener("change", function(){
+    Array.prototype.slice.call(fileIn.files || []).forEach(function(file){
+      file.arrayBuffer().then(function(buf){
+        qFilesMem[idx] = qFilesMem[idx] || [];
+        var ex = qFilesMem[idx].findIndex(function(f){ return f.name === file.name; });
+        if(ex >= 0) qFilesMem[idx][ex] = { name: file.name, data: buf }; else qFilesMem[idx].push({ name: file.name, data: buf });
+        if(st.fileNames.indexOf(file.name) < 0) st.fileNames.push(file.name);
+        renderFileNames(); queueSave();
+      }).catch(function(){});
+    });
+    fileIn.value = "";
+  });
+  fileRow.appendChild(fileBtn); fileRow.appendChild(fileIn);
+  card.appendChild(fileRow);
+  var fh = document.createElement("p"); fh.className = "hint"; fh.textContent = "Add a file here, then use its file name in your code.";
+  card.appendChild(fh); card.appendChild(fileList);
+  renderFileNames();
+}
+
+/* ---------- Whole paper rendering ---------- */
+function buildPaper(){
   document.getElementById("examTitleHeader").textContent = EXAM.title;
   document.getElementById("examWho").textContent = currentAttempt.name + " · Roll " + currentAttempt.roll;
-  lastInlineNote = ""; codeSystemError = false;
-  var fsb = document.getElementById("fsBar"); if(fsb) fsb.hidden = true;
-  attachStream(); setCamUI(camOn, camDenied);
-  showView("exam");
-  var el = document.documentElement;
-  var p = el.requestFullscreen ? el.requestFullscreen() : Promise.reject();
-  Promise.resolve(p).catch(function(){ /* browser may need the return button */ })
-    .then(function(){
-      setTimeout(function(){ examActive = true; startQuestion(0); }, 400);
-    });
-});
-
-function startQuestion(idx){
-  if(idx >= EXAM.questions.length){ finishExam(); return; }
-  currentQ = idx; draft = {}; codeRunPassed = 0; codeRunTotal = 0; codeSystemError = false;
-  clearTimeout(leaveTimer); leaveTimer = null; leaveType = "";
-  var q = EXAM.questions[idx];
-  var noteEl = document.getElementById("qNote");
-  if(noteEl) noteEl.textContent = lastInlineNote || "";
-  lastInlineNote = "";
-  document.getElementById("qCount").textContent = "Question " + (idx+1) + " of " + EXAM.questions.length;
-  document.getElementById("qProgress").style.width = ((idx) / EXAM.questions.length * 100) + "%";
-  document.getElementById("qMarks").textContent = q.marks + " marks, " + (q.type === "mcq" ? "choose one answer" : q.type === "short" ? "write your answer" : "write code and run the test cases");
-  document.getElementById("qText").textContent = q.text;
-  document.getElementById("nextBtn").textContent = (idx === EXAM.questions.length - 1) ? "Submit and finish exam" : "Submit and next question";
-  var body = document.getElementById("qBody"); body.innerHTML = "";
-  document.getElementById("codeTools").style.display = "none";
-  if(q.type === "mcq"){
-    var order = questionOptions[idx];
-    order.forEach(function(origIdx){
-      var label = document.createElement("label"); label.className = "opt";
-      var radio = document.createElement("input"); radio.type = "radio"; radio.name = "mcq"; radio.value = origIdx;
-      radio.setAttribute("aria-label", q.options[origIdx]);
-      radio.addEventListener("change", function(){
-        draft.mcq = origIdx;
-        body.querySelectorAll(".opt").forEach(function(o){ o.classList.remove("sel"); });
-        label.classList.add("sel");
+  document.getElementById("paperMeta").textContent =
+    EXAM.questions.length + " questions · Total marks: " + TOTAL_MARKS + " · Total time: " + examDurationMin + " minutes · Answer in any order. Everything saves as you type.";
+  var host = document.getElementById("paperQuestions");
+  host.innerHTML = "";
+  EXAM.questions.forEach(function(q, idx){
+    var card = document.createElement("div"); card.className = "qcard"; card.id = "qcard" + idx;
+    var head = document.createElement("div"); head.className = "qcard-head";
+    head.innerHTML = "<span class='qnum'>Question " + (idx + 1) + "</span><span class='pill'>" + q.marks + " marks</span>" +
+      "<span class='pill'>" + (q.type === "mcq" ? "Choose one" : q.type === "short" ? "Write your answer" : "Code") + "</span>";
+    card.appendChild(head);
+    var qt = document.createElement("div"); qt.className = "qtext"; qt.style.minHeight = "0"; qt.textContent = q.text;
+    card.appendChild(qt);
+    if(q.type === "mcq"){
+      var order = questionOptions[idx];
+      order.forEach(function(origIdx){
+        var label = document.createElement("label"); label.className = "opt" + (paperState.mcq[idx] === origIdx ? " sel" : "");
+        var radio = document.createElement("input"); radio.type = "radio"; radio.name = "mcq" + idx; radio.value = origIdx;
+        if(paperState.mcq[idx] === origIdx) radio.checked = true;
+        radio.setAttribute("aria-label", q.options[origIdx]);
+        radio.addEventListener("change", function(){
+          paperState.mcq[idx] = origIdx;
+          card.querySelectorAll(".opt").forEach(function(o){ o.classList.remove("sel"); });
+          label.classList.add("sel");
+          queueSave();
+        });
+        var span = document.createElement("span"); span.textContent = q.options[origIdx];
+        label.appendChild(radio); label.appendChild(span); card.appendChild(label);
       });
-      var span = document.createElement("span"); span.textContent = q.options[origIdx];
-      label.appendChild(radio); label.appendChild(span); body.appendChild(label);
+    } else if(q.type === "short"){
+      var ta = document.createElement("textarea"); ta.rows = 6;
+      ta.setAttribute("aria-label", "Your written answer for question " + (idx + 1));
+      ta.placeholder = "Write your answer here in your own words.";
+      ta.value = paperState.texts[idx] || "";
+      ta.addEventListener("input", function(){ paperState.texts[idx] = ta.value; queueSave(); });
+      card.appendChild(ta);
+    } else if(q.type === "code"){
+      buildCodingArea(q, idx, card);
+    }
+    host.appendChild(card);
+  });
+  buildScratch();
+  updateAnsweredCount();
+}
+function buildScratch(){
+  var host = document.getElementById("scratchCells");
+  if(!host) return;
+  var st = paperState.scratch;
+  var textEl = document.getElementById("scratchText");
+  if(textEl && !textEl._bound){
+    textEl._bound = true;
+    textEl.value = st.text || "";
+    textEl.addEventListener("input", function(){ paperState.scratch.text = textEl.value; queueSave(); });
+  }
+  function renderScratch(){
+    host.innerHTML = "";
+    st.cells.forEach(function(code, ci){
+      var cellEl = makeCellEl(code, {
+        label: "Scratch cell " + (ci + 1) + ":",
+        onChange: function(v){ st.cells[ci] = v; queueSave(); },
+        onRun: function(c){ runScratchCell(ci, c); },
+        onDelete: function(){
+          if(st.cells.length <= 1){ st.cells[0] = ""; } else st.cells.splice(ci, 1);
+          renderScratch(); queueSave();
+        }
+      });
+      host.appendChild(cellEl);
     });
-  } else if(q.type === "short"){
-    var ta = document.createElement("textarea"); ta.rows = 5; ta.id = "shortAns";
-    ta.setAttribute("aria-label", "Your written answer");
-    ta.placeholder = "Write your answer here in your own words.";
-    ta.addEventListener("input", function(){ draft.text = ta.value; });
-    body.appendChild(ta);
-  } else if(q.type === "code"){
-    var wrap = document.createElement("div"); wrap.className = "editor-wrap";
-    var gut = document.createElement("div"); gut.className = "gutter"; gut.id = "codeGutter"; gut.textContent = "1";
-    var code = document.createElement("textarea"); code.className = "code"; code.id = "codeAns";
-    code.setAttribute("aria-label", "Your code"); code.spellcheck = false;
-    var settings = loadSettings();
-    code.value = q.starter || "";
-    draft.code = code.value; draft.lang = q.lang || "python";
-    code.addEventListener("input", function(){ draft.code = code.value; syncGutter(code, gut); handleTabKey(code); });
-    code.addEventListener("scroll", function(){ gut.scrollTop = code.scrollTop; });
-    code.addEventListener("keydown", function(e){ if(e.key==="Tab"){ e.preventDefault(); var s=code.selectionStart; code.value=code.value.slice(0,s)+"    "+code.value.slice(code.selectionEnd); code.selectionStart=code.selectionEnd=s+4; draft.code=code.value; syncGutter(code,gut); } });
-    wrap.appendChild(gut); wrap.appendChild(code); body.appendChild(wrap);
-    syncGutter(code, gut);
-    document.getElementById("codeTools").style.display = "block";
-    document.getElementById("testResults").style.display = "none";
-    document.getElementById("codeImages").innerHTML = "";
-    document.getElementById("codeRunMeta").textContent = "";
-    document.getElementById("runStatus").textContent = "";
-    document.getElementById("codeLangPill").textContent = (q.lang==="cpp" ? "C++ (clang, WebAssembly)" : "Python (Pyodide, WebAssembly)");
-    var pkgs = (settings.builderPackages && q.lang==="python") ? settings.builderPackages : (q.packages||[]).join(", ");
-    document.getElementById("codePackages").value = pkgs || "";
-    document.getElementById("codePkgNote").textContent = pkgs ? ("Packages: "+pkgs) : "No extra packages set for this question.";
-    document.getElementById("codeLimitNote").textContent = "Time limit per run: "+((settings.builderLimit)||q.timeLimit||10)+"s";
-    document.getElementById("codeStdin").value = (q.tests && q.tests[0]) ? q.tests[0].input : "";
   }
-  qSecondsLeft = q.seconds;
-  updateTimer();
-  clearInterval(qTimerId);
-  qTimerId = setInterval(function(){
-    qSecondsLeft--; updateTimer();
-    if(qSecondsLeft <= 0){ clearInterval(qTimerId); submitCurrent("Time over"); }
-  }, 1000);
-}
-function updateTimer(){
-  var t = document.getElementById("qTimer");
-  var m = Math.floor(Math.max(0,qSecondsLeft)/60), s = Math.max(0,qSecondsLeft)%60;
-  t.textContent = m + ":" + (s < 10 ? "0" : "") + s;
-  /* Under 10 seconds only the timer pill colour changes. Nothing else appears. */
-  t.classList.toggle("low", qSecondsLeft <= 10);
-}
-function gradeDraft(q, reason){
-  var a = { q: currentQ + 1, type: q.type, maxMarks: q.marks, autoMarks: null,
-            status: "Answered", reason: reason || "", given: "" };
-  if(q.type === "mcq"){
-    a.given = (draft.mcq == null) ? "(no answer)" : q.options[draft.mcq];
-    a.correctAnswer = q.options[q.correct];
-    if(reason === "forfeit"){ a.status = "Skipped (left the screen)"; a.autoMarks = 0; }
-    else if(draft.mcq == null){ a.status = "No answer"; a.autoMarks = 0; }
-    else { a.autoMarks = (draft.mcq === q.correct) ? q.marks : 0; a.status = (draft.mcq === q.correct) ? "Correct" : "Wrong"; }
-  } else if(q.type === "short"){
-    a.given = (draft.text || "").trim() || "(no answer)";
-    if(reason === "forfeit"){ a.status = "Skipped (left the screen)"; a.autoMarks = 0; }
-    else if(!draft.text || !draft.text.trim()){ a.status = "No answer"; a.autoMarks = 0; }
-    else a.status = "Waiting for teacher marking";
-  } else if(q.type === "code"){
-    a.given = draft.code || ""; a.lang = draft.lang || "python";
-    a.testNote = codeRunTotal ? (codeRunPassed + " of " + codeRunTotal + " test cases passed") : "Test cases were not run";
-    if(reason === "forfeit"){ a.status = "Skipped (left the screen)"; a.autoMarks = 0; }
-    else if(codeRunTotal){ a.autoMarks = Math.round(q.marks * codeRunPassed / codeRunTotal); a.status = "Code checked by test cases"; }
-    else if(codeSystemError){ a.autoMarks = null; a.status = "Waiting for teacher review (system issue)"; a.testNote = "The code runner had a system problem, so this was not auto marked. Your code was saved for your teacher."; }
-    else { a.autoMarks = 0; a.status = "Not run, no test result"; }
+  renderScratch();
+  var addBtn = document.getElementById("scratchAddBtn");
+  if(addBtn && !addBtn._bound){
+    addBtn._bound = true;
+    addBtn.addEventListener("click", function(){ paperState.scratch.cells.push(""); renderScratch(); queueSave(); });
   }
-  return a;
+  var runAllBtn = document.getElementById("scratchRunAllBtn");
+  if(runAllBtn && !runAllBtn._bound){
+    runAllBtn._bound = true;
+    runAllBtn.addEventListener("click", function(){
+      var cells = host.querySelectorAll(".nb-cell");
+      if(cells.length) runScratchCell(paperState.scratch.cells.length - 1, cells[cells.length - 1]);
+    });
+  }
 }
-function submitCurrent(reason){
-  if(!examActive && reason !== "Time over") return;
-  var q = EXAM.questions[currentQ];
-  var a = gradeDraft(q, reason === "forfeit" ? "forfeit" : "");
-  if(reason === "Time over"){ lastInlineNote = "Time ended on the last question, so we moved on. Your answer was taken as it was."; if(a.status === "Answered") a.reason = "Time over, answer taken as it was"; }
-  currentAttempt.answers[currentQ] = a;
+function runScratchCell(cellIdx, cellEl){
+  var statusEl = document.getElementById("scratchStatus");
+  var code = paperState.scratch.cells.slice(0, cellIdx + 1).join("\n\n");
+  var pkgs = [];
+  var split = nbSplitPip(code);
+  if(split.pkgs){ pkgs = split.pkgs; code = split.rest; }
+  var stdinEl = document.getElementById("scratchStdin");
+  if(statusEl) statusEl.textContent = "Loading Python runtime (WebAssembly), this can take some seconds first time...";
+  runCodeGeneric({ lang: "python", code: code, stdin: stdinEl ? stdinEl.value : "", packages: pkgs, files: [], timeLimit: 10 }, statusEl)
+    .then(function(r){
+      if(statusEl) statusEl.textContent = "";
+      if(r.loadError){ showCellOut(cellEl, String(r.stderr || "The code runner could not load here."), true, []); return; }
+      var out = [r.stdout || "", r.stderr ? ("--- errors / stderr ---\n" + r.stderr) : ""].filter(Boolean).join("\n");
+      showCellOut(cellEl, out || "(no output)", r.status !== "OK", r.images);
+    });
+}
+
+/* ---------- Total timer ---------- */
+function fmtClock(ms){
+  var s = Math.max(0, Math.ceil(ms / 1000));
+  var m = Math.floor(s / 60), ss = s % 60;
+  var h = Math.floor(m / 60);
+  if(h > 0) return h + ":" + (m % 60 < 10 ? "0" : "") + (m % 60) + ":" + (ss < 10 ? "0" : "") + ss;
+  return m + ":" + (ss < 10 ? "0" : "") + ss;
+}
+function startTotalTimer(){
+  clearInterval(totalTimerId);
+  var tEl = document.getElementById("examTimer");
+  function tick(){
+    var left = examEndsAt - Date.now();
+    if(tEl){ tEl.textContent = fmtClock(left); tEl.classList.toggle("low", left <= 60000); }
+    if(left <= 0){ clearInterval(totalTimerId); if(examActive && !submittingExam) submitExam("Finished", "time"); }
+  }
+  tick();
+  totalTimerId = setInterval(tick, 500);
+}
+
+/* ---------- Leave guard ---------- */
+function logLeave(kind, detail){
+  if(!examActive || !currentAttempt || submittingExam) return;
+  logEvent(currentAttempt, "Left the screen", kind + ". " + detail);
   persistAttempt(currentAttempt);
-  startQuestion(currentQ + 1);
 }
-function forfeitCurrent(eventType){
-  if(!examActive || !currentAttempt) return;
-  if(forfeitedFor[currentQ]) return;
-  forfeitedFor[currentQ] = true;
-  logEvent(currentAttempt, eventType === "Full screen closed" ? "Full screen closed" : "Left the screen",
-    eventType + ". Question " + (currentQ+1) + " was skipped and marked zero.");
-  clearInterval(qTimerId);
-  /* No popup. The reason is stated calmly in the reserved note area of the
-     next question, and in full on the finish screen and the teacher log. */
-  lastInlineNote = "The last question was skipped because the exam screen was left. The reason is in your final summary.";
-  submitCurrent("forfeit");
+function showLeaveOverlay(){
+  if(!examActive || submittingExam) return;
+  var ov = document.getElementById("leaveOverlay");
+  if(ov) ov.hidden = false;
 }
-/* Grace: schedule a possible forfeit; returning in time cancels it and logs
-   a warning only, so an accidental blur never costs a question. */
-function scheduleLeave(type){
-  if(!examActive || !currentAttempt || forfeitedFor[currentQ]) return;
-  if(leaveTimer) return;
-  leaveType = type;
-  leaveTimer = setTimeout(function(){
-    leaveTimer = null;
-    if(!examActive) return;
-    if(leaveType === "Tab hidden or app switched" && !document.hidden) return;
-    if(leaveType === "Window lost focus" && document.hasFocus() && !document.hidden) return;
-    if(leaveType === "Full screen closed" && document.fullscreenElement) return;
-    forfeitCurrent(leaveType);
-  }, GRACE_MS);
-}
-function cancelLeave(){
-  if(!leaveTimer) return;
-  clearTimeout(leaveTimer); leaveTimer = null;
-  if(examActive && currentAttempt){
-    logEvent(currentAttempt, "Brief leave warning",
-      leaveType + ", but the student returned within about " + (GRACE_MS/1000) + " seconds. Warning only, the question was not skipped.");
-    persistAttempt(currentAttempt);
-  }
-  leaveType = "";
+function hideLeaveOverlay(){
+  var ov = document.getElementById("leaveOverlay");
+  if(ov) ov.hidden = true;
+  var qi = document.getElementById("quitInput");
+  if(qi) qi.value = "";
+  var qb = document.getElementById("quitExamBtn");
+  if(qb) qb.disabled = true;
 }
 function handleFullscreenExam(on){
-  var bar = document.getElementById("fsBar");
-  if(!examActive){ if(bar) bar.hidden = true; return; }
-  if(!on){ if(bar) bar.hidden = false; scheduleLeave("Full screen closed"); }
-  else { if(bar) bar.hidden = true; if(leaveType === "Full screen closed") cancelLeave(); }
-}
-document.getElementById("nextBtn").addEventListener("click", function(){ submitCurrent(""); });
-document.getElementById("fsReturnBtn").addEventListener("click", function(){
-  var el = document.documentElement;
-  if(el.requestFullscreen) el.requestFullscreen().catch(function(){});
-});
-document.addEventListener("visibilitychange", function(){
   if(!examActive) return;
-  if(document.hidden) scheduleLeave("Tab hidden or app switched");
-  else cancelLeave();
+  if(!on){
+    logLeave("Full screen closed", "The student left full screen. No question was skipped or marked zero.");
+    showLeaveOverlay();
+  }
+}
+document.addEventListener("visibilitychange", function(){
+  if(!examActive || submittingExam) return;
+  if(document.hidden){
+    leavePending = true;
+    logLeave("Tab hidden or app switched", "The exam tab was hidden. No question was skipped or marked zero.");
+  } else if(leavePending){
+    leavePending = false;
+    showLeaveOverlay();
+  }
 });
 window.addEventListener("blur", function(){
-  if(!examActive) return;
-  scheduleLeave("Window lost focus");
+  if(!examActive || submittingExam || blurTimer) return;
+  blurTimer = setTimeout(function(){
+    blurTimer = null;
+    if(!examActive || submittingExam) return;
+    if(!document.hasFocus() && !document.hidden){
+      leavePending = true;
+      logLeave("Window lost focus", "The exam window lost focus for more than about 2 seconds. No question was skipped or marked zero.");
+    }
+  }, GRACE_MS);
 });
 window.addEventListener("focus", function(){
-  if(!examActive) return;
-  if(!document.hidden && leaveType === "Window lost focus") cancelLeave();
+  if(blurTimer){ clearTimeout(blurTimer); blurTimer = null; }
+  if(!examActive || submittingExam) return;
+  if(leavePending){ leavePending = false; showLeaveOverlay(); }
+});
+window.addEventListener("popstate", function(){
+  if(!examActive || submittingExam) return;
+  try{ history.pushState({ examLock: true }, ""); }catch(e){}
+  logLeave("Back button pressed", "The student pressed Back during the exam. No question was skipped or marked zero.");
+  showLeaveOverlay();
+});
+window.addEventListener("beforeunload", function(e){
+  if(examActive && !submittingExam){ e.preventDefault(); e.returnValue = ""; }
 });
 /* Copy, paste, right click blocked during the exam, attempts logged (throttled) */
-["copy","paste","cut"].forEach(function(evt){
+["copy", "paste", "cut"].forEach(function(evt){
   document.addEventListener(evt, function(e){
     if(!examActive) return;
     e.preventDefault();
-    if(flagAllowed("clipboard")) logEvent(currentAttempt, "Copy or paste attempt", "A " + evt + " attempt was blocked during question " + (currentQ+1) + ".");
+    if(flagAllowed("clipboard")) logEvent(currentAttempt, "Copy or paste attempt", "A " + evt + " attempt was blocked during the exam.");
     persistAttempt(currentAttempt);
   });
 });
 document.addEventListener("contextmenu", function(e){
   if(!examActive) return;
   e.preventDefault();
-  if(flagAllowed("clipboard")) logEvent(currentAttempt, "Copy or paste attempt", "Right click was blocked during question " + (currentQ+1) + ".");
+  if(flagAllowed("clipboard")) logEvent(currentAttempt, "Copy or paste attempt", "Right click was blocked during the exam.");
   persistAttempt(currentAttempt);
 });
 
-function finishExam(){
+/* ---------- Start, finish, quit ---------- */
+document.getElementById("startExamBtn").addEventListener("click", function(){
+  if(!pendingStudent){ showView("join"); return; }
+  if(!gateReady()){ updateStartGate(); return; }
+  var resumed = null;
+  if(typeof pendingResumeId !== "undefined" && pendingResumeId){
+    resumed = loadAttempts().find(function(a){ return a.id === pendingResumeId; }) || null;
+    pendingResumeId = null;
+  }
+  if(resumed && resumed.status === "In progress" && sessionLockBlocks(resumed)){
+    var gh = document.getElementById("gateHint");
+    if(gh) gh.textContent = "This exam is already open in another tab or window of this browser. Finish or quit it there first.";
+    return;
+  }
+  if(resumed && resumed.status === "In progress"){
+    currentAttempt = resumed;
+    paperState = resumed.workspace || defaultPaperState();
+    EXAM.questions.forEach(function(q, idx){
+      if(q.type === "code" && !paperState.coding[idx]) paperState.coding[idx] = defaultPaperState().coding[idx];
+    });
+    if(!paperState.scratch) paperState.scratch = { text: "", cells: [""] };
+    examDurationMin = resumed.durationMin || totalMinutesSetting();
+    logEvent(currentAttempt, "Exam resumed", "The student came back to an exam that was still in progress in this browser. Answers were restored as saved.");
+  } else {
+    examDurationMin = totalMinutesSetting();
+    currentAttempt = {
+      id: "att_" + Date.now().toString(36),
+      name: pendingStudent.name, roll: pendingStudent.roll, code: EXAM.code,
+      examTitle: EXAM.title, startedAt: new Date().toISOString(), finishedAt: "",
+      status: "In progress", answers: [], events: [], flags: pendingFlags.slice(),
+      teacherMarks: {}, codePassed: 0, codeTotal: 0, durationMin: examDurationMin, quitAt: ""
+    };
+    pendingFlags = [];
+    paperState = defaultPaperState();
+    logEvent(currentAttempt, "Exam started", "Consent ticked. Whole paper shown at once, free order. Total time " + examDurationMin + " minutes." + (loadSettings().variants ? " MCQ option order shuffled (variants on)." : ""));
+  }
+  qFilesMem = {};
+  resolveOptions(currentAttempt);
+  persistAttempt(currentAttempt);
+  attachStream(); setCamUI(camOn, camDenied);
+  showView("exam");
+  var startedMs = new Date(currentAttempt.startedAt).getTime();
+  /* Timer integrity: the deadline is always the stored start time plus the
+     total minutes, computed from the wall clock. Refreshing, reopening or
+     resuming can never add time. If the time is already over on resume, the
+     first timer tick submits the exam as it is. */
+  examEndsAt = startedMs + examDurationMin * 60000;
+  hideLeaveOverlay();
+  var fc = document.getElementById("finishConfirm"); if(fc) fc.hidden = true;
+  try{ history.pushState({ examLock: true }, ""); }catch(e){}
+  var el = document.documentElement;
+  var p = el.requestFullscreen ? el.requestFullscreen() : Promise.reject();
+  Promise.resolve(p).catch(function(){})
+    .then(function(){
+      setTimeout(function(){
+        examActive = true; submittingExam = false;
+        startSessionHeartbeat();
+        buildPaper();
+        savePaperNow();
+        startTotalTimer();
+      }, 400);
+    });
+});
+
+async function submitExam(status, reason){
+  if(!currentAttempt || submittingExam) return;
+  submittingExam = true;
   examActive = false;
-  clearInterval(qTimerId);
-  currentAttempt.status = "Finished";
+  stopSessionHeartbeat();
+  clearInterval(totalTimerId);
+  if(blurTimer){ clearTimeout(blurTimer); blurTimer = null; }
+  savePaperNow();
+  hideLeaveOverlay();
+  var fc = document.getElementById("finishConfirm"); if(fc) fc.hidden = true;
+  var dummyStatus = { textContent: "" };
+  var codeResults = {};
+  var totPassed = 0, totTests = 0;
+  for(var idx = 0; idx < EXAM.questions.length; idx++){
+    var q = EXAM.questions[idx];
+    if(q.type !== "code") continue;
+    var st = paperState.coding[idx];
+    var pkgs = parsePackages(st ? st.packages : "");
+    try{
+      var r = await runCodeGeneric({ lang: q.lang, code: joinedCode(idx), tests: q.tests, packages: pkgs, files: qFilesPayload(idx), timeLimit: (loadSettings().builderLimit || q.timeLimit || 10) }, dummyStatus);
+      if(r.loadError){
+        codeResults[idx] = { systemError: true };
+        logEvent(currentAttempt, "System error: code runner", "At submit time the runner could not load for question " + (idx + 1) + ". The code was saved for teacher review, not marked zero.");
+      } else {
+        var passed = (r.results || []).filter(function(x){ return x && x.pass; }).length;
+        codeResults[idx] = { passed: passed, total: q.tests.length };
+        totPassed += passed; totTests += q.tests.length;
+      }
+    }catch(e){
+      codeResults[idx] = { systemError: true };
+    }
+  }
+  currentAttempt.codePassed = totPassed; currentAttempt.codeTotal = totTests;
+  currentAttempt.answers = snapshotAnswers(codeResults);
+  currentAttempt.status = status;
   currentAttempt.finishedAt = new Date().toISOString();
-  currentAttempt.codePassed = codeRunPassed; currentAttempt.codeTotal = codeRunTotal;
-  logEvent(currentAttempt, "Exam finished", "Student submitted the last question or time ran out.");
+  if(status === "Quit"){
+    currentAttempt.quitAt = currentAttempt.finishedAt;
+    logEvent(currentAttempt, "Student quit the exam", "The student typed I quit. Answers were submitted as they were.");
+  } else if(reason === "time"){
+    logEvent(currentAttempt, "Time over, auto submitted", "The total exam time ended. Answers were submitted as they were.");
+  } else {
+    logEvent(currentAttempt, "Exam finished", "The student pressed Finish and confirmed.");
+  }
   persistAttempt(currentAttempt);
   if(document.fullscreenElement) document.exitFullscreen().catch(function(){});
   var auto = 0;
   currentAttempt.answers.forEach(function(a){ if(a && typeof a.autoMarks === "number") auto += a.autoMarks; });
   document.getElementById("finScore").textContent = auto;
   document.getElementById("finAutoMax").textContent = AUTO_MAX;
+  var titleEl = document.getElementById("finTitle");
+  var msgEl = document.getElementById("finMessage");
+  if(status === "Quit"){
+    if(titleEl) titleEl.textContent = "You quit this exam";
+    if(msgEl) msgEl.textContent = "You quit this exam. Your answers were submitted as they were. You cannot join this exam again.";
+  } else if(reason === "time"){
+    if(titleEl) titleEl.textContent = "Time is over";
+    if(msgEl) msgEl.textContent = "Your time ended, so your answers were submitted as they were.";
+  } else {
+    if(titleEl) titleEl.textContent = "Exam finished";
+    if(msgEl) msgEl.textContent = "Your answers are submitted. You cannot change them now.";
+  }
   var pending = currentAttempt.answers.filter(function(a){ return a && (a.status === "Waiting for teacher marking" || a.status.indexOf("Waiting for teacher review") === 0); });
   var pendEl = document.getElementById("finPending");
   if(pending.length){
-    var pm = pending.reduce(function(s,a){ return s + a.maxMarks; }, 0);
+    var pm = pending.reduce(function(s, a){ return s + a.maxMarks; }, 0);
     pendEl.textContent = pending.length + " answer(s), worth " + pm + " marks, are waiting for your teacher to mark or review. Your final total can still go up.";
     pendEl.style.display = "block";
   } else pendEl.style.display = "none";
@@ -1356,9 +1842,37 @@ function finishExam(){
       (typeof a.autoMarks === "number" && a.type !== "short" ? " (" + a.autoMarks + " / " + a.maxMarks + " marks)" : "");
     list.appendChild(row);
   });
-  document.getElementById("qProgress").style.width = "100%";
+  submittingExam = false;
   showView("finish");
 }
+
+/* Header finish + confirm */
+document.getElementById("finishBtn").addEventListener("click", function(){
+  if(!examActive) return;
+  var fc = document.getElementById("finishConfirm");
+  if(fc) fc.hidden = false;
+});
+document.getElementById("finishCancelBtn").addEventListener("click", function(){
+  var fc = document.getElementById("finishConfirm");
+  if(fc) fc.hidden = true;
+});
+document.getElementById("finishConfirmBtn").addEventListener("click", function(){
+  submitExam("Finished", "button");
+});
+/* Leave overlay buttons */
+document.getElementById("backToExamBtn").addEventListener("click", function(){
+  hideLeaveOverlay();
+  var el = document.documentElement;
+  if(el.requestFullscreen) el.requestFullscreen().catch(function(){});
+});
+document.getElementById("quitInput").addEventListener("input", function(){
+  var qb = document.getElementById("quitExamBtn");
+  qb.disabled = (document.getElementById("quitInput").value.trim() !== "I quit");
+});
+document.getElementById("quitExamBtn").addEventListener("click", function(){
+  if(document.getElementById("quitInput").value.trim() !== "I quit") return;
+  submitExam("Quit", "quit");
+});
 
 /* ================= Gate: camera live + fullscreen + consent ================= */
 function cameraLive(){
@@ -1620,27 +2134,7 @@ function examAddLocalFiles(fileList){
   if(inp) inp.addEventListener("change", function(){ examAddLocalFiles(inp.files); inp.value = ""; });
 })();
 function examFilesPayload(){ return examFiles.map(function(f){ return {name:f.name, data:f.data.slice(0)}; }); }
-document.getElementById("runBtn").addEventListener("click", function(){
-  var codeEl=document.getElementById("codeAns"); if(!codeEl) return;
-  var q=EXAM.questions[currentQ]; draft.code=codeEl.value; draft.lang=q.lang;
-  var outEl=document.getElementById("testResults"), statusEl=document.getElementById("runStatus");
-  statusEl.textContent = q.lang==="cpp" ? "Loading C++ compiler..." : "Loading Python runtime (WebAssembly), this can take some seconds first time...";
-  runCodeGeneric({lang:q.lang, code:codeEl.value, stdin:document.getElementById("codeStdin").value, packages:parsePackages(document.getElementById("codePackages").value), files:examFilesPayload(), timeLimit:(loadSettings().builderLimit||q.timeLimit||10)}, statusEl)
-    .then(function(r){ handleRunResult(r, outEl, document.getElementById("codeRunMeta"), document.getElementById("codeImages"), statusEl); });
-});
-document.getElementById("testBtn").addEventListener("click", function(){
-  var codeEl=document.getElementById("codeAns"); if(!codeEl) return;
-  var q=EXAM.questions[currentQ]; draft.code=codeEl.value; draft.lang=q.lang;
-  var outEl=document.getElementById("testResults"), statusEl=document.getElementById("runStatus");
-  statusEl.textContent="Running test cases...";
-  runCodeGeneric({lang:q.lang, code:codeEl.value, tests:q.tests, packages:parsePackages(document.getElementById("codePackages").value), files:examFilesPayload(), timeLimit:(loadSettings().builderLimit||q.timeLimit||10)}, statusEl)
-    .then(function(r){
-      if(r.loadError){ codeSystemError=true; if(currentAttempt){ logEvent(currentAttempt,"System error: code runner", String(r.stderr||"")); persistAttempt(currentAttempt); } statusEl.textContent=""; outEl.style.display="block"; outEl.textContent=String(r.stderr||"Runner could not load."); document.getElementById("codeRunMeta").textContent="System problem, not your fault. Code saved for teacher review, not marked zero for the load failure."; return; }
-      showTestResults(r.results, q, outEl, statusEl);
-      var firstImg=[]; r.results.forEach(function(x){ if(x.images) firstImg=firstImg.concat(x.images); }); showImages(document.getElementById("codeImages"), firstImg);
-    });
-});
-document.getElementById("codeClearBtn").addEventListener("click", function(){ var o=document.getElementById("testResults"); o.textContent=""; o.style.display="none"; document.getElementById("codeImages").innerHTML=""; document.getElementById("codeRunMeta").textContent=""; });
+/* Whole-paper engine wires its own per-question run buttons. */
 
 </script>
 
@@ -1659,6 +2153,9 @@ document.getElementById("pinForm").addEventListener("submit", function(ev){
     document.getElementById("pinError").style.display = "block";
   }
 });
+function leftScreenCount(att){
+  return (att.events || []).filter(function(e){ return e.type === "Left the screen" || e.type === "Full screen closed"; }).length;
+}
 function attemptTotal(att){
   var total = 0;
   att.answers.forEach(function(a, i){
@@ -1690,7 +2187,8 @@ function renderDashboard(){
       '<div class="meta">Score: <strong>' + attemptTotal(att) + " / " + TOTAL_MARKS + "</strong> &nbsp; " +
       '<span class="pill ' + (integ >= 85 ? "good" : integ >= 60 ? "warn" : "bad") + '">Integrity ' + integ + "</span> &nbsp; " +
       '<span class="pill ' + (att.flags.length ? "warn" : "good") + '">' + att.flags.length + " camera flag(s)</span> &nbsp; " +
-      '<span class="pill">' + esc(att.status) + "</span></div>";
+      '<span class="pill">' + esc(att.status) + "</span> &nbsp; " +
+      '<span class="pill ' + (leftScreenCount(att) ? "warn" : "good") + '">Left screen: ' + leftScreenCount(att) + "</span></div>";
     var btn = document.createElement("button"); btn.className = "btn primary"; btn.type = "button"; btn.textContent = "View attempt";
     btn.addEventListener("click", function(){ openAttemptId = att.id; renderAttemptDetail(att.id); showView("attempt"); });
     card.appendChild(left); card.appendChild(btn);
@@ -1750,7 +2248,13 @@ function renderAttemptDetail(id){
     var given = '<div class="given' + (a.type === "code" ? " code" : "") + '">' + esc(a.given || "(nothing)") + "</div>";
     var extra = "";
     if(a.type === "mcq") extra = '<p class="small muted">Correct answer: ' + esc(a.correctAnswer || "") + ". Auto marks: " + a.autoMarks + " / " + a.maxMarks + ".</p>";
-    if(a.type === "code") extra = '<p class="small muted">Language: ' + esc(a.lang || "") + ". " + esc(a.testNote || "") + (typeof a.autoMarks === "number" ? ". Auto marks: " + a.autoMarks + " / " + a.maxMarks + "." : ". Not auto marked, needs your review.") + "</p>";
+    if(a.type === "code"){
+      extra = '<p class="small muted">Language: ' + esc(a.lang || "") + ". " + esc(a.testNote || "") + (typeof a.autoMarks === "number" ? ". Auto marks: " + a.autoMarks + " / " + a.maxMarks + "." : ". Not auto marked, needs your review.") + "</p>";
+      if(a.cells && a.cells.length > 1){
+        extra += '<p class="small muted" style="margin-top:8px">The code above is all cells joined. The cells as the student wrote them:</p>' +
+          a.cells.map(function(c, ci){ return '<div class="given code" style="margin-top:6px">Cell ' + (ci + 1) + ':\n' + esc(c || "(empty)") + "</div>"; }).join("");
+      }
+    }
     div.innerHTML = head + given + extra;
     if(a.type === "short" && a.status !== "Skipped (left the screen)" && a.given !== "(no answer)"){
       var row = document.createElement("div"); row.className = "markrow";
@@ -1769,6 +2273,17 @@ function renderAttemptDetail(id){
     }
     ansBox.appendChild(div);
   });
+
+  if(att.workspace && att.workspace.scratch && (att.workspace.scratch.text || (att.workspace.scratch.cells || []).some(function(c){ return (c || "").trim(); }))){
+    var sc = document.createElement("div"); sc.className = "ansbox";
+    var scHtml = '<strong>Scratch work</strong> <span class="pill warn">Not marked</span>';
+    if(att.workspace.scratch.text) scHtml += '<div class="given">' + esc(att.workspace.scratch.text) + "</div>";
+    (att.workspace.scratch.cells || []).forEach(function(c, ci){
+      if((c || "").trim()) scHtml += '<div class="given code" style="margin-top:6px">Scratch cell ' + (ci + 1) + ':\n' + esc(c) + "</div>";
+    });
+    sc.innerHTML = scHtml;
+    ansBox.appendChild(sc);
+  }
 
   var flagBox = document.getElementById("attFlags"); flagBox.innerHTML = "";
   if(!att.flags.length) flagBox.innerHTML = '<div class="card"><p class="muted">No camera flags in this attempt.</p></div>';
@@ -1883,12 +2398,13 @@ function renderBuilder(){
   box.innerHTML=html;
   var bp=document.getElementById("builderPackages"); if(bp) bp.value=s.builderPackages||"";
   var bl=document.getElementById("builderLimit"); if(bl) bl.value=s.builderLimit||10;
+  var bt=document.getElementById("builderTotalMin"); if(bt) bt.value=(parseInt(s.totalMinutes,10)>=1)?s.totalMinutes:defaultTotalMinutes();
 }
 var _origRenderDashboard = renderDashboard;
 renderDashboard = function(){ _origRenderDashboard(); renderBuilder(); };
 if(document.getElementById("builderSaveBtn")){
   document.getElementById("builderSaveBtn").addEventListener("click", function(){
-    var s=loadSettings(); s.builderPackages=document.getElementById("builderPackages").value.trim(); var lim=parseInt(document.getElementById("builderLimit").value,10); s.builderLimit=(lim>=2&&lim<=30)?lim:10; saveSettings(s); document.getElementById("builderMsg").textContent="Saved. New coding runs will use these settings."; renderBuilder();
+    var s=loadSettings(); s.builderPackages=document.getElementById("builderPackages").value.trim(); var lim=parseInt(document.getElementById("builderLimit").value,10); s.builderLimit=(lim>=2&&lim<=30)?lim:10; var tm=parseInt(document.getElementById("builderTotalMin").value,10); s.totalMinutes=(tm>=1&&tm<=600)?tm:defaultTotalMinutes(); saveSettings(s); document.getElementById("builderMsg").textContent="Saved. New exams and coding runs will use these settings."; renderBuilder();
   });
 }
 renderBuilder();
