@@ -324,6 +324,10 @@
   .nb-console.err{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger)}
   .nb-add{display:block;margin:5px auto;border:none;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:550;padding:3px 12px;cursor:pointer;opacity:.5;border-radius:6px}
   .nb-add:hover{opacity:1;color:var(--accent-dark);background:var(--accent-soft)}
+  .filelist{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+  .filerow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:6px 8px 6px 12px;font-size:13.5px;background:var(--surface)}
+  .filerow .fname{font-family:"JetBrains Mono",monospace;font-weight:600;color:var(--ink-strong);word-break:break-all}
+  .drop-on{outline:2px dashed var(--accent);outline-offset:3px;border-radius:11px}
   </style>
 </head>
 <body>
@@ -577,6 +581,13 @@
             <textarea id="codeStdin" rows="2" placeholder="Type input your program reads, one value per line or space separated" style="font-family:'JetBrains Mono',monospace;font-size:13.5px"></textarea>
             <label class="f" for="codePackages">Packages (Python only, comma separated, optional)</label>
             <input type="text" id="codePackages" placeholder="e.g. numpy, python-dateutil" />
+            <label class="f">Your files (optional)</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <label class="btn small" for="examLocalFiles">Add file from your computer</label>
+              <input type="file" id="examLocalFiles" multiple hidden />
+            </div>
+            <p class="hint">Files from your computer: add them here, then use the file name in your code.</p>
+            <div class="filelist" id="examFileList"></div>
             <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
               <button class="btn small primary" id="runBtn" type="button">Run code</button>
               <button class="btn small" id="testBtn" type="button">Run test cases</button>
@@ -624,7 +635,7 @@
       <button class="btn small" id="nbRestartBtn" type="button">Restart session</button>
       <span class="nb-status" id="nbStatus">Ready</span>
     </div>
-    <p class="hint" id="nbCppNote" style="display:none;margin-top:12px">C++ is compiled, not interpreted: when you run a cell, all cells are joined in order and compiled together as one program, then run. Put the #include lines in the first cell and one main() in any cell.</p>
+    <p class="hint" id="nbCppNote" style="display:none;margin-top:12px">C++ is compiled, not interpreted: when you run a cell, all cells are joined in order and compiled together as one program, then run. Put the #include lines in the first cell and one main() in any cell. C++ in the browser has no crash protection for bad pointers; a wrong pointer may print garbage instead of crashing.</p>
     <div id="nbPkgRow" style="margin-top:14px">
       <label class="f" for="nbPkgInput" style="margin-top:0">Packages (Python)</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -637,14 +648,24 @@
       <label class="f" for="nbStdin">Input (stdin)</label>
       <textarea id="nbStdin" rows="2" placeholder="Text your code reads with input() or cin. It is used by the next runs."></textarea>
     </div>
+    <div id="nbFilesBox" style="margin-top:14px">
+      <label class="f" style="margin-top:0">Your files</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <label class="btn" for="nbLocalFiles">Add file from your computer</label>
+        <input type="file" id="nbLocalFiles" multiple hidden />
+        <span class="hint" style="margin:0">Files from your computer: add them here, then use the file name in your code.</span>
+      </div>
+      <p class="hint" id="nbLocalMsg" style="margin-top:6px">Works for images, videos, documents and data files (CSV and more). You can also drop files onto the notebook cells below. The same files are available to Python and C++.</p>
+      <div class="filelist" id="nbFileList"></div>
+    </div>
     <div class="nb-wrap" id="nbCells"></div>
     <details style="margin-top:22px">
-      <summary class="small" style="font-weight:600;color:var(--body2);cursor:pointer">Advanced: add a file from a URL (Python sandbox)</summary>
+      <summary class="small" style="font-weight:600;color:var(--body2);cursor:pointer">Advanced: add a file from a URL (Python and C++ sandbox)</summary>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <input type="text" id="nbFileUrl" placeholder="https://example.com/data.csv" style="flex:1;min-width:220px" />
         <button class="btn" id="nbAddFileBtn" type="button">Add file to sandbox</button>
       </div>
-      <p class="hint" id="nbFileMsg">Files live in the Python sandbox memory only and are cleared when the session restarts. Code can open an added file by its file name.</p>
+      <p class="hint" id="nbFileMsg">Files live in the sandbox memory only and are cleared when the session restarts. Python and C++ code can open an added file by its file name.</p>
     </details>
     <div class="gate-box" style="margin-top:18px">Honest limits: this runs 100 percent on your machine, with no server. Python packages with C extensions only work if Pyodide ships them or a pure Python wheel exists on PyPI. Very large models are limited by browser memory. C++ is a real clang compiler compiled to WebAssembly: first load is about 60 MB, then the browser caches it. If the compiler files cannot load on your network, the cell output says so plainly.</div>
   </section>
@@ -1386,6 +1407,9 @@ var PY_WORKER_SRC = [
 "function ensure(){ if(py) return Promise.resolve(py); if(!loadPromise){ loadPromise=loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/'}).then(async function(p){ py=p; await py.loadPackage(['micropip']); return py; }); } return loadPromise; }",
 "const MOD2PKG={numpy:'numpy',pandas:'pandas',matplotlib:'matplotlib',scipy:'scipy',sklearn:'scikit-learn',sympy:'sympy',PIL:'Pillow',pyarrow:'pyarrow',openpyxl:'openpyxl',xlrd:'xlrd',bs4:'beautifulsoup4',cv2:'opencv-python',dateutil:'python-dateutil',yaml:'PyYAML',lxml:'lxml',regex:'regex',networkx:'networkx',requests:null};",
 "const BUNDLED_LIST=Object.keys(MOD2PKG).map(function(k){return MOD2PKG[k];}).filter(Boolean);",
+"const PIP2PKG={seaborn:'seaborn'};",
+"const EOF_HINT='This program asked for more input than the Input box has. Add the missing lines in the Input box and run again.';",
+"function eofHint(s){ s=String(s||''); return s.indexOf('EOFError')>=0 ? (s.replace(/\\s+$/,'')+'\\n'+EOF_HINT) : s; }",
 "const PRELOAD=['numpy','pandas','matplotlib','pyarrow'];",
 "function scanImports(code){ var mods=[]; var seen={}; String(code||'').split('\\n').forEach(function(raw){ var m=raw.match(/^\\s*import\\s+(.+)$/); if(m){ m[1].split(',').forEach(function(part){ var name=part.trim().split(/\\s+as\\s+/)[0].trim().split('.')[0]; if(name && !seen[name]){ seen[name]=1; mods.push(name); } }); return; } var f=raw.match(/^\\s*from\\s+([A-Za-z_][\\w.]*)\\s+import\\s/); if(f){ var n2=f[1].split('.')[0]; if(n2 && !seen[n2]){ seen[n2]=1; mods.push(n2); } } }); return mods; }",
 "self.onmessage=async function(e){ const msg=e.data; const id=msg.id; try{",
@@ -1393,9 +1417,9 @@ var PY_WORKER_SRC = [
 " const p=await ensure();",
 " const status=function(t){ postMessage({id:id,type:'status',text:t}); };",
 " const required={}; const soft={};",
-" PRELOAD.forEach(function(pkg){ soft[pkg.toLowerCase()]=pkg; });",
-" scanImports(msg.code).forEach(function(mod){ const pkg=MOD2PKG[mod]; if(pkg) required[pkg.toLowerCase()]=pkg; });",
 " const toPip=[];",
+" PRELOAD.forEach(function(pkg){ soft[pkg.toLowerCase()]=pkg; });",
+" scanImports(msg.code).forEach(function(mod){ const pkg=MOD2PKG[mod]; if(pkg) required[pkg.toLowerCase()]=pkg; else if(PIP2PKG[mod] && toPip.indexOf(PIP2PKG[mod])<0) toPip.push(PIP2PKG[mod]); });",
 " (msg.packages||[]).forEach(function(entry){ const name=String(entry).trim(); if(!name) return; if(MOD2PKG[name]){ required[MOD2PKG[name].toLowerCase()]=MOD2PKG[name]; return; } const low=name.toLowerCase(); let canon=null; BUNDLED_LIST.forEach(function(b){ if(b.toLowerCase()===low) canon=b; }); if(canon) required[canon.toLowerCase()]=canon; else toPip.push(name); });",
 " Object.keys(required).forEach(function(k){ delete soft[k]; });",
 " const loadOne=async function(pkg, hard){ status('Loading '+pkg+' (bundled package, a few MB, first time only)...'); try{ await p.loadPackage([pkg]); }catch(err){ if(hard){ throw new Error('Load error: the bundled package \\\"'+pkg+'\\\" could not be loaded, so your code was not run. Check the internet connection and press Run again. Details: '+String(err&&err.message||err)); } status('Note: the optional package '+pkg+' could not be loaded here; continuing without it.'); } };",
@@ -1426,8 +1450,8 @@ var PY_WORKER_SRC = [
 " p.globals.set('__harness', harness); await p.runPythonAsync(harness);",
 " /* stdout from setStdout is not used inside _run because we redirect sys.stdout; keep holder empty */",
 " let result;",
-" if(msg.mode==='tests'){ const outs=[]; for(const tc of (msg.tests||[])){ p.globals.set('__code', msg.code); p.globals.set('__stdin', tc.input||''); const r=await p.runPythonAsync('_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r; outs.push({stdout:o.stdout||'', stderr:o.stderr||'', status:o.status, images:o.images||[], pass: ((o.stdout||'').trim()===String(tc.expected==null?'':tc.expected).trim())}); } result={mode:'tests', results:outs}; }",
-" else { p.globals.set('__code', msg.code); p.globals.set('__stdin', msg.stdin||''); const r=await p.runPythonAsync('_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r; result={mode:'run', stdout:o.stdout||stdout, stderr:o.stderr||stderr, status:o.status, images:o.images||[]}; }",
+" if(msg.mode==='tests'){ const outs=[]; for(const tc of (msg.tests||[])){ p.globals.set('__code', msg.code); p.globals.set('__stdin', tc.input||''); const r=await p.runPythonAsync('_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r; outs.push({stdout:o.stdout||'', stderr:eofHint(o.stderr||''), status:o.status, images:o.images||[], pass: ((o.stdout||'').trim()===String(tc.expected==null?'':tc.expected).trim())}); } result={mode:'tests', results:outs}; }",
+" else { p.globals.set('__code', msg.code); p.globals.set('__stdin', msg.stdin||''); const r=await p.runPythonAsync('_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r; result={mode:'run', stdout:o.stdout||stdout, stderr:eofHint(o.stderr||stderr), status:o.status, images:o.images||[]}; }",
 " postMessage({id:id, type:'result', result:result});",
 "}catch(err){ postMessage({id:id, type:'error', error:String(err&&err.message||err)}); } };"
 ].join("\n");
@@ -1462,7 +1486,7 @@ var CPP_WORKER_SRC = [
 "importScripts('https://binji.github.io/wasm-clang/shared.js');",
 "var BASE = 'https://binji.github.io/wasm-clang/';",
 "var api = null, apiReady = null, outBuf = '', shimDone = false;",
-"var SHIM = '#pragma once\\n#include <iostream>\\n#include <vector>\\n#include <algorithm>\\n#include <string>\\n#include <cmath>\\n#include <map>\\n#include <set>\\n#include <queue>\\n#include <stack>\\n#include <utility>\\n#include <numeric>\\n#include <sstream>\\n#include <iomanip>\\n#include <climits>\\n#include <cstdlib>\\n';",
+"var SHIM = '#pragma once\\n#include <iostream>\\n#include <fstream>\\n#include <sstream>\\n#include <iomanip>\\n#include <vector>\\n#include <string>\\n#include <map>\\n#include <set>\\n#include <unordered_map>\\n#include <unordered_set>\\n#include <queue>\\n#include <stack>\\n#include <deque>\\n#include <list>\\n#include <algorithm>\\n#include <numeric>\\n#include <cmath>\\n#include <cstring>\\n#include <cctype>\\n#include <climits>\\n#include <cstdlib>\\n#include <bitset>\\n#include <functional>\\n#include <utility>\\n#include <tuple>\\n#include <chrono>\\n#include <random>\\n';",
 "function stripAnsi(s){ return String(s).replace(/\\x1b\\[[0-9;]*m/g, ''); }",
 "function cleanLog(s){ var lines = stripAnsi(s).split('\\n').filter(function(l){ var t = l.trim(); if(!t) return false; if(t.indexOf('>') === 0) return false; if(t.indexOf('clang -cc1') === 0 || t.indexOf('wasm-ld') === 0) return false; if(t.indexOf('Error: process exited') === 0) return false; return true; }); return lines.join('\\n').trim(); }",
 "function ensureApi(){ if(api) return apiReady; api = new API({ clang: BASE + 'clang', lld: BASE + 'lld', sysroot: BASE + 'sysroot.tar', memfs: BASE + 'memfs', readBuffer: async function(f){ var r = await fetch(f); if(!r.ok) throw new Error('HTTP ' + r.status + ' while loading ' + f); return r.arrayBuffer(); }, compileStreaming: async function(f){ var r = await fetch(f); if(!r.ok) throw new Error('HTTP ' + r.status + ' while loading ' + f); return WebAssembly.compile(await r.arrayBuffer()); }, hostWrite: function(s){ outBuf += s; } }); api.clangCommonArgs.push('-std=c++17'); apiReady = api.ready.then(function(){ if(!shimDone){ shimDone = true; try{ api.memfs.addFile('include/bits/stdc++.h', SHIM); }catch(e){} } }); return apiReady; }",
@@ -1471,6 +1495,7 @@ var CPP_WORKER_SRC = [
 "async function runOnce(stdinText){ var buf = api.memfs.getFileContents('test.wasm'); var mod = await WebAssembly.compile(buf); api.memfs.setStdinStr(stdinText || ''); outBuf = ''; var ok = true; try{ await api.run(mod, 'test.wasm'); }catch(e){ ok = false; } var out = stripAnsi(outBuf); out = out.replace(/^> test\\.wasm\\n/, ''); out = out.split('\\n').filter(function(l){ return l.trim().indexOf('Error: process exited') !== 0; }).join('\\n'); if(out.charAt(out.length - 1) === '\\n') out = out.slice(0, -1); return {ok: ok, stdout: out}; }",
 "self.onmessage = async function(e){ var msg = e.data, id = msg.id; function status(t){ postMessage({id: id, type: 'status', text: t}); } try{",
 " status('Loading C++ compiler (real clang to WebAssembly, about 60 MB the first time, then browser cached)...'); await ensureApi();",
+" postMessage({id: id, type: 'phase', text: 'run'}); if(msg.files&&msg.files.length){ for(var fi=0; fi<msg.files.length; fi++){ try{ api.memfs.addFile(msg.files[fi].name, new Uint8Array(msg.files[fi].data)); }catch(e){} } }",
 " status('Compiling C++17...'); var c = await compileOnce(msg.code);",
 " if(!c.ok){ var diag = c.log || 'Compilation failed.'; if(msg.mode === 'tests'){ postMessage({id: id, type: 'result', result: {mode: 'tests', results: (msg.tests || []).map(function(){ return {stdout: '', stderr: diag, status: 'Compile error', pass: false, images: []}; })}}); } else { postMessage({id: id, type: 'result', result: {mode: 'run', status: 'Compile error', stdout: '', stderr: diag, images: []}}); } return; }",
 " status('Linking...'); var l = await linkOnce(); if(!l.ok){ var ldiag = l.log || 'Link failed.'; if(msg.mode === 'tests'){ postMessage({id: id, type: 'result', result: {mode: 'tests', results: (msg.tests || []).map(function(){ return {stdout: '', stderr: ldiag, status: 'Compile error', pass: false, images: []}; })}}); } else { postMessage({id: id, type: 'result', result: {mode: 'run', status: 'Compile error', stdout: '', stderr: ldiag, images: []}}); } return; }",
@@ -1494,6 +1519,7 @@ function getCppWorker(){
   cppWorker.onmessage = function(e){
     var m = e.data; if(!m) return;
     var p = cppPending[m.id]; if(!p) return;
+    if(m.type === "phase"){ if(p.onPhase) p.onPhase(); return; }
     if(m.type === "status"){ if(p.statusEl) p.statusEl.textContent = m.text; return; }
     delete cppPending[m.id]; clearTimeout(p.timer);
     if(m.type === "error") p.resolve({ status:"Load error", stdout:"", stderr:"C++ compiler failed: " + String(m.error || "unknown error") + ". If this is a load failure, the clang WebAssembly files at binji.github.io/wasm-clang could not be fetched here.", images:[], loadError:true, cppUnavailable:true });
@@ -1505,20 +1531,33 @@ function getCppWorker(){
 function runCpp(opts, statusEl){
   var started = Date.now();
   var isTests = !!opts.tests;
-  var guard = isTests ? 300000 : 240000; /* first load is ~60 MB; load time is not student run time */
+  var notebook = !!opts.notebook;
+  /* Exam guard stays as before (240 s run / 300 s tests; first load is ~60 MB).
+     Notebook: this timer is only a load safety cap. Once the worker signals the
+     run phase (compiler loaded), a 60 second run clock takes over, so an
+     infinite loop is stopped at 60 s instead of wedging for 240 s. */
+  var guard = notebook ? 240000 : (isTests ? 300000 : 240000);
   return new Promise(function(resolve){
     var w = getCppWorker();
     var id = ++cppSeq;
-    var timer = setTimeout(function(){
+    var files = (opts.files || []).map(function(f){ return {name:f.name, data:f.data}; });
+    function finishTimeout(msg){
       if(!cppPending[id]) return;
       delete cppPending[id];
       if(cppWorker){ try{ cppWorker.terminate(); }catch(e){} cppWorker = null; }
-      var msg = "C++ timed out and the compiler worker was stopped and reset. Press Run to try again. First load of the compiler (about 60 MB) can be slow on a weak connection.";
       if(isTests) resolve({ mode:"tests", results: opts.tests.map(function(){ return {stdout:"", stderr:msg, status:"Timeout", pass:false, images:[]}; }), timeMs: Date.now() - started, timeout:true });
       else resolve({ status:"Timeout", stdout:"", stderr:msg, images:[], timeMs: Date.now() - started, timeout:true });
+    }
+    var timer = setTimeout(function(){
+      finishTimeout("C++ timed out and the compiler worker was stopped and reset. Press Run to try again. First load of the compiler (about 60 MB) can be slow on a weak connection.");
     }, guard);
-    cppPending[id] = { statusEl: statusEl, timer: timer, resolve: function(r){ r.timeMs = Date.now() - started; resolve(r); } };
-    w.postMessage(isTests ? {id:id, mode:"tests", code:opts.code, tests:opts.tests} : {id:id, mode:"run", code:opts.code, stdin:opts.stdin || ""});
+    cppPending[id] = { statusEl: statusEl, timer: timer, resolve: function(r){ r.timeMs = Date.now() - started; resolve(r); },
+      onPhase: notebook ? function(){
+        var p = cppPending[id]; if(!p || p.runArmed) return; p.runArmed = true;
+        clearTimeout(p.timer);
+        p.timer = setTimeout(function(){ finishTimeout("Stopped: took too long (over 60 seconds). Check for an infinite loop."); }, 60000);
+      } : null };
+    w.postMessage(isTests ? {id:id, mode:"tests", code:opts.code, tests:opts.tests, files:files} : {id:id, mode:"run", code:opts.code, stdin:opts.stdin || "", files:files});
   });
 }
 function runCodeGeneric(opts, statusEl){
@@ -1551,12 +1590,42 @@ function handleRunResult(r, outEl, metaEl, imgBox, statusEl){
   if(metaEl) metaEl.innerHTML="Status: <span class='"+(status==="OK"?"status-ok":status==="Timeout"?"status-warn":"status-err")+"'>"+esc(status)+"</span> · Time: "+(r.timeMs!=null?r.timeMs+" ms":"")+" · Runs on your machine (WebAssembly sandbox, in-memory files, cleared on reload).";
   showImages(imgBox, r.images);
 }
+/* Student files for exam coding questions: picked files are kept as bytes and
+   sent with every run, into the Python sandbox FS and the C++ memfs alike.
+   Raw OS paths cannot be read by any web page; the picker is the working route. */
+var examFiles = [];
+function examFmtSize(n){ if(n < 1024) return n + " bytes"; if(n < 1048576) return (n/1024).toFixed(1) + " KB"; return (n/1048576).toFixed(1) + " MB"; }
+function examRenderFileList(){
+  var box = document.getElementById("examFileList"); if(!box) return; box.innerHTML = "";
+  examFiles.forEach(function(f, idx){
+    var row = document.createElement("div"); row.className = "filerow";
+    var nm = document.createElement("span"); nm.className = "fname"; nm.textContent = f.name;
+    var sz = document.createElement("span"); sz.className = "muted"; sz.textContent = examFmtSize(f.data.byteLength || 0);
+    var rm = document.createElement("button"); rm.type = "button"; rm.className = "btn small"; rm.textContent = "Remove"; rm.style.marginLeft = "auto";
+    rm.addEventListener("click", function(){ examFiles.splice(idx, 1); examRenderFileList(); });
+    row.appendChild(nm); row.appendChild(sz); row.appendChild(rm); box.appendChild(row);
+  });
+}
+function examAddLocalFiles(fileList){
+  Array.prototype.slice.call(fileList || []).forEach(function(file){
+    file.arrayBuffer().then(function(buf){
+      var existing = examFiles.findIndex(function(f){ return f.name === file.name; });
+      if(existing >= 0) examFiles[existing] = {name:file.name, data:buf}; else examFiles.push({name:file.name, data:buf});
+      examRenderFileList();
+    }).catch(function(){});
+  });
+}
+(function(){
+  var inp = document.getElementById("examLocalFiles");
+  if(inp) inp.addEventListener("change", function(){ examAddLocalFiles(inp.files); inp.value = ""; });
+})();
+function examFilesPayload(){ return examFiles.map(function(f){ return {name:f.name, data:f.data.slice(0)}; }); }
 document.getElementById("runBtn").addEventListener("click", function(){
   var codeEl=document.getElementById("codeAns"); if(!codeEl) return;
   var q=EXAM.questions[currentQ]; draft.code=codeEl.value; draft.lang=q.lang;
   var outEl=document.getElementById("testResults"), statusEl=document.getElementById("runStatus");
   statusEl.textContent = q.lang==="cpp" ? "Loading C++ compiler..." : "Loading Python runtime (WebAssembly), this can take some seconds first time...";
-  runCodeGeneric({lang:q.lang, code:codeEl.value, stdin:document.getElementById("codeStdin").value, packages:parsePackages(document.getElementById("codePackages").value), timeLimit:(loadSettings().builderLimit||q.timeLimit||10)}, statusEl)
+  runCodeGeneric({lang:q.lang, code:codeEl.value, stdin:document.getElementById("codeStdin").value, packages:parsePackages(document.getElementById("codePackages").value), files:examFilesPayload(), timeLimit:(loadSettings().builderLimit||q.timeLimit||10)}, statusEl)
     .then(function(r){ handleRunResult(r, outEl, document.getElementById("codeRunMeta"), document.getElementById("codeImages"), statusEl); });
 });
 document.getElementById("testBtn").addEventListener("click", function(){
@@ -1564,7 +1633,7 @@ document.getElementById("testBtn").addEventListener("click", function(){
   var q=EXAM.questions[currentQ]; draft.code=codeEl.value; draft.lang=q.lang;
   var outEl=document.getElementById("testResults"), statusEl=document.getElementById("runStatus");
   statusEl.textContent="Running test cases...";
-  runCodeGeneric({lang:q.lang, code:codeEl.value, tests:q.tests, packages:parsePackages(document.getElementById("codePackages").value), timeLimit:(loadSettings().builderLimit||q.timeLimit||10)}, statusEl)
+  runCodeGeneric({lang:q.lang, code:codeEl.value, tests:q.tests, packages:parsePackages(document.getElementById("codePackages").value), files:examFilesPayload(), timeLimit:(loadSettings().builderLimit||q.timeLimit||10)}, statusEl)
     .then(function(r){
       if(r.loadError){ codeSystemError=true; if(currentAttempt){ logEvent(currentAttempt,"System error: code runner", String(r.stderr||"")); persistAttempt(currentAttempt); } statusEl.textContent=""; outEl.style.display="block"; outEl.textContent=String(r.stderr||"Runner could not load."); document.getElementById("codeRunMeta").textContent="System problem, not your fault. Code saved for teacher review, not marked zero for the load failure."; return; }
       showTestResults(r.results, q, outEl, statusEl);
@@ -1833,10 +1902,12 @@ var NB_PY_WORKER_SRC = [
 "function ensure(){ if(py) return Promise.resolve(py); if(!loadPromise){ loadPromise=loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/'}).then(async function(p){ py=p; await py.loadPackage(['micropip']); return py; }); } return loadPromise; }",
 "const MOD2PKG={numpy:'numpy',pandas:'pandas',matplotlib:'matplotlib',scipy:'scipy',sklearn:'scikit-learn',sympy:'sympy',PIL:'Pillow',pyarrow:'pyarrow',openpyxl:'openpyxl',xlrd:'xlrd',bs4:'beautifulsoup4',cv2:'opencv-python',dateutil:'python-dateutil',yaml:'PyYAML',lxml:'lxml',regex:'regex',networkx:'networkx',requests:null};",
 "const BUNDLED_LIST=Object.keys(MOD2PKG).map(function(k){return MOD2PKG[k];}).filter(Boolean);",
+"const PIP2PKG={seaborn:'seaborn'};",
+"const EOF_HINT='This program asked for more input than the Input box has. Add the missing lines in the Input box and run again.';",
 "const PRELOAD=['numpy','pandas','matplotlib','pyarrow'];",
 "function scanImports(code){ var mods=[]; var seen={}; String(code||'').split('\\n').forEach(function(raw){ var m=raw.match(/^\\s*import\\s+(.+)$/); if(m){ m[1].split(',').forEach(function(part){ var name=part.trim().split(/\\s+as\\s+/)[0].trim().split('.')[0]; if(name && !seen[name]){ seen[name]=1; mods.push(name); } }); return; } var f=raw.match(/^\\s*from\\s+([A-Za-z_][\\w.]*)\\s+import\\s/); if(f){ var n2=f[1].split('.')[0]; if(n2 && !seen[n2]){ seen[n2]=1; mods.push(n2); } } }); return mods; }",
 "async function loadOne(p, status, pkg, hard){ status('Loading '+pkg+' (bundled package, a few MB, first time only)...'); try{ await p.loadPackage([pkg]); return true; }catch(err){ if(hard){ throw new Error('Load error: the bundled package \\\"'+pkg+'\\\" could not be loaded, so the cell was not run. Check the internet connection and run the cell again. Details: '+String(err&&err.message||err)); } status('Note: the optional package '+pkg+' could not be loaded here; continuing without it.'); return false; } }",
-"async function preparePkgs(p, status, code){ const required={}; const soft={}; if(!preloadDone){ PRELOAD.forEach(function(pkg){ soft[pkg.toLowerCase()]=pkg; }); } scanImports(code||'').forEach(function(mod){ const pkg=MOD2PKG[mod]; if(pkg) required[pkg.toLowerCase()]=pkg; }); Object.keys(required).forEach(function(k){ delete soft[k]; }); for(const k of Object.keys(required)){ await loadOne(p, status, required[k], true); } for(const k2 of Object.keys(soft)){ await loadOne(p, status, soft[k2], false); } preloadDone=true; }",
+"async function preparePkgs(p, status, code){ const required={}; const soft={}; const pipMods=[]; if(!preloadDone){ PRELOAD.forEach(function(pkg){ soft[pkg.toLowerCase()]=pkg; }); } scanImports(code||'').forEach(function(mod){ const pkg=MOD2PKG[mod]; if(pkg) required[pkg.toLowerCase()]=pkg; else if(PIP2PKG[mod] && pipMods.indexOf(PIP2PKG[mod])<0) pipMods.push(PIP2PKG[mod]); }); Object.keys(required).forEach(function(k){ delete soft[k]; }); for(const k of Object.keys(required)){ await loadOne(p, status, required[k], true); } for(const k2 of Object.keys(soft)){ await loadOne(p, status, soft[k2], false); } if(pipMods.length){ status('Installing with pip (micropip): '+pipMods.join(', ')); const mp=p.pyimport('micropip'); await mp.install(pipMods); } preloadDone=true; }",
 "async function installPkgs(p, status, names){ const done=[]; const pip=[]; for(const raw of (names||[])){ const name=String(raw).trim(); if(!name) continue; let canon=null; if(MOD2PKG[name]) canon=MOD2PKG[name]; else { const low=name.toLowerCase(); BUNDLED_LIST.forEach(function(b){ if(b.toLowerCase()===low) canon=b; }); } if(canon){ await loadOne(p, status, canon, true); done.push(canon); } else pip.push(name); } if(pip.length){ status('Installing with pip (micropip): '+pip.join(', ')); try{ const mp=p.pyimport('micropip'); await mp.install(pip); }catch(err){ throw new Error('pip install failed for '+pip.join(', ')+'. Details: '+String(err&&err.message||err)); } pip.forEach(function(x){ done.push(x); }); } return done; }",
 "const HARNESS=[",
 " 'import sys, io, traceback, warnings, ast, inspect',",
@@ -1882,8 +1953,10 @@ var NB_PY_WORKER_SRC = [
 " if(msg.files&&msg.files.length){ for(const f of msg.files){ try{ p.FS.writeFile(f.name, new Uint8Array(f.data)); }catch(err){} } }",
 " if(!harnessReady){ await p.runPythonAsync(HARNESS); harnessReady=true; }",
 " p.globals.set('__code', msg.code||''); p.globals.set('__stdin', msg.stdin||'');",
+" postMessage({id:id,type:'phase',text:'run'});",
 " const r=await p.runPythonAsync('_nb_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r;",
-" postMessage({id:id,type:'result',result:{kind:'run', stdout:o.stdout||'', stderr:o.stderr||'', status:o.status, images:o.images||[]}});",
+" let nbErr=o.stderr||''; if(nbErr.indexOf('EOFError')>=0){ nbErr=nbErr.replace(/\\s+$/,'')+'\\n'+EOF_HINT; }",
+" postMessage({id:id,type:'result',result:{kind:'run', stdout:o.stdout||'', stderr:nbErr, status:o.status, images:o.images||[]}});",
 "}catch(err){ postMessage({id:id,type:'error',error:String(err&&err.message||err)}); } };"
 ].join("\n");
 
@@ -1896,6 +1969,7 @@ function nbPyGetWorker(){
   nbPyWorker.onmessage=function(e){
     var m=e.data; if(!m) return;
     var p=nbPyPending[m.id]; if(!p) return;
+    if(m.type==="phase"){ if(!p.runArmed){ p.runArmed=true; clearTimeout(p.timer); p.timer=setTimeout(function(){ nbPyTimeout(m.id); }, 60000); } return; }
     if(m.type==="status"){ nbSetStatus(m.text); return; }
     delete nbPyPending[m.id]; clearTimeout(p.timer);
     if(m.type==="error") p.resolve({error:String(m.error||"Python worker error.")});
@@ -1908,15 +1982,24 @@ function nbPyRestartAll(errText){
   if(nbPyWorker){ try{ nbPyWorker.terminate(); }catch(e){} nbPyWorker=null; }
   Object.keys(nbPyPending).forEach(function(k){ var p=nbPyPending[k]; delete nbPyPending[k]; clearTimeout(p.timer); p.resolve({error:errText||"The Python session was restarted."}); });
 }
+function nbPyTimeout(id){
+  var p=nbPyPending[id]; if(!p) return;
+  delete nbPyPending[id]; clearTimeout(p.timer);
+  var wasRun=!!p.runArmed;
+  nbPyRestartAll("The Python session was restarted.");
+  p.resolve({error: wasRun
+    ? "Stopped: took too long (over 60 seconds). Check for an infinite loop. The Python session was restarted, so variables are cleared."
+    : "The run took too long and was stopped. The Python session was restarted, so variables are cleared."});
+}
 function nbPyRequest(msg, timeoutMs){
+  /* timeoutMs is the load/install safety cap. Once the worker signals the run
+     phase (runtime and packages loaded), a 60 second run clock takes over, so
+     an infinite loop is stopped at 60 s instead of wedging for 240 s. */
   return new Promise(function(resolve){
     var w=nbPyGetWorker();
     var id=++nbPySeq;
-    var timer=setTimeout(function(){
-      if(!nbPyPending[id]) return;
-      nbPyRestartAll("The run took too long and was stopped. The Python session was restarted, so variables are cleared.");
-    }, timeoutMs||240000);
-    nbPyPending[id]={resolve:resolve, timer:timer};
+    var timer=setTimeout(function(){ nbPyTimeout(id); }, timeoutMs||240000);
+    nbPyPending[id]={resolve:resolve, timer:timer, runArmed:false};
     w.postMessage(Object.assign({id:id}, msg));
   });
 }
@@ -2050,7 +2133,7 @@ async function nbRunPython(cell){
     nbSetStatus("Running cell " + n + "...");
     var files = nbFiles.map(function(f){ return { name: f.name, data: f.data.slice(0) }; });
     var r = await nbPyRequest({ kind: "run", code: split.rest, stdin: document.getElementById("nbStdin").value, files: files }, 240000);
-    if(r.error){ nbShowOut(cell, n, pipText, r.error, true, []); nbSetStatus("Error. If the session looks stuck, press Restart session."); return; }
+    if(r.error){ nbShowOut(cell, n, pipText, r.error, true, []); nbSetStatus(r.error.indexOf("Stopped:")===0 ? "Stopped: took too long (over 60 seconds). Check for an infinite loop." : "Error. If the session looks stuck, press Restart session."); return; }
     var res = r.result;
     nbShowOut(cell, n, pipText + (res.stdout || ""), res.stderr || "", res.status !== "OK", res.images || []);
     nbSetStatus(res.status === "OK" ? ("Ready. Cell " + n + " ran in " + Math.max(1, Math.round((Date.now() - t0) / 1000)) + " s (load time included on the first run).") : ("Cell " + n + ": " + res.status));
@@ -2065,11 +2148,12 @@ async function nbRunCpp(cell){
   try{
     var codes = nbCellsDom("cpp").map(function(c){ return c._ta.value; });
     var joined = nbJoinCpp(codes);
-    var r = await runCpp({ code: joined, stdin: document.getElementById("nbStdin").value }, statusProxy);
+    var cppFiles = nbFiles.map(function(f){ return { name: f.name, data: f.data.slice(0) }; });
+    var r = await runCpp({ code: joined, stdin: document.getElementById("nbStdin").value, files: cppFiles, notebook: true }, statusProxy);
     if(r.loadError){ nbShowOut(cell, n, "", String(r.stderr || "C++ compiler could not load."), true, []); nbSetStatus("C++ compiler not loaded."); return; }
     var txt = (r.stdout || "") + (r.stderr ? ((r.stdout ? "\n" : "") + r.stderr) : "");
     nbShowOut(cell, n, txt, "", r.status !== "OK", []);
-    nbSetStatus(r.status === "OK" ? "Ready. Program ran." : ("C++: " + r.status));
+    nbSetStatus(r.timeout && String(r.stderr || "").indexOf("Stopped:")===0 ? "Stopped: took too long (over 60 seconds). Check for an infinite loop." : (r.status === "OK" ? "Ready. Program ran." : ("C++: " + r.status)));
   } finally { nbBusy = false; }
 }
 function nbClearOutputs(lang){
@@ -2084,6 +2168,33 @@ function nbSetLang(lang){
   document.getElementById("nbPkgRow").style.display = lang === "python" ? "" : "none";
   document.getElementById("nbCppNote").style.display = lang === "cpp" ? "" : "none";
   nbSetStatus("Ready");
+}
+/* Student files for the notebook: picked or dropped files are kept as bytes in
+   nbFiles and sent with every run, into the Python sandbox FS (open by name)
+   and into the C++ memfs (fstream by the same name). Raw OS paths cannot be
+   read by any web page; the picker and drop are the working route. */
+function nbFmtSize(n){ if(n < 1024) return n + " bytes"; if(n < 1048576) return (n/1024).toFixed(1) + " KB"; return (n/1048576).toFixed(1) + " MB"; }
+function nbRenderFileList(){
+  var box = document.getElementById("nbFileList"); if(!box) return; box.innerHTML = "";
+  nbFiles.forEach(function(f, idx){
+    var row = document.createElement("div"); row.className = "filerow";
+    var nm = document.createElement("span"); nm.className = "fname"; nm.textContent = f.name;
+    var sz = document.createElement("span"); sz.className = "muted"; sz.textContent = nbFmtSize(f.data.byteLength || 0);
+    var rm = document.createElement("button"); rm.type = "button"; rm.className = "btn small"; rm.textContent = "Remove"; rm.style.marginLeft = "auto";
+    rm.addEventListener("click", function(){ nbFiles.splice(idx, 1); nbRenderFileList(); });
+    row.appendChild(nm); row.appendChild(sz); row.appendChild(rm); box.appendChild(row);
+  });
+}
+function nbAddLocalFiles(fileList){
+  var msg = document.getElementById("nbLocalMsg");
+  Array.prototype.slice.call(fileList || []).forEach(function(file){
+    file.arrayBuffer().then(function(buf){
+      var existing = nbFiles.findIndex(function(f){ return f.name === file.name; });
+      if(existing >= 0) nbFiles[existing] = {name:file.name, data:buf}; else nbFiles.push({name:file.name, data:buf});
+      nbRenderFileList();
+      if(msg) msg.textContent = "Added " + file.name + ". Use the file name in your code, for example open(\"" + file.name + "\") in Python or ifstream in C++.";
+    }).catch(function(){ if(msg) msg.textContent = "Could not read " + file.name + ". Try again."; });
+  });
 }
 (function nbInit(){
   var host = document.getElementById("nbCells");
@@ -2125,9 +2236,20 @@ function nbSetLang(lang){
     if(!url){ msg.textContent = "Paste a file URL first."; return; }
     msg.textContent = "Downloading file into the sandbox...";
     fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); }).then(function(buf){
-      var name = url.split("/").pop().split("?")[0] || "downloaded-file"; nbFiles.push({ name: name, data: buf });
-      msg.textContent = "Added " + name + " (" + buf.byteLength + " bytes) to the Python sandbox. Your code can open it by that name. Files now: " + nbFiles.map(function(f){ return f.name; }).join(", ");
+      var name = url.split("/").pop().split("?")[0] || "downloaded-file";
+      var existing = nbFiles.findIndex(function(f){ return f.name === name; });
+      if(existing >= 0) nbFiles[existing] = { name: name, data: buf }; else nbFiles.push({ name: name, data: buf });
+      nbRenderFileList();
+      msg.textContent = "Added " + name + " (" + buf.byteLength + " bytes) to the sandbox. Python and C++ code can open it by that name. Files now: " + nbFiles.map(function(f){ return f.name; }).join(", ");
     }).catch(function(e){ msg.textContent = "Could not download that file (" + e.message + "). The site may block cross-origin downloads. Try a file URL that allows CORS."; });
+  });
+  var localInput = document.getElementById("nbLocalFiles");
+  if(localInput) localInput.addEventListener("change", function(){ nbAddLocalFiles(localInput.files); localInput.value = ""; });
+  [host, document.getElementById("nbFilesBox")].forEach(function(z){
+    if(!z) return;
+    z.addEventListener("dragover", function(e){ e.preventDefault(); z.classList.add("drop-on"); });
+    z.addEventListener("dragleave", function(){ z.classList.remove("drop-on"); });
+    z.addEventListener("drop", function(e){ e.preventDefault(); z.classList.remove("drop-on"); if(e.dataTransfer) nbAddLocalFiles(e.dataTransfer.files); });
   });
   nbSetLang("python");
 })();
