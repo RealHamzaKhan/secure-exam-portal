@@ -259,6 +259,20 @@
   .flagcard .fm{color:var(--muted);font-size:12.5px;line-height:1.5}
   .verdicts{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
   .verdicts .btn{min-height:30px;height:30px;padding:0 10px;font-size:12.5px;border-radius:999px}
+  .ev-strip{border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin:10px 0;background:var(--surface)}
+  .ev-strip-head{font-weight:650;font-size:14px;color:var(--ink-strong)}
+  .ev-strip-meta{color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:2px}
+  .ev-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .ev-thumb{width:118px;flex:none;text-align:left;background:none;border:none;padding:0;cursor:pointer}
+  .ev-thumb img{width:118px;height:88px;object-fit:cover;border-radius:7px;display:block;background:#efeeea;border:1px solid var(--line)}
+  .ev-thumb span{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin-top:4px;text-transform:capitalize}
+  .ev-lightbox{position:fixed;inset:0;z-index:400;background:rgba(29,28,26,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+  .ev-lightbox[hidden]{display:none}
+  .ev-lightbox img{max-width:min(920px,94vw);max-height:78vh;border-radius:10px;background:#111}
+  .ev-lightbox p{color:#fff;font-size:14px;margin:12px 0}
+  video.screenvid{width:100%;aspect-ratio:16/9;background:#efeeea;border-radius:11px;object-fit:contain;display:block}
+  .exam-header-right{flex-wrap:wrap;justify-content:flex-end}
+  .status-pill.small-pill{width:auto;min-width:0;padding:0 10px}
   .loglist{font-size:13.5px;color:var(--body2);line-height:1.6}
   .loglist li{margin:5px 0}
   .ansbox{border:1px solid var(--line);border-radius:11px;padding:18px;margin:10px 0;background:var(--surface);font-size:14.5px}
@@ -468,7 +482,9 @@
       <ul class="rules">
         <li>Exam runs in full screen. The student sees the whole paper at once and can attempt questions in any order</li>
         <li>One total countdown timer for the whole exam. At zero, the exam submits as it is</li>
-        <li>Tab switch, window switch, Back button, or leaving full screen: the event is logged with its time, and a calm full page screen asks the student to go back to the exam or to quit by typing <strong>I quit</strong>. No question is skipped or marked zero for leaving</li>
+        <li>Start needs four things live at once: camera with a real picture, the <strong>entire screen</strong> shared (checked from the share track: a window or a tab does not count), full screen, and consent ticked</li>
+        <li>Tab switch, window switch, Back button, leaving full screen, or stopping camera or screen sharing: the event is logged with its time, and a calm full page screen asks the student to go back to the exam or to quit by typing <strong>I quit</strong>. Resuming needs full screen back, camera live, and the entire screen shared again. No question is skipped or marked zero for leaving</li>
+        <li>Rolling evidence: during the exam, camera and screen pictures are kept only in memory, last 15 of each, deleted continuously. Nothing is stored in normal behaviour. Around a flagged moment, those pictures, plus pictures while the problem lasts and two after the student is back, are saved as an evidence strip for the teacher</li>
         <li>Quitting is final: answers are submitted as they are, the attempt is marked Quit, and that roll number cannot join the same exam again. A finished exam also cannot be opened again. An exam still in progress in the same browser can be resumed</li>
         <li><strong>System errors never punish:</strong> if the code runner fails to load or the camera drops mid exam, the event is logged and the question is marked for teacher review. It is never zeroed by the system alone</li>
         <li>Camera flags and events are logged quietly in the background, and the student sees the summary only on the finish screen</li>
@@ -499,7 +515,7 @@
     <div class="narrow">
       <h1>Student entry</h1>
       <p class="lede">Fill these three things. Then you will do a short system check before the exam.</p>
-      <div class="msg warn" role="note"><strong>Please read before you start:</strong> Once you start, you cannot leave this exam. You can only finish it or quit it. If you quit, the exam ends, your answers are submitted as they are, and you cannot join this exam again.</div>
+      <div class="msg warn" role="note"><strong>Please read before you start:</strong> Once you start, you cannot leave this exam. You can only finish it or quit it. If you quit, the exam ends, your answers are submitted as they are, and you cannot join this exam again. You must keep camera and screen sharing on for the whole exam.</div>
       <form id="joinForm">
         <label class="f" for="stuName">Your full name</label>
         <input type="text" id="stuName" autocomplete="name" required placeholder="e.g. Ali Ahmad" />
@@ -529,6 +545,16 @@
           <button class="btn" id="fsBtn" type="button">Enter full screen</button>
         </div>
         <p class="inline-error" id="camError"></p>
+        <p class="camera-cap" style="margin-top:18px">Screen share preview</p>
+        <div class="cam-frame">
+          <video class="screenvid" id="checkScreenVideo" autoplay playsinline muted aria-label="Shared screen preview"></video>
+        </div>
+        <div class="check-actions">
+          <button class="btn primary" id="screenBtn" type="button">Share entire screen</button>
+          <button class="btn" id="screenStopBtn" type="button">Stop sharing</button>
+        </div>
+        <p class="inline-error" id="screenError"></p>
+        <p class="hint">When the browser picker opens, choose <strong>Entire screen</strong>. Sharing only a window or a tab will not unlock Start. The browser cannot be forced to pick for you: the portal checks what you picked and asks again if it was not the entire screen. You can stop sharing at any time, but during the exam stopping is recorded and locks the exam until you share again or quit. The portal cannot see other devices, or anything outside the screen you share.</p>
         <p class="hint" style="margin-top:18px">Want proof that snap capture works before you start?
           This button saves a test flag with a snap, exactly like a real flag.</p>
         <button class="btn" id="testFlagBtn" type="button">Take a test flag snap</button>
@@ -537,6 +563,7 @@
       <div>
         <p class="seclabel" style="margin:0 0 4px">Checks</p>
         <div class="checkrow"><span class="dot wait" id="camDot"></span><span class="checkrow-label">Camera on (required)</span><span class="checkrow-status" id="camStatus">Camera is off. Press the button to turn it on.</span></div>
+        <div class="checkrow"><span class="dot wait" id="screenDot"></span><span class="checkrow-label">Entire screen share (required)</span><span class="checkrow-status" id="screenStatus">Not sharing yet. Press Share entire screen and pick Entire screen.</span></div>
         <div class="checkrow"><span class="dot wait" id="fsDot"></span><span class="checkrow-label">Full screen (required)</span><span class="checkrow-status" id="fsStatus">Not in full screen yet. Press Enter full screen.</span></div>
         <div class="checkrow"><span class="dot wait" id="consentDot"></span><span class="checkrow-label">Consent (required)</span><span class="checkrow-status" id="consentStatus">Not ticked yet.</span></div>
         <div class="checkrow"><span class="dot ok" id="modelDot"></span><span class="checkrow-label">Behaviour model</span><span class="checkrow-status" id="modelStatus">Checking which camera model this browser supports...</span></div>
@@ -548,18 +575,20 @@
           <li>Once you start, you cannot leave this exam. You can only finish it or quit it. If you quit, the exam ends, your answers are submitted as they are, and you cannot join this exam again.</li>
           <li>If you leave this screen, switch tab, or close full screen, it is <strong>recorded</strong>. No question is skipped and nothing is marked zero for leaving. The exam stays locked until you come back, or you type <strong>I quit</strong> to end it.</li>
           <li>Stay in front of the camera, alone, and face the screen.</li>
+          <li>Keep your camera on and keep sharing your <strong>entire screen</strong> for the whole exam. If either stops, it is recorded and the exam locks until you turn it back on or quit.</li>
           <li>If the camera sees something suspicious, it saves a photo snap of that moment. Your teacher will see it and decide. The system never fails you on its own.</li>
           <li>Copy, paste and right click are off during the exam.</li>
         </ul>
+        <p class="small" style="line-height:1.6;color:var(--body2)">During the exam, camera and screen pictures are kept only in memory and deleted continuously. Pictures are saved only around a flagged moment, as evidence for your teacher.</p>
         <label class="checkline" for="consent">
           <input type="checkbox" id="consent" />
-          <span>I understand the rules. I agree that the camera stays on during the exam and that
-            snaps of flagged moments are saved for my teacher to review.</span>
+          <span>I understand the rules. I agree that the camera stays on and my entire screen stays shared during the exam, and that
+            snaps of flagged moments are saved for my teacher to review. During the exam, camera and screen pictures are kept only in memory and deleted continuously. Pictures are saved only around a flagged moment, as evidence for your teacher.</span>
         </label>
-        <div class="gate-box" id="gateBox">Start is locked until all three are ready at the same time: <strong>camera on with a live picture, full screen on, and consent ticked</strong>. If the camera is off, allow the camera in your browser and press Turn on camera again. You cannot start without a camera.</div>
+        <div class="gate-box" id="gateBox">Start is locked until all four are ready at the same time: <strong>camera on with a live picture, entire screen shared, full screen on, and consent ticked</strong>. If the camera is off, allow the camera in your browser and press Turn on camera again. You cannot start without a camera and an entire-screen share.</div>
         <p class="inline-note" id="noCamNote" style="display:none">Camera is not live yet, so you cannot start. Allow the camera and try again.</p>
         <button class="btn primary" id="startExamBtn" type="button" disabled style="width:100%">Start exam in full screen</button>
-        <p class="hint" id="gateHint">Start unlocks only when camera is live, full screen is on, and consent is ticked, all at the same time.</p>
+        <p class="hint" id="gateHint">Start unlocks only when camera is live, entire screen is shared, full screen is on, and consent is ticked, all at the same time.</p>
       </div>
     </div>
   </section>
@@ -577,7 +606,8 @@
           <span class="chip" id="ansCount">0 of 8 answered</span>
         </div>
         <div class="exam-header-right">
-          <span class="status-pill" id="examStatusPill"><span class="dot wait" id="examCamDot"></span><span id="examCamStatus">Camera off</span></span>
+          <span class="status-pill small-pill" id="examStatusPill"><span class="dot wait" id="examCamDot"></span><span id="examCamStatus">Camera off</span></span>
+          <span class="status-pill small-pill" id="examScreenPill"><span class="dot wait" id="examScreenDot"></span><span id="examScreenStatus">Screen not shared</span></span>
           <span class="timer" id="examTimer" aria-label="Total time left for this exam">0:00</span>
           <button class="btn small primary" id="finishBtn" type="button">Finish</button>
         </div>
@@ -596,6 +626,13 @@
           <div class="camera-box" id="examCamBox" style="max-width:228px">
             <video class="cam" id="examVideo" autoplay playsinline muted aria-label="Camera preview during exam"></video>
             <div class="camera-empty" id="examCamEmpty">Camera preview<br>will appear here</div>
+          </div>
+        </div>
+        <div>
+          <p class="camera-cap">Shared screen</p>
+          <div class="camera-box" id="examScreenBox" style="max-width:228px">
+            <video class="cam" id="examScreenVideo" autoplay playsinline muted aria-label="Shared screen preview during exam"></video>
+            <div class="camera-empty" id="examScreenEmpty">Shared screen<br>will appear here</div>
           </div>
         </div>
         <div>
@@ -635,6 +672,11 @@
       <div class="overlay-card">
         <h1 id="leaveTitle" style="font-size:24px">You left the exam screen</h1>
         <p style="color:var(--body2);line-height:1.6">This is recorded. To continue, go back to the exam. To end the exam now, quit below.</p>
+        <p class="small muted" id="leaveResumeNote" style="line-height:1.55">To resume you must be back in full screen, with your camera live again and your entire screen shared again. Pressing Back to exam will ask for full screen, camera and screen share if any of them stopped.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">
+          <button class="btn" id="leaveCamBtn" type="button">Turn camera back on</button>
+          <button class="btn" id="leaveScreenBtn" type="button">Share entire screen again</button>
+        </div>
         <button class="btn primary" id="backToExamBtn" type="button" style="width:100%">Back to exam</button>
         <div class="quit-zone">
           <h2 style="font-size:15.5px">Quit this exam</h2>
@@ -808,8 +850,16 @@
     <p class="muted small" style="max-width:64ch">Each snap is the real picture from the camera at the flagged moment.
       You decide the verdict. The model never fails anyone.</p>
     <div class="flaggrid" id="attFlags"></div>
+    <h2 style="margin-top:28px">Evidence strips</h2>
+    <p class="muted small" style="max-width:64ch">Pictures kept only around a flagged moment: the seconds before it, while it lasted, and two frames after the student was back. Nothing is recorded for the whole exam. You decide the verdict. The system never fails anyone.</p>
+    <div id="attEvidence"></div>
     <h2 style="margin-top:28px">Event log</h2>
     <div class="card" style="padding:18px 22px"><ul class="loglist" id="attLog" style="margin:0;padding-left:20px"></ul></div>
+    <div class="ev-lightbox" id="evLightbox" hidden role="dialog" aria-modal="true" aria-label="Enlarged evidence picture">
+      <img id="evLightboxImg" alt="Enlarged evidence picture" />
+      <p id="evLightboxCap"></p>
+      <button class="btn" id="evLightboxClose" type="button">Close</button>
+    </div>
   </section>
 
   <footer>
@@ -954,10 +1004,17 @@ function startCamera(){
       stream.getVideoTracks().forEach(function(track){
         track.addEventListener("ended", function(){
           camOn = false; setCamUI(false, false);
-          if(currentAttempt){
-            logEvent(currentAttempt, "Camera dropped", "The camera stopped during the exam. This is a system event, not a fault. The question was not zeroed and is marked for teacher review.");
+          if(typeof updateExamPills === "function") updateExamPills();
+          if(currentAttempt && typeof examActive !== "undefined" && examActive && !(typeof submittingExam !== "undefined" && submittingExam)){
+            logEvent(currentAttempt, "Camera stopped", "The camera track ended during the exam. The exam is locked until the camera is live again or the student quits. No question was zeroed.");
+            if(typeof triggerEvidence === "function") triggerEvidence("Camera stopped");
+            persistAttempt(currentAttempt);
+            if(typeof showLeaveOverlay === "function") showLeaveOverlay();
+          } else if(currentAttempt){
+            logEvent(currentAttempt, "Camera stopped", "The camera stopped. This is a system event, not a fault. The question was not zeroed and is marked for teacher review.");
             persistAttempt(currentAttempt);
           }
+          if(typeof updateStartGate === "function") updateStartGate();
         });
       });
       attachStream(); setCamUI(true, false);
@@ -975,6 +1032,117 @@ function startCamera(){
     });
 }
 document.getElementById("camBtn").addEventListener("click", startCamera);
+
+/* ================= Screen share state (entire screen only) ================= */
+var screenStream = null, screenOn = false, screenDenied = false;
+var screenSurface = null, screenUnverified = false;
+function evaluateDisplaySurface(settings){
+  var ds = settings && settings.displaySurface != null ? String(settings.displaySurface) : "";
+  if(ds === "screen") return { ok:true, surface:"screen", unverified:false, rejected:false };
+  if(ds === "window" || ds === "browser") return { ok:false, surface:ds, unverified:false, rejected:true };
+  if(!ds) return { ok:true, surface:null, unverified:true, rejected:false };
+  return { ok:true, surface:ds, unverified:true, rejected:false };
+}
+function attachScreenStream(){
+  if(!screenStream) return;
+  ["checkScreenVideo","examScreenVideo"].forEach(function(id){
+    var v = document.getElementById(id);
+    if(v && v.srcObject !== screenStream) v.srcObject = screenStream;
+  });
+}
+function setScreenUI(state){
+  /* state: "on" | "on-unverified" | "rejected" | "denied" | "off" */
+  var dot = document.getElementById("screenDot"), st = document.getElementById("screenStatus");
+  var edot = document.getElementById("examScreenDot"), est = document.getElementById("examScreenStatus");
+  var box = document.getElementById("examScreenBox");
+  if(state === "on"){
+    if(dot) dot.className = "dot ok"; if(st) st.textContent = "Entire screen shared. Required and ready.";
+    if(edot) edot.className = "dot ok"; if(est) est.textContent = "Screen shared"; if(box) box.classList.add("has-feed");
+  } else if(state === "on-unverified"){
+    if(dot) dot.className = "dot ok"; if(st) st.textContent = "Screen sharing on (browser does not confirm entire screen)";
+    if(edot) edot.className = "dot ok"; if(est) est.textContent = "Screen shared"; if(box) box.classList.add("has-feed");
+  } else if(state === "rejected"){
+    if(dot) dot.className = "dot bad"; if(st) st.textContent = "You shared a window or tab. Stop sharing and share your Entire screen.";
+    if(edot) edot.className = "dot bad"; if(est) est.textContent = "Screen not shared"; if(box) box.classList.remove("has-feed");
+  } else if(state === "denied"){
+    if(dot) dot.className = "dot bad"; if(st) st.textContent = "Screen sharing was stopped or denied. Press Share entire screen and pick Entire screen.";
+    if(edot) edot.className = "dot bad"; if(est) est.textContent = "Screen not shared"; if(box) box.classList.remove("has-feed");
+  } else {
+    if(dot) dot.className = "dot wait"; if(st) st.textContent = "Not sharing yet. Press Share entire screen and pick Entire screen.";
+    if(edot) edot.className = "dot wait"; if(est) est.textContent = "Screen not shared"; if(box) box.classList.remove("has-feed");
+  }
+}
+function stopScreenShare(){
+  if(screenStream){ try{ screenStream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} }); }catch(e){} }
+  screenStream = null; screenOn = false; screenSurface = null; screenUnverified = false;
+  ["checkScreenVideo","examScreenVideo"].forEach(function(id){ var v = document.getElementById(id); if(v) v.srcObject = null; });
+}
+function handleScreenTrackEnded(){
+  screenOn = false; screenStream = null; screenSurface = null; screenUnverified = false;
+  setScreenUI("off");
+  if(typeof updateExamPills === "function") updateExamPills();
+  if(typeof updateStartGate === "function") updateStartGate();
+  if(currentAttempt && typeof examActive !== "undefined" && examActive && !(typeof submittingExam !== "undefined" && submittingExam)){
+    logEvent(currentAttempt, "Screen sharing stopped", "The screen share track ended during the exam. The exam is locked until the entire screen is shared again and full screen is back, or the student quits. No question was zeroed.");
+    if(typeof triggerEvidence === "function") triggerEvidence("Screen sharing stopped");
+    persistAttempt(currentAttempt);
+    if(typeof showLeaveOverlay === "function") showLeaveOverlay();
+  }
+}
+function startScreenShare(){
+  var errBox = document.getElementById("screenError");
+  if(errBox) errBox.style.display = "none";
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){
+    screenDenied = true; setScreenUI("denied");
+    if(errBox){ errBox.textContent = "This browser cannot share a screen here. Screen sharing needs a secure page (HTTPS or localhost) and a browser like Chrome or Edge. You cannot start the exam until your entire screen is shared."; errBox.style.display = "block"; }
+    return Promise.resolve(false);
+  }
+  return navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
+    .then(function(stream){
+      var track = stream.getVideoTracks && stream.getVideoTracks()[0];
+      var settings = {};
+      try{ settings = track && track.getSettings ? track.getSettings() : {}; }catch(e){ settings = {}; }
+      var verdict = evaluateDisplaySurface(settings);
+      if(verdict.rejected){
+        try{ stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+        screenStream = null; screenOn = false; screenSurface = verdict.surface; screenUnverified = false;
+        setScreenUI("rejected");
+        if(errBox){ errBox.textContent = "You shared a window or tab. Stop sharing and share your Entire screen."; errBox.style.display = "block"; }
+        if(typeof updateStartGate === "function") updateStartGate();
+        return false;
+      }
+      /* Replace any previous share */
+      if(screenStream && screenStream !== stream){ try{ screenStream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} }
+      screenStream = stream; screenOn = true; screenDenied = false;
+      screenSurface = verdict.surface; screenUnverified = verdict.unverified;
+      if(track){
+        track.addEventListener("ended", handleScreenTrackEnded);
+        if("onended" in track) track.onended = handleScreenTrackEnded;
+      }
+      attachScreenStream();
+      setScreenUI(verdict.unverified ? "on-unverified" : "on");
+      if(typeof updateExamPills === "function") updateExamPills();
+      if(typeof updateStartGate === "function") setTimeout(updateStartGate, 300);
+      return true;
+    })
+    .catch(function(err){
+      screenDenied = true; screenOn = false; setScreenUI("denied");
+      if(errBox){ errBox.textContent = "Screen sharing was cancelled or denied (" + (err && err.name ? err.name : "error") + "). Press Share entire screen again and pick Entire screen. You cannot start until your entire screen is shared."; errBox.style.display = "block"; }
+      if(typeof updateStartGate === "function") updateStartGate();
+      return false;
+    });
+}
+function screenLive(){
+  if(!screenOn || !screenStream) return false;
+  var track = screenStream.getVideoTracks && screenStream.getVideoTracks()[0];
+  if(!track || track.readyState !== "live") return false;
+  if(screenSurface === "window" || screenSurface === "browser") return false;
+  return true;
+}
+document.getElementById("screenBtn").addEventListener("click", startScreenShare);
+document.getElementById("screenStopBtn").addEventListener("click", function(){ stopScreenShare(); setScreenUI("off"); if(typeof updateStartGate === "function") updateStartGate(); });
+var leaveScreenBtn = document.getElementById("leaveScreenBtn"); if(leaveScreenBtn) leaveScreenBtn.addEventListener("click", startScreenShare);
+var leaveCamBtn = document.getElementById("leaveCamBtn"); if(leaveCamBtn) leaveCamBtn.addEventListener("click", function(){ if(typeof startCamera === "function") startCamera(); });
 
 /* ================= Snapshots ================= */
 function takeSnapshot(){
@@ -1005,11 +1173,16 @@ function flagAllowed(type){
 function raiseFlag(type, detail, silent){
   if(!currentAttempt) return;
   var snap = takeSnapshot();
-  currentAttempt.flags.push({
+  var flagObj = {
     type:type, detail:detail, time:new Date().toISOString(), timeLabel:nowTime(),
     question:(examActive ? currentQ + 1 : 0), snapshot:snap, verdict:""
-  });
+  };
+  currentAttempt.flags.push(flagObj);
   logEvent(currentAttempt, "Camera flag: " + type, detail);
+  if(typeof triggerEvidence === "function"){
+    var stripId = triggerEvidence("Camera flag: " + type);
+    if(stripId){ flagObj.evidenceStripId = stripId; var evs = currentAttempt.events || []; for(var ei = evs.length - 1; ei >= 0; ei--){ if(evs[ei].type === "Camera flag: " + type){ evs[ei].evidenceStripId = stripId; break; } } }
+  }
   persistAttempt(currentAttempt);
   /* Silent by design: during the exam nothing pops up, moves, or takes focus.
      The flag, its snap, and the reason reach the student on the finish screen
@@ -1087,7 +1260,8 @@ function logEvent(att, type, detail){
     question:(examActive ? currentQ + 1 : 0), type:type, detail:detail || "" });
 }
 var DEDUCT = { "Two or more faces":12, "Face missing":8, "Looking away":6,
-  "Left the screen":10, "Full screen closed":10, "No camera":5, "Copy or paste attempt":3 };
+  "Left the screen":10, "Full screen closed":10, "No camera":5, "Copy or paste attempt":3,
+  "Screen sharing stopped":10, "Camera stopped":8 };
 function integrityScore(att){
   var score = 100;
   att.events.forEach(function(e){
@@ -1622,10 +1796,137 @@ function startTotalTimer(){
   totalTimerId = setInterval(tick, 500);
 }
 
+/* ---------- Rolling evidence buffer (Part 2) ----------
+   In-memory only during normal behaviour: last 15 frames per source,
+   older frames discarded continuously, nothing written to storage.
+   On a trigger, the buffer becomes an evidence strip on the attempt and
+   capture keeps persisting while the abnormal state lasts. */
+var RING_MAX = 15, STRIP_CAP = 60;
+var camRing = [], screenRing = [];
+var evidenceTimer = null, activeStrip = null, flagStripCloseAt = 0;
+function captureFrameFrom(videoEl, source){
+  if(!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return null;
+  try{
+    var w = 320, h = Math.max(1, Math.round(320 * (videoEl.videoHeight || 240) / (videoEl.videoWidth || 320)));
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    var ctx = c.getContext("2d"); ctx.drawImage(videoEl, 0, 0, w, h);
+    var data = c.toDataURL("image/jpeg", 0.6);
+    if(!data || data.length < 30) return null;
+    return { source: source, time: new Date().toISOString(), timeLabel: nowTime(), data: data };
+  }catch(e){ return null; }
+}
+function captureCamFrame(){
+  var v = document.getElementById("examVideo");
+  if(!v || v.readyState < 2 || !v.videoWidth) v = document.getElementById("checkVideo");
+  return captureFrameFrom(v, "camera");
+}
+function captureScreenFrame(){
+  var v = document.getElementById("examScreenVideo");
+  if(!v || v.readyState < 2 || !v.videoWidth) v = document.getElementById("checkScreenVideo");
+  return captureFrameFrom(v, "screen");
+}
+function ringPush(ring, frame){ if(!frame) return; ring.push(frame); while(ring.length > RING_MAX) ring.shift(); }
+function stripCounts(strip){
+  var counts = { camera: 0, screen: 0 };
+  (strip.frames || []).forEach(function(f){ if(counts[f.source] != null) counts[f.source]++; });
+  return counts;
+}
+function appendStripFrame(strip, frame){
+  if(!frame || !strip) return;
+  var counts = stripCounts(strip);
+  if(counts[frame.source] >= STRIP_CAP){
+    strip._overflow = strip._overflow || { camera: 0, screen: 0 };
+    strip._overflow[frame.source] = (strip._overflow[frame.source] || 0) + 1;
+    if(strip._overflow[frame.source] % 4 !== 0) return; /* after cap, keep every 4th */
+  }
+  strip.frames.push(frame);
+}
+function examCameraLive(){
+  if(!camOn || !camStream) return false;
+  var t = camStream.getVideoTracks && camStream.getVideoTracks()[0];
+  return !!(t && t.readyState === "live");
+}
+function isBackToNormal(){
+  var ov = document.getElementById("leaveOverlay");
+  var overlayHidden = !ov || ov.hidden;
+  return !!(overlayHidden && document.fullscreenElement && !document.hidden && (typeof screenLive !== "function" || screenLive()) && examCameraLive());
+}
+function triggerEvidence(type){
+  if(!currentAttempt || !examActive) return null;
+  if(activeStrip) return activeStrip.id;
+  var strip = { id: "ev_" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+    type: type, startedAt: new Date().toISOString(), timeLabel: nowTime(),
+    question: (examActive ? currentQ + 1 : 0), endedAt: "", frames: [] };
+  var pre = camRing.concat(screenRing).slice().sort(function(a, b){ return String(a.time).localeCompare(String(b.time)); });
+  pre.forEach(function(f){ appendStripFrame(strip, { source: f.source, time: f.time, timeLabel: f.timeLabel, data: f.data }); });
+  if(String(type).indexOf("Camera flag:") === 0){ strip._flagOnly = true; flagStripCloseAt = Date.now() + 4500; }
+  currentAttempt.evidence = currentAttempt.evidence || [];
+  currentAttempt.evidence.push(strip);
+  activeStrip = strip;
+  /* Link the strip to the most recent matching log entry, if any */
+  var evs = currentAttempt.events || [];
+  for(var i = evs.length - 1; i >= 0; i--){
+    if(!evs[i].evidenceStripId && (evs[i].type === type || String(type).indexOf(evs[i].type) >= 0 || evs[i].type === "Left the screen")){ evs[i].evidenceStripId = strip.id; break; }
+  }
+  persistAttempt(currentAttempt);
+  return strip.id;
+}
+function finishEvidenceStrip(){
+  if(!activeStrip || !currentAttempt) { activeStrip = null; return; }
+  for(var i = 0; i < 2; i++){
+    var cf = captureCamFrame(); if(cf) appendStripFrame(activeStrip, cf);
+    var sf = captureScreenFrame(); if(sf) appendStripFrame(activeStrip, sf);
+  }
+  activeStrip.endedAt = new Date().toISOString();
+  delete activeStrip._flagOnly; delete activeStrip._overflow;
+  activeStrip = null; flagStripCloseAt = 0;
+  persistAttempt(currentAttempt);
+}
+function checkEvidenceRecovery(){
+  if(!activeStrip) return;
+  if(activeStrip._flagOnly){ if(Date.now() >= flagStripCloseAt) finishEvidenceStrip(); return; }
+  if(isBackToNormal()) finishEvidenceStrip();
+}
+function bufferTick(){
+  if(!examActive || submittingExam || !currentAttempt) return;
+  var cf = captureCamFrame(); ringPush(camRing, cf);
+  var sf = captureScreenFrame(); ringPush(screenRing, sf);
+  if(activeStrip){
+    if(cf) appendStripFrame(activeStrip, cf);
+    if(sf) appendStripFrame(activeStrip, sf);
+    persistAttempt(currentAttempt);
+    checkEvidenceRecovery();
+  }
+}
+function startEvidenceLoop(){
+  camRing = []; screenRing = [];
+  if(evidenceTimer) clearInterval(evidenceTimer);
+  evidenceTimer = setInterval(bufferTick, 2000);
+}
+function stopEvidenceLoop(){
+  if(evidenceTimer){ clearInterval(evidenceTimer); evidenceTimer = null; }
+  if(activeStrip && currentAttempt){ activeStrip.endedAt = new Date().toISOString(); delete activeStrip._flagOnly; delete activeStrip._overflow; try{ persistAttempt(currentAttempt); }catch(e){} }
+  activeStrip = null; camRing = []; screenRing = [];
+}
+function updateExamPills(){
+  var cd = document.getElementById("examCamDot"), cs = document.getElementById("examCamStatus");
+  var camLiveNow = examCameraLive();
+  if(cd) cd.className = "dot " + (camLiveNow ? "ok" : "bad");
+  if(cs) cs.textContent = camLiveNow ? "Camera on" : "Camera off";
+  var sd = document.getElementById("examScreenDot"), ss = document.getElementById("examScreenStatus");
+  var scrLiveNow = (typeof screenLive === "function") ? screenLive() : false;
+  if(sd) sd.className = "dot " + (scrLiveNow ? "ok" : "bad");
+  if(ss) ss.textContent = scrLiveNow ? "Screen shared" : "Screen not shared";
+  var sbox = document.getElementById("examScreenBox");
+  if(sbox) sbox.classList.toggle("has-feed", scrLiveNow);
+}
+
 /* ---------- Leave guard ---------- */
 function logLeave(kind, detail){
   if(!examActive || !currentAttempt || submittingExam) return;
   logEvent(currentAttempt, "Left the screen", kind + ". " + detail);
+  var sid = triggerEvidence("Left the screen");
+  if(sid){ var evs = currentAttempt.events; if(evs && evs.length) evs[evs.length - 1].evidenceStripId = sid; }
   persistAttempt(currentAttempt);
 }
 function showLeaveOverlay(){
@@ -1646,6 +1947,8 @@ function handleFullscreenExam(on){
   if(!on){
     logLeave("Full screen closed", "The student left full screen. No question was skipped or marked zero.");
     showLeaveOverlay();
+  } else {
+    if(typeof checkEvidenceRecovery === "function") setTimeout(checkEvidenceRecovery, 600);
   }
 }
 document.addEventListener("visibilitychange", function(){
@@ -1728,17 +2031,24 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
       id: "att_" + Date.now().toString(36),
       name: pendingStudent.name, roll: pendingStudent.roll, code: EXAM.code,
       examTitle: EXAM.title, startedAt: new Date().toISOString(), finishedAt: "",
-      status: "In progress", answers: [], events: [], flags: pendingFlags.slice(),
-      teacherMarks: {}, codePassed: 0, codeTotal: 0, durationMin: examDurationMin, quitAt: ""
+      status: "In progress", answers: [], events: [], flags: pendingFlags.slice(), evidence: [],
+      teacherMarks: {}, codePassed: 0, codeTotal: 0, durationMin: examDurationMin, quitAt: "",
+      screenShared: (typeof screenLive === "function" ? screenLive() : false),
+      screenSurface: (typeof screenSurface !== "undefined" ? screenSurface : null),
+      screenUnverified: (typeof screenUnverified !== "undefined" ? !!screenUnverified : false)
     };
     pendingFlags = [];
     paperState = defaultPaperState();
     logEvent(currentAttempt, "Exam started", "Consent ticked. Whole paper shown at once, free order. Total time " + examDurationMin + " minutes." + (loadSettings().variants ? " MCQ option order shuffled (variants on)." : ""));
+    logEvent(currentAttempt, "Screen sharing started", (typeof screenUnverified !== "undefined" && screenUnverified) ? "Screen sharing is on. This browser does not report displaySurface, so entire screen could not be confirmed by the browser." : "Entire screen shared and verified (displaySurface: screen).");
   }
+  if(resumed){ resumed.screenShared = (typeof screenLive === "function" ? screenLive() : false); resumed.screenSurface = (typeof screenSurface !== "undefined" ? screenSurface : null); resumed.screenUnverified = (typeof screenUnverified !== "undefined" ? !!screenUnverified : false); if(!resumed.evidence) resumed.evidence = []; }
   qFilesMem = {};
   resolveOptions(currentAttempt);
   persistAttempt(currentAttempt);
   attachStream(); setCamUI(camOn, camDenied);
+  if(typeof attachScreenStream === "function") attachScreenStream();
+  if(typeof setScreenUI === "function") setScreenUI(screenUnverified ? "on-unverified" : "on");
   showView("exam");
   var startedMs = new Date(currentAttempt.startedAt).getTime();
   /* Timer integrity: the deadline is always the stored start time plus the
@@ -1759,6 +2069,8 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
         buildPaper();
         savePaperNow();
         startTotalTimer();
+        if(typeof startEvidenceLoop === "function") startEvidenceLoop();
+        if(typeof updateExamPills === "function") updateExamPills();
       }, 400);
     });
 });
@@ -1768,6 +2080,7 @@ async function submitExam(status, reason){
   submittingExam = true;
   examActive = false;
   stopSessionHeartbeat();
+  if(typeof stopEvidenceLoop === "function") stopEvidenceLoop();
   clearInterval(totalTimerId);
   if(blurTimer){ clearTimeout(blurTimer); blurTimer = null; }
   savePaperNow();
@@ -1859,11 +2172,32 @@ document.getElementById("finishCancelBtn").addEventListener("click", function(){
 document.getElementById("finishConfirmBtn").addEventListener("click", function(){
   submitExam("Finished", "button");
 });
-/* Leave overlay buttons */
-document.getElementById("backToExamBtn").addEventListener("click", function(){
-  hideLeaveOverlay();
+/* Leave overlay buttons: resume requires fullscreen + camera live + entire screen shared */
+document.getElementById("backToExamBtn").addEventListener("click", async function(){
+  var note = document.getElementById("leaveResumeNote");
   var el = document.documentElement;
-  if(el.requestFullscreen) el.requestFullscreen().catch(function(){});
+  try{ if(!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen(); }catch(e){}
+  if(!(typeof screenLive === "function" ? screenLive() : false)){
+    if(note) note.textContent = "Screen sharing is still off. Sharing your entire screen now... pick Entire screen in the picker.";
+    if(typeof startScreenShare === "function") await startScreenShare();
+  }
+  if(!(typeof examCameraLive === "function" ? examCameraLive() : camOn)){
+    if(note) note.textContent = "Camera is still off. Turning the camera back on... allow it if the browser asks.";
+    if(typeof startCamera === "function") await startCamera();
+  }
+  var fsOk = !!document.fullscreenElement;
+  var scrOk = (typeof screenLive === "function" ? screenLive() : false);
+  var camOk = (typeof examCameraLive === "function" ? examCameraLive() : !!camOn);
+  if(typeof updateExamPills === "function") updateExamPills();
+  if(fsOk && scrOk && camOk){
+    hideLeaveOverlay();
+    if(currentAttempt){ logEvent(currentAttempt, "Returned to exam", "The student is back in full screen with camera live and entire screen shared. The lock screen closed."); persistAttempt(currentAttempt); }
+    if(typeof checkEvidenceRecovery === "function") checkEvidenceRecovery();
+  } else {
+    var missing = [!fsOk ? "full screen" : null, !scrOk ? "entire screen share" : null, !camOk ? "camera live" : null].filter(Boolean).join(", ");
+    if(note) note.textContent = "Still needed to resume: " + missing + ". Use the buttons above, then press Back to exam again. Or type I quit below to end the exam.";
+    var ov = document.getElementById("leaveOverlay"); if(ov) ov.hidden = false;
+  }
 });
 document.getElementById("quitInput").addEventListener("input", function(){
   var qb = document.getElementById("quitExamBtn");
@@ -1874,7 +2208,7 @@ document.getElementById("quitExamBtn").addEventListener("click", function(){
   submitExam("Quit", "quit");
 });
 
-/* ================= Gate: camera live + fullscreen + consent ================= */
+/* ================= Gate: camera live + entire screen + fullscreen + consent ================= */
 function cameraLive(){
   if(!camOn || !camStream) return false;
   var track = camStream.getVideoTracks && camStream.getVideoTracks()[0];
@@ -1889,24 +2223,55 @@ function cameraLive(){
 }
 function gateReady(){
   var consent = document.getElementById("consent") && document.getElementById("consent").checked;
-  return !!(consent && cameraLive() && document.fullscreenElement);
+  var scr = (typeof screenLive === "function") ? screenLive() : false;
+  return !!(consent && cameraLive() && scr && document.fullscreenElement);
 }
 function updateStartGate(){
   var consentEl=document.getElementById("consent"); var consent=consentEl&&consentEl.checked;
   var live=cameraLive(); var fs=!!document.fullscreenElement;
+  var scr=(typeof screenLive === "function") ? screenLive() : false;
   var cd=document.getElementById("consentDot"), cs=document.getElementById("consentStatus");
   if(cd) cd.className="dot "+(consent?"ok":"wait"); if(cs) cs.textContent=consent?"Consent ticked.":"Not ticked yet.";
   var fd=document.getElementById("fsDot"), fst=document.getElementById("fsStatus");
   if(fd) fd.className="dot "+(fs?"ok":"wait"); if(fst) fst.textContent=fs?"Full screen is on. Required and ready.":"Not in full screen yet. Press Enter full screen.";
   var camd=document.getElementById("camDot"), cams=document.getElementById("camStatus");
-  if(camd && !live && camOn){ /* will be corrected by interval */ }
   if(cams && live) cams.textContent="Camera is on and a live picture was checked. Required and ready.";
-  var btn=document.getElementById("startExamBtn"); if(btn) btn.disabled=!(consent&&live&&fs);
+  var sd=document.getElementById("screenDot"), sst=document.getElementById("screenStatus");
+  if(scr){
+    if(sd) sd.className="dot ok";
+    if(sst) sst.textContent = (typeof screenUnverified !== "undefined" && screenUnverified) ? "Screen sharing on (browser does not confirm entire screen)" : "Entire screen shared. Required and ready.";
+  } else if(typeof screenSurface !== "undefined" && (screenSurface === "window" || screenSurface === "browser")){
+    if(sd) sd.className="dot bad";
+    if(sst) sst.textContent="You shared a window or tab. Stop sharing and share your Entire screen.";
+  }
+  var all = !!(consent && live && scr && fs);
+  var btn=document.getElementById("startExamBtn"); if(btn) btn.disabled=!all;
   var hint=document.getElementById("gateHint");
-  if(hint) hint.textContent = (consent&&live&&fs) ? "All three are ready. You can start now." : "Still needed: "+[!live?"camera on (live picture)":null, !fs?"full screen":null, !consent?"consent ticked":null].filter(Boolean).join(", ")+".";
+  if(hint) hint.textContent = all ? "All four are ready. You can start now." : "Still needed: "+[!live?"camera on (live picture)":null, !scr?"entire screen share":null, !fs?"full screen":null, !consent?"consent ticked":null].filter(Boolean).join(", ")+".";
   var nc=document.getElementById("noCamNote"); if(nc) nc.style.display = live ? "none" : "block";
+  if(typeof updateExamPills === "function") updateExamPills();
 }
-setInterval(function(){ if(currentViewName()==="check") updateStartGate(); }, 700);
+setInterval(function(){ if(currentViewName()==="check") updateStartGate(); if(typeof examActive !== "undefined" && examActive && typeof updateExamPills === "function") updateExamPills(); }, 700);
+/* Test hooks (used for build verification only; no effect on normal use) */
+window.__SEP_TEST__ = {
+  evaluateDisplaySurface: function(s){ return evaluateDisplaySurface(s); },
+  screenLive: function(){ return screenLive(); },
+  gateReady: function(){ return gateReady(); },
+  setFakeScreenStream: function(surface){
+    var track = { readyState:"live", getSettings:function(){ return surface == null ? {} : { displaySurface: surface }; }, addEventListener:function(){}, stop:function(){ this.readyState = "ended"; } };
+    screenStream = { getVideoTracks:function(){ return [track]; }, getTracks:function(){ return [track]; } };
+    screenOn = true; screenSurface = surface; screenUnverified = (surface == null);
+    return track;
+  },
+  clearFakeScreenStream: function(){ screenStream = null; screenOn = false; screenSurface = null; screenUnverified = false; },
+  ringPush: function(src, frame){ ringPush(src === "screen" ? screenRing : camRing, frame); },
+  ringSizes: function(){ return { camera: camRing.length, screen: screenRing.length }; },
+  triggerEvidence: function(t){ return triggerEvidence(t); },
+  finishEvidence: function(){ finishEvidenceStrip(); },
+  activeStrip: function(){ return activeStrip; },
+  setExamActiveForTest: function(v){ examActive = !!v; },
+  setAttemptForTest: function(a){ currentAttempt = a; }
+};
 
 /* ================= Helpers for editors ================= */
 function syncGutter(ta, gut){ if(!ta||!gut) return; var n=(ta.value.match(/\n/g)||[]).length+1; var s=""; for(var i=1;i<=n;i++) s+=i+(i<n?"\n":""); gut.textContent=s; }
@@ -2217,6 +2582,27 @@ document.getElementById("csvBtn").addEventListener("click", function(){
 });
 document.getElementById("backDashBtn").addEventListener("click", function(){ renderDashboard(); showView("teacher"); });
 
+function openEvLightbox(src, cap){
+  var lb = document.getElementById("evLightbox"); if(!lb) return;
+  document.getElementById("evLightboxImg").src = src || "";
+  document.getElementById("evLightboxCap").textContent = cap || "";
+  lb.hidden = false;
+}
+function makeEvThumbs(strip){
+  var wrap = document.createElement("div"); wrap.className = "ev-thumbs";
+  (strip.frames || []).forEach(function(fr, fi){
+    var b = document.createElement("button"); b.type = "button"; b.className = "ev-thumb";
+    b.setAttribute("aria-label", "Enlarge " + fr.source + " picture " + (fi + 1));
+    var img = document.createElement("img"); img.src = fr.data || ""; img.alt = (fr.source === "screen" ? "Screen" : "Camera") + " picture from evidence strip: " + strip.type;
+    var lab = document.createElement("span"); lab.textContent = (fr.source === "screen" ? "Screen" : "Camera") + " · " + (fr.timeLabel || "");
+    b.appendChild(img); b.appendChild(lab);
+    b.addEventListener("click", function(){ openEvLightbox(fr.data, (fr.source === "screen" ? "Screen" : "Camera") + " · " + strip.type + " · " + (fr.timeLabel || "")); });
+    wrap.appendChild(b);
+  });
+  if(!(strip.frames || []).length){ var p = document.createElement("p"); p.className = "muted small"; p.textContent = "No pictures in this strip (camera or screen had no live frame at that moment)."; wrap.appendChild(p); }
+  return wrap;
+}
+function findStrip(att, stripId){ return (att.evidence || []).find(function(s){ return s.id === stripId; }) || null; }
 function getAttempt(id){ return loadAttempts().find(function(a){ return a.id === id; }); }
 function updateAttempt(id, fn){
   var list = loadAttempts();
@@ -2293,6 +2679,10 @@ function renderAttemptDetail(id){
     card.innerHTML = img + '<div class="ft">' + esc(f.type) + '</div>' +
       '<div class="fm">' + esc(f.timeLabel || "") + (f.question ? ", during question " + f.question : ", before the exam started") + "<br>" + esc(f.detail || "") + "</div>" +
       (f.verdict ? '<div style="margin-top:8px"><span class="pill ' + (f.verdict === "Real cheating" ? "bad" : f.verdict === "False alarm" ? "good" : "warn") + '">Your verdict: ' + esc(f.verdict) + "</span></div>" : "");
+    if(f.evidenceStripId){
+      var fstrip = findStrip(att, f.evidenceStripId);
+      if(fstrip){ var flab = document.createElement("p"); flab.className = "small muted"; flab.style.margin = "10px 0 0"; flab.textContent = "Evidence strip for this flag:"; card.appendChild(flab); card.appendChild(makeEvThumbs(fstrip)); }
+    }
     var vrow = document.createElement("div"); vrow.className = "verdicts";
     ["Reviewed","Real cheating","False alarm"].forEach(function(v){
       var b = document.createElement("button"); b.type = "button"; b.className = "btn" + (f.verdict === v ? " on" : "");
@@ -2307,13 +2697,46 @@ function renderAttemptDetail(id){
     flagBox.appendChild(card);
   });
 
+  var evBox = document.getElementById("attEvidence"); if(evBox){
+    evBox.innerHTML = "";
+    var strips = att.evidence || [];
+    if(!strips.length) evBox.innerHTML = '<div class="card"><p class="muted">No evidence strips in this attempt. Pictures are saved only around a flagged moment.</p></div>';
+    strips.forEach(function(strip, si){
+      var scard = document.createElement("div"); scard.className = "ev-strip";
+      var shead = document.createElement("div"); shead.className = "ev-strip-head"; shead.textContent = strip.type || "Evidence";
+      var smeta = document.createElement("div"); smeta.className = "ev-strip-meta";
+      smeta.textContent = "Started " + (strip.timeLabel || "") + (strip.question ? ", question context " + strip.question : "") + (strip.endedAt ? ", ended " + fmtDate(strip.endedAt) : ", still open") + " · " + (strip.frames || []).length + " picture(s): " + (strip.frames || []).filter(function(x){ return x.source === "camera"; }).length + " camera, " + (strip.frames || []).filter(function(x){ return x.source === "screen"; }).length + " screen. Click a picture to enlarge.";
+      scard.appendChild(shead); scard.appendChild(smeta);
+      scard.appendChild(makeEvThumbs(strip));
+      if(strip.verdict){ var vp = document.createElement("div"); vp.style.marginTop = "8px"; vp.innerHTML = '<span class="pill ' + (strip.verdict === "Real cheating" ? "bad" : strip.verdict === "False alarm" ? "good" : "warn") + '">Your verdict: ' + esc(strip.verdict) + "</span>"; scard.appendChild(vp); }
+      var svrow = document.createElement("div"); svrow.className = "verdicts";
+      ["Reviewed","Real cheating","False alarm"].forEach(function(v){
+        var b = document.createElement("button"); b.type = "button"; b.className = "btn" + (strip.verdict === v ? " on" : "");
+        b.textContent = v; b.setAttribute("aria-label", "Mark this evidence strip as " + v);
+        b.addEventListener("click", function(){
+          updateAttempt(id, function(x){ if(x.evidence && x.evidence[si]) x.evidence[si].verdict = v; });
+          renderAttemptDetail(id);
+        });
+        svrow.appendChild(b);
+      });
+      scard.appendChild(svrow);
+      evBox.appendChild(scard);
+    });
+  }
+
   var log = document.getElementById("attLog"); log.innerHTML = "";
   if(!att.events.length) log.innerHTML = "<li class='muted'>No events logged.</li>";
   att.events.forEach(function(e){
     var li = document.createElement("li");
     li.innerHTML = "<strong>" + esc(e.timeLabel || "") + "</strong>, " + esc(e.type) + (e.detail ? ": " + esc(e.detail) : "") + (e.question ? " (question " + e.question + ")" : "");
+    if(e.evidenceStripId){
+      var estrip = findStrip(att, e.evidenceStripId);
+      if(estrip){ var elab = document.createElement("div"); elab.className = "small muted"; elab.textContent = "Evidence for this entry:"; li.appendChild(elab); li.appendChild(makeEvThumbs(estrip)); }
+    }
     log.appendChild(li);
   });
+  var lbClose = document.getElementById("evLightboxClose");
+  if(lbClose && !lbClose._bound){ lbClose._bound = true; lbClose.addEventListener("click", function(){ document.getElementById("evLightbox").hidden = true; }); }
 }
 setCamUI(false, false);
 </script>
