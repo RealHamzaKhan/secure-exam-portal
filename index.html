@@ -381,6 +381,21 @@
   .opt-edit input[type="text"]{flex:1}
   .two-col{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
   @media (max-width:760px){.two-col{grid-template-columns:1fr}.mat-pdf{height:380px}}
+
+  /* ============ Free playground workspace ============ */
+  .ws-block{border:1px solid var(--line-strong);border-radius:12px;padding:16px 18px;background:var(--surface);margin:0 0 14px}
+  .ws-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .ws-kind{font-weight:700;font-size:13px;color:var(--accent-dark);background:var(--accent-soft);border-radius:999px;padding:3px 11px;flex:none}
+  .ws-label{display:flex;gap:8px;align-items:center;flex:1;min-width:210px;font-size:13.5px;font-weight:600;color:var(--body2)}
+  .ws-label input{flex:1;min-width:120px;padding:7px 10px;font-size:14px}
+  .ws-addbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+  .ws-testline{font-weight:600;font-size:13.5px;margin-top:10px;color:var(--body2)}
+  .ws-testline.good{color:var(--ok)}
+  .files-ready{border:1px solid var(--ok-line);background:var(--ok-bg);border-radius:12px;padding:14px 18px;margin:0 0 18px}
+  .files-ready h2{margin:0 0 4px;font-size:15.5px}
+  .files-ready .fname{font-family:"JetBrains Mono",monospace;font-weight:600;color:var(--ink-strong)}
+  .mat-img{cursor:zoom-in}
+  .ws-outimg{max-width:100%;border:1px solid var(--line);border-radius:9px;margin-top:8px;display:block}
   </style>
 </head>
 <body>
@@ -426,6 +441,7 @@
         <h2>Give an exam</h2>
         <p>Enter your name, roll number and the exam code, do a short camera check, and the exam starts.</p>
         <p>Demo code <span class="code-chip">DEMO01</span> · 8 questions, same paper for everyone</p>
+        <p>Full system demo <span class="code-chip">FULLTEST</span> · uploaded PDF paper, dataset and image materials, every question type, workspace blocks</p>
         <button class="btn linklike" data-nav="join">Open student entry <span aria-hidden="true">&rarr;</span></button>
       </div>
       <div class="entry">
@@ -633,8 +649,9 @@
       <div class="paper-head">
         <h1 style="font-size:24px;margin:0 0 6px" id="paperTitle">Your exam paper</h1>
         <p class="muted" id="paperMeta" style="margin:0"></p>
-        <p class="small muted" style="margin:8px 0 0">You can attempt the questions in any order. Scroll freely. Your work saves as you type.
-          Do not leave this screen. If you leave, it is recorded, and the exam stays locked until you come back or quit.</p>
+        <p class="small muted" style="margin:8px 0 0">Read the whole paper first. Then build your own workspace below it: add a text box for a written
+          answer, a code cell for a coding question, a file answer where you need one, and label each block with the question it answers.
+          Everything saves as you type. Do not leave this screen. If you leave, it is recorded, and the exam stays locked until you come back or quit.</p>
       </div>
 
       <div class="paper-cam">
@@ -662,22 +679,38 @@
       <div id="paperTop"></div>
       <div id="paperQuestions"></div>
 
-      <div class="qcard scratch-card">
-        <div class="qcard-head">
-          <span class="qnum">Scratch work</span>
-          <span class="pill warn">Not marked</span>
+      <div style="margin-top:26px">
+        <h2 style="font-size:21px;margin:0 0 6px">Your workspace</h2>
+        <p class="small muted" style="margin:0 0 14px;max-width:68ch">This space is yours. Build it the way you want to work: one block per answer, or rough blocks first and clean ones after.
+          Label a block with the question it answers (for example <span class="code-chip">Q3</span>) so your teacher can match it to the paper.
+          A block with no label is scratch: your teacher can see it, but it is not marked. Blocks save as you type and come back in the same order if the page refreshes.</p>
+        <div class="ws-addbar" role="group" aria-label="Add a workspace block">
+          <span class="seclabel" style="margin:0">Add:</span>
+          <button class="btn small" id="wsAddText" type="button">+ Text box</button>
+          <button class="btn small" id="wsAddPy" type="button">+ Code cell (Python)</button>
+          <button class="btn small" id="wsAddCpp" type="button">+ Code cell (C++)</button>
+          <button class="btn small" id="wsAddFile" type="button">+ File answer</button>
         </div>
-        <p class="small muted" style="margin:0 0 6px">Rough work only. Your teacher can see it, but it is not marked.</p>
-        <label class="f" for="scratchText">Scratch notes</label>
-        <textarea id="scratchText" rows="4" placeholder="Write rough notes here."></textarea>
-        <label class="f" for="scratchStdin">Input (stdin) for scratch runs</label>
-        <textarea id="scratchStdin" rows="2" style="font-family:'JetBrains Mono',monospace;font-size:13.5px" placeholder="Text your scratch code reads with input()"></textarea>
-        <div id="scratchCells"></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
-          <button class="btn small" id="scratchAddBtn" type="button">Add code cell</button>
-          <button class="btn small" id="scratchRunAllBtn" type="button">Run all cells</button>
-          <span class="hint" id="scratchStatus" style="margin:0"></span>
+        <div class="two-col" style="margin-bottom:6px">
+          <div>
+            <label class="f" for="wsStdin" style="margin-top:0">Input (stdin), shared by all your code blocks</label>
+            <textarea id="wsStdin" rows="2" style="font-family:'JetBrains Mono',monospace;font-size:13.5px" placeholder="Text your code reads with input() or cin"></textarea>
+          </div>
+          <div>
+            <label class="f" for="wsPackages" style="margin-top:0">Python packages (comma separated, optional)</label>
+            <input type="text" id="wsPackages" placeholder="e.g. numpy, pandas" />
+          </div>
         </div>
+        <div style="margin:4px 0 16px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <label class="btn small" for="wsOwnFiles">Add your own file</label>
+            <input type="file" id="wsOwnFiles" multiple hidden />
+            <span class="hint" style="margin:0">Your files join the teacher's files in the code sandbox, under their file names.</span>
+          </div>
+          <div class="filelist" id="wsOwnFileList"></div>
+        </div>
+        <div id="wsBlocks"></div>
+        <p class="hint" id="wsEmpty">No blocks yet. Add a text box or a code cell above to start working.</p>
       </div>
 
       <div class="card" style="text-align:center;margin-top:6px">
@@ -705,6 +738,12 @@
         </div>
         <p class="small muted" style="line-height:1.55;margin:16px 0 0">The browser Esc key and closing the window cannot be blocked by any website. Leaving is recorded, and this exam stays locked until you return or quit.</p>
       </div>
+    </div>
+
+    <div class="ev-lightbox" id="examLightbox" hidden role="dialog" aria-modal="true" aria-label="Enlarged picture from the paper">
+      <img id="examLightboxImg" alt="Enlarged picture from the paper" />
+      <p id="examLightboxCap"></p>
+      <button class="btn" id="examLightboxClose" type="button">Close</button>
     </div>
 
     <div class="leave-overlay" id="finishConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="finishConfirmTitle">
@@ -830,7 +869,7 @@
       <div>
         <p class="seclabel" style="margin:0 0 4px">Your assessments</p>
         <h2 style="margin:0">Build exams, quizzes and assignments</h2>
-        <p class="small muted" style="margin:6px 0 0;max-width:64ch">Make any paper: MCQs, true/false, short and long answers, coding questions, file upload answers. Attach helping materials, or upload the paper itself as an image or PDF. Students get exactly what you build, in the same order and with the same marks.</p>
+        <p class="small muted" style="margin:6px 0 0;max-width:64ch">Make any paper: MCQs, true/false, short and long answers, coding questions, file upload answers. Attach helping materials, or upload the paper itself as a PDF, DOCX, TXT or image. Students get exactly what you build, in the same order and with the same marks.</p>
       </div>
       <div class="dash-actions">
         <button class="btn primary" id="newAssessBtn" type="button">New assessment</button>
@@ -879,6 +918,10 @@
         <input type="number" id="bMinutes" min="1" max="600" value="60" />
       </div>
     </div>
+    <label class="f" for="bTotalMarksManual">Total marks for an uploaded paper (only if you build no questions)</label>
+    <input type="number" id="bTotalMarksManual" min="0" step="0.5" placeholder="e.g. 50" style="max-width:200px" />
+    <p class="hint">Two ways to make a paper, and you can mix them. <strong>Build mode:</strong> add questions below and the marks add up by themselves.
+      <strong>Upload-only mode:</strong> upload the paper file below, add no questions, and type the total marks here. The student then builds his whole attempt as workspace blocks and you mark the total by hand.</p>
     <label class="f" for="bTitle">Title</label>
     <input type="text" id="bTitle" placeholder="e.g. Data Structures, Mid Term" />
     <label class="f" for="bCode">Code (students type this to join)</label>
@@ -892,16 +935,16 @@
     </label>
 
     <h2 style="margin-top:26px">Paper file (optional)</h2>
-    <p class="small muted" style="max-width:66ch">Upload the paper itself as an image or a PDF. It is shown at the top of the student paper. You can then add just answer questions below it, or mix both ways: paper file plus built questions.</p>
+    <p class="small muted" style="max-width:66ch">Upload the paper itself as a PDF, a Word DOCX, a plain text TXT, or an image. Any format is accepted and stored. Students read it inside the page, with zoom, at the top of their paper. There is no download button for it. An old Word .doc cannot be shown in a browser page, so use PDF, DOCX, TXT or an image. You can then add built questions below it, or mix both ways: paper file plus built questions.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <label class="btn" for="bPaperInput">Upload paper image or PDF</label>
-      <input type="file" id="bPaperInput" accept="image/*,.pdf" hidden />
+      <label class="btn" for="bPaperInput">Upload paper (PDF, DOCX, TXT or image)</label>
+      <input type="file" id="bPaperInput" accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.gif,.bmp,image/*,text/plain,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
       <span class="hint" id="bPaperInfo" style="margin:0">No paper file yet.</span>
       <button class="btn small danger" id="bPaperRemove" type="button" hidden>Remove paper file</button>
     </div>
 
     <h2 style="margin-top:26px">Helping materials (optional)</h2>
-    <p class="small muted" style="max-width:66ch">Attach any files: a formula sheet, a dataset, a reading, a zip. Any format works (PDF, Word, images, zip, text). Images and PDFs open inside the student paper. Everything else gets an open and download button. Materials are read only for students.</p>
+    <p class="small muted" style="max-width:66ch">Attach any files: a formula sheet, a dataset, a reading, a zip. Any format works (PDF, Word, images, zip, text). On the student side each material is listed with its file name and type, plus a short line showing how to use it in code. Every material is loaded into the student's code sandbox under its exact file name, so code uses it by name, for example pd.read_csv("data.csv"). Images are also shown inline in the paper. Students get no download button for materials: everything is used inside the playground.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <input type="text" id="bMatLabel" placeholder="Label, e.g. Formula sheet" style="flex:1;min-width:200px" />
       <label class="btn" for="bMatInput">Add material file</label>
@@ -1027,10 +1070,63 @@ var DEMO_DEF = (function(){
   d.instructions = ""; d.allowMaterials = true; d.materials = []; d.paperFile = null; d.totalMinutes = null;
   return d;
 })();
+
+/* ================= FULLTEST: seeded full-system demo =================
+   Like DEMO01, this assessment is built in. Its paper PDF, CSV dataset and
+   PNG image live in IndexedDB under fixed ids, written once on first load
+   from the embedded bytes below, so the paper viewer, the zoom, the
+   materials-in-sandbox flow and every question type all work with no
+   teacher setup at all. */
+var FULLTEST_CSV = "name,marks\nAli,72\nBisma,85\nChen,64\nDua,91\nEmre,58\nFatima,77\nGeorge,83\nHina,69\nIvan,95\nJia,74\nKofi,66\nLena,88\n";
+var FULLTEST_PDF_B64 = "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUiA0IDAgUl0gL0NvdW50IDIgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA1IDAgUiAvRjIgNiAwIFIgPj4gPj4gL0NvbnRlbnRzIDcgMCBSID4+CmVuZG9iago0IDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNTk1IDg0Ml0gL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgL0YyIDYgMCBSID4+ID4+IC9Db250ZW50cyA4IDAgUiA+PgplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCjYgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhLUJvbGQgPj4KZW5kb2JqCjcgMCBvYmoKPDwgL0xlbmd0aCA4MzEgPj4Kc3RyZWFtCkJUIC9GMiAxNiBUZiA1NiA3NzIgVGQgKEZ1bGwgU3lzdGVtIFRlc3QgLSBQYXBlciBcKHBhZ2UgMSBvZiAyXCkpIFRqIEVUCkJUIC9GMSAxMiBUZiA1NiA3MzAgVGQgKFJlYWQgdGhlIHdob2xlIHBhcGVyLCB0aGVuIGJ1aWxkIHlvdXIgYXR0ZW1wdCBpbiB5b3VyIHdvcmtzcGFjZSBiZWxvdyBpdC4pIFRqIEVUCkJUIC9GMSAxMiBUZiA1NiA3MDggVGQgKCkgVGogRVQKQlQgL0YxIDEyIFRmIDU2IDY4NiBUZCAoUS1BIFwoZnJvbSB0aGUgcGFwZXJcKTogSW4gb25lIGxpbmUsIHdoYXQgZG9lcyBhIHF1ZXVlIGRvPykgVGogRVQKQlQgL0YxIDEyIFRmIDU2IDY2NCBUZCAoUS1CIFwoZnJvbSB0aGUgcGFwZXJcKTogTmFtZSBvbmUgdGhpbmcgYSBoYXNoIHRhYmxlIGlzIHVzZWQgZm9yLikgVGogRVQKQlQgL0YxIDEyIFRmIDU2IDY0MiBUZCAoUS1DIFwoZnJvbSB0aGUgcGFwZXJcKTogV2hpY2ggaXMgZmFzdGVyIGZvciBzZWFyY2ggaW4gYSBzb3J0ZWQgbGlzdCBvZikgVGogRVQKQlQgL0YxIDEyIFRmIDU2IDYyMCBUZCAoICAgICAgICBvbmUgbWlsbGlvbiBpdGVtczogbGluZWFyIHNlYXJjaCBvciBiaW5hcnkgc2VhcmNoPyBPbmUgbGluZS4pIFRqIEVUCkJUIC9GMSAxMiBUZiA1NiA1OTggVGQgKCkgVGogRVQKQlQgL0YxIDEyIFRmIDU2IDU3NiBUZCAoTWF0ZXJpYWxzOiBzdHVkZW50cy5jc3YgaG9sZHMgY2xhc3MgbWFya3MuIGNoYXJ0LnBuZyBpcyBhIHNtYWxsIGNoYXJ0LikgVGogRVQKQlQgL0YxIDEyIFRmIDU2IDU1NCBUZCAoSW4geW91ciBjb2RlLCB1c2UgdGhlIGZpbGUgbmFtZXMgZXhhY3RseTogc3R1ZGVudHMuY3N2IGFuZCBjaGFydC5wbmcuKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjggMCBvYmoKPDwgL0xlbmd0aCA1OTYgPj4Kc3RyZWFtCkJUIC9GMiAxNiBUZiA1NiA3NzIgVGQgKEZ1bGwgU3lzdGVtIFRlc3QgLSBQYXBlciBcKHBhZ2UgMiBvZiAyXCkpIFRqIEVUCkJUIC9GMSAxMiBUZiA1NiA3MzAgVGQgKENvZGluZyB0YXNrIFwoZnJvbSB0aGUgcGFwZXJcKTopIFRqIEVUCkJUIC9GMSAxMiBUZiA1NiA3MDggVGQgKFdyaXRlIGEgcHJvZ3JhbSB0aGF0IHJlYWRzIG9uZSBpbnRlZ2VyIG4gYW5kIHByaW50cyB0aGUgc3VtIG9mIHRoZSkgVGogRVQKQlQgL0YxIDEyIFRmIDU2IDY4NiBUZCAoZmlyc3QgbiBzcXVhcmVzOiAxKjEgKyAyKjIgKyAuLi4gKyBuKm4uKSBUaiBFVApCVCAvRjEgMTIgVGYgNTYgNjY0IFRkIChFeGFtcGxlOiBpbnB1dCAzIHNob3VsZCBwcmludCAxNC4pIFRqIEVUCkJUIC9GMSAxMiBUZiA1NiA2NDIgVGQgKCkgVGogRVQKQlQgL0YxIDEyIFRmIDU2IDYyMCBUZCAoWW91IG1heSBkbyB0aGlzIHRhc2sgaW4gYSBQeXRob24gb3IgQysrIGJsb2NrIGluIHlvdXIgd29ya3NwYWNlLCkgVGogRVQKQlQgL0YxIDEyIFRmIDU2IDU5OCBUZCAob3IgYW5zd2VyIHRoZSBidWlsdCBjb2RpbmcgcXVlc3Rpb25zIGJlbG93IHRoZSBwYXBlci4gQm90aCBhcmUgZmluZS4pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDkKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDEyMSAwMDAwMCBuIAowMDAwMDAwMjU3IDAwMDAwIG4gCjAwMDAwMDAzOTMgMDAwMDAgbiAKMDAwMDAwMDQ2MyAwMDAwMCBuIAowMDAwMDAwNTM4IDAwMDAwIG4gCjAwMDAwMDE0MjAgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA5IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgoyMDY3CiUlRU9G";
+var FULLTEST_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAUAAAADICAIAAAAWZq/8AAAKNUlEQVR4nO3de1SUZR7A8d8MM7Aqi0c7Jz3rdvEIoiCsV24lILfWZTNDbW1r2zXNvJeVCiJewyRJkeuintqtLGvLC1JnN1sX8QaUCtptj7ZY1Fa2yQYCxgwz+8e7O8eDSKw6Mb/6fv7CZ973mWdmztdnHOc9mFpamgSATubuXgCAK0fAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKGZx39Sx0VHumxzQpaz8sDumZQcGFHPjDmxw0188gBZufSvKDgwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoZunuBeD7YOqaxe6bfHvGk+6bXDt2YEAxAgYUI2BAMQIGFCNgQDECBhQjYEAxAgYUI2BAMQIGFCNgQDECBhQjYEAxAgYUI2BAMQIGFCNgQDECBhQjYEAxAgYUI2BAMQIGFCNgQDECBhQjYEAxAgYUI2BAMQIGFCNgQDF+O2GX8Nv34JnYgQHFCBhQjIABxQgYUIyAAcUIGFCMgAHFCBhQjIABxfgmFr6HfjjfnGMHBhQjYEAxAgYUI2BAMQIGFCNgQDECBhQjYEAxAgYUI2BAMQIGFCNgQDECBhQjYEAxLidU6YdzuRw6xw4MKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIeejkhl8sBXcEODChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbAgGIEDChGwIBiFnffQWx01BWc1T/x1mu+EpcrWBLr6Rzr6S7swIBippaWpu5eA4ArxA4MKEbAgGIEDChGwIBiBAwoRsCAYgQMKEbA37WKI4ftdnt3r+Ky7HZ7ZcWR7l4FuspzA05KiF25Ypnrj5lrViUlxH7rWcnjk67JMVfpcndRX3/uzb1vWCyWrhzsvmVczgvbnrNYLHvf+Et9/Tk3LQnXlucGbLV61338scPhEBGn0/npPz+xWr27e1FX67XSPRFRHvRN2na2Pf+ciIRHRr7+Wml3rwVd4vaLGa5GwODAD95/Pyg4+PTpU4MG+X905iMROVNbm52ddf58Y3Ly7VPumioiyeOTxkbHBAQMnjR5inFifX39owsXLF+x+tixt19/vdQkppmz5owZE+aauagw/7333jWJpKVnZCxLW7U6c8CAnzY1Nc2cMe35F14ymUy/uWdq9lM5/fr3X/TowzfedNP8BQurjx8rKdm18JFFuTkbvjr3ld1mmz13/tChQY2Nje1GXPfiWsbNAwcaI1WVFWnpGSJSX39u/ZPrGhsbB/xkgHFTh/Mkj0+KjompqT4+9e57Tp448c47J1MmTZ5y19Rz577KWre2pbm5R8+eS1KX9u17nYh8/fW/s9dnNTQ0WC3W9IwVffr0EZGtW4pPnqhpaGi4f/oDY6NjOnn2Ghq+bmlpfuyRhx95dFFpye577r3P7S8wrprn7sAiEhYWXlVVISJvVVWOCQs3BnfseGXmg7Nz84q2v7jNGLHZWuPjE1z12my21Ssz5i14+OaBA5/94zO5eUUZK1btfePPrmltttbAIUPy8otunzCxID83Pj7x4IFyEamsPBIdE2symUQkLDy8pqba4XA4nM7Tp06JSE1NdXh45O8L81MmTd6wMTc9Y2X2+nUicunIpctwDdbV1fXr119ECgvyxsXF5+UX3To2urX1m8vN09r6zYQJEzduKti4ITtl8pScTfnGoy7Mz4uPT8zNL4qPTywqyDcOLizIi42N25RbEJ+Q+MzTW41H2rt37015hasfX5uXm9P5szft/hk9evTM3pDTr3//urq6a/cywo08egcePSZs585Xfzdt+rGjR++YmGIMzpo9d99f3zxy+FBTU7MxYjZ7jRo9xnVWzsanEpJuGzlylIhEREStzVw98c6UpenLXQeYTKaxY2NEJHZcXGFB3oKHFj6+euWvpv760MEDd999r3FMWFhEefn+Qf7+AQGDPzx9qrm5uaamesIdE7duKf7k00+MYy60XHA4HFVVle1GzGZzu2W4tLXZjVurjx9fvGSpiERG3eLl5SUiHc5jNpsDhww1m80WiyUwcIjZbL5w4RsRqa4+tiQtXUTGxcVvLi40zjp69O3HFqWKyG0/Hx8dEyMiTqdz/C9+KSI33HBjU9P5rjx7IuLl5WW3267kBcN3zqMD9vPzM5tMZ89+ISK9evUyBlcsT4+JGZcyafLuXTuMES8vL6MKEbHZWmtrPxSR5OTbRSR16bKamupX/vTSm3v3pqalG8eYTGajGRHx9rZef30/k9n8ry+//Pyzz/wDAozx4SNGbt5c9O47J0NCQ318fKqPH7PZbH369G1ra1ufvdHb29vhcJw8ecJsNl86cukyLnpEvZubm3v27OkqxOFwOJ1OEelwHovFavzg7e3jeowiYpzSjqPNYfxgNpt79fIVEavV6uvr+7/bTd/67Bmampr8/Hp34fVB9/Pot9AiEhYesXVL8ajRo10jf//gg3Fxca2trTZbB7uE1eqdX1D8+eefle4paWo6/9D8OcHBw9KXLa+sOOw6pq3NXnHksIiU/W3fiBGjRCQuLr4gPzc8ItJ1jI+PT9++15Xv3x8SEhoSGvryy9uHDx8hIsNCQg6U7xeRqsqKbc8/2+FIu2VcvLyg4ODa2n+ISPCwkIMHy0XkwIH9Ro0dznM5I0aMKivbJyJlZfuGDx9pDA4dGmTM+VppyebiIhExmdq/vp0/e06nw+FwnDlTGxQc3PkC4CE8egcWkYjIqK1bip/+w3OukYl3psyd/eAgf39fX1+bzWa1WtudYjabM5avmjNrxiB//8ioW+bMesDhdNz322muA7y9fcr3l21/cZvvj39svI+NHReXl5szY+aDF88THh5RuqfEz693UNCwEzXV06c/ICLz5j+UvT6rZPdOLy+vxxandThy6TJcn2wlJCS9VVUZHDxs7rwFT2Su2fnqK8NCQoxP1y83T4dmzZn3ZNbaPbt3/ahHjyWp/31nMXfegqystbt2vNrL1/fifzJcrPNnLzT0Z0vTFgcGDklMvK3zBcBDcEG/iMjZs1+seyJzw8Zcd9+R0+nMXLMqdemydv8V7DnsdnvWusz0ZSu6eyHoEgKWQ4cOPPP01iWp6QEBg7t7LcD/h4ABxTz9QywAnSBgQDECBhQjYEAxAgYUI2BAMQIGFCNgQDECBhT7D0e9a7ROwAUfAAAAAElFTkSuQmCC";
+var FULLTEST_DEF = {
+  id: "builtin-fulltest", kind: "Exam", builtin: true, code: "FULLTEST",
+  title: "Full System Test (demo)", totalMinutes: 45, manualTotalMarks: "",
+  instructions: "This demo assessment exercises the whole system in one paper. Read the uploaded paper above (use the zoom buttons), answer Q1 and Q2 by tapping, and build the rest in your workspace: a text block labelled Q3, code blocks labelled Q4 and Q5, and a file answer block labelled Q6. The files students.csv and chart.png are already inside your code area: use their names, for example pd.read_csv(\"students.csv\") and Image.open(\"chart.png\").",
+  allowMaterials: true,
+  paperFile: { blobId: "seed_fulltest_paper", name: "fulltest-paper.pdf", mime: "application/pdf", size: 2310 },
+  materials: [
+    { blobId: "seed_fulltest_csv", name: "students.csv", mime: "text/csv", size: 109, label: "Class marks dataset" },
+    { blobId: "seed_fulltest_png", name: "chart.png", mime: "image/png", size: 2670, label: "Demo chart" }
+  ],
+  questions: [
+    { type: "mcq", marks: 3, seconds: 90, text: "Which data structure gives first in, first out (FIFO) order?", options: ["Stack", "Queue", "Tree", "Graph"], correct: 1 },
+    { type: "tf", marks: 2, seconds: 60, text: "Binary search works correctly on an unsorted list.", options: ["True", "False"], correct: 1 },
+    { type: "long", marks: 8, seconds: 300, text: "In your own words, explain how a hash table stores a value and then finds it again later. Give one real life example. Answer in a text block in your workspace, labelled Q3." },
+    { type: "code", lang: "python", marks: 6, seconds: 420, packages: [], timeLimit: 10,
+      text: "Python: Read one integer n from input. Print the sum of the squares of the numbers from 1 to n (1*1 + 2*2 + ... + n*n). Example: input 3 should print 14. Answer in a Python code block in your workspace, labelled Q4.",
+      starter: "n = int(input())\n# Write your code here: add up 1*1 + 2*2 + ... + n*n and print the total\n",
+      tests: [ { input: "3", expected: "14" }, { input: "5", expected: "55" } ] },
+    { type: "code", lang: "cpp", marks: 6, seconds: 420, packages: [], timeLimit: 10,
+      text: "C++: Read one integer n from input (cin). Print n*n, the square of n. Example: input 7 should print 49. Answer in a C++ code block in your workspace, labelled Q5.",
+      starter: "#include <bits/stdc++.h>\nusing namespace std;\nint main(){\n    long long n;\n    if(!(cin >> n)) return 0;\n    // Write your code here: print n*n\n    return 0;\n}\n",
+      tests: [ { input: "7", expected: "49" }, { input: "12", expected: "144" } ] },
+    { type: "file", marks: 5, seconds: 300, fileExts: "", text: "Upload one file that shows your work for this demo, for example a screenshot of your workspace or a text file with your name in it. Answer with a file answer block in your workspace, labelled Q6." }
+  ]
+};
+function ensureFulltestSeed(){
+  var jobs = [];
+  function seedOne(id, make){
+    jobs.push(idbGet(id).then(function(existing){
+      if(existing) return;
+      return make().then(function(blob){ if(blob) return idbPut(id, blob); });
+    }).catch(function(){}));
+  }
+  seedOne("seed_fulltest_paper", function(){ return dataUrlToBlob("data:application/pdf;base64," + FULLTEST_PDF_B64); });
+  seedOne("seed_fulltest_png", function(){ return dataUrlToBlob("data:image/png;base64," + FULLTEST_PNG_B64); });
+  seedOne("seed_fulltest_csv", function(){ return Promise.resolve(new Blob([FULLTEST_CSV], { type: "text/csv" })); });
+  return Promise.all(jobs);
+}
+var fulltestSeedPromise = null;
+if(typeof window !== "undefined"){ try{ fulltestSeedPromise = ensureFulltestSeed(); }catch(e){} }
+
 function setActiveExam(def){
   EXAM = JSON.parse(JSON.stringify(def));
   if(!EXAM.questions) EXAM.questions = [];
   TOTAL_MARKS = EXAM.questions.reduce(function(s,q){ return s + (q.marks || 0); }, 0);
+  /* Upload-only papers have no built questions: the teacher types the total. */
+  if(!TOTAL_MARKS && parseFloat(EXAM.manualTotalMarks) > 0) TOTAL_MARKS = parseFloat(EXAM.manualTotalMarks);
   AUTO_MAX = EXAM.questions.reduce(function(s,q){ return s + ((q.type === "short" || q.type === "long" || q.type === "file") ? 0 : (q.marks || 0)); }, 0);
 }
 
@@ -1045,7 +1141,7 @@ function saveSettings(s){ try{ localStorage.setItem(LS_SETTINGS, JSON.stringify(
 var LS_ASSESSMENTS = "sep_live_assessments_v1";
 function loadCustomAssessments(){ try{ return JSON.parse(localStorage.getItem(LS_ASSESSMENTS)) || []; }catch(e){ return []; } }
 function saveCustomAssessments(list){ try{ localStorage.setItem(LS_ASSESSMENTS, JSON.stringify(list)); }catch(e){} }
-function getAllAssessments(){ return [DEMO_DEF].concat(loadCustomAssessments()); }
+function getAllAssessments(){ return [DEMO_DEF, FULLTEST_DEF].concat(loadCustomAssessments()); }
 function findAssessmentByCode(code){
   var c = String(code || "").trim().toUpperCase();
   return getAllAssessments().find(function(a){ return String(a.code || "").toUpperCase() === c; }) || null;
@@ -1654,36 +1750,64 @@ function resolveOptions(att){
     return order;
   });
 }
+/* ---------- Free playground state (v2) ----------
+   paperState = { v:2, mcq:{}, blocks:[], wsStdin:"", wsPackages:"",
+                  wsTests:{ qIdx: {passed,total,systemError} }, ownFileNames:[] }
+   A block = { id, kind:"text"|"python"|"cpp"|"file", label:"Q3" (free text),
+               text / code, lastOut:{text,status,images:[]},
+               fileBlobId, fileName, fileSize, fileMime, testLine }
+   MCQ and True/False stay as one-tap answers in the paper. Everything else
+   (written answers, coding answers, file answers, scratch) lives in blocks
+   the student creates and labels himself. */
+var blockSeq = 0;
+function newBlockId(){ return "blk_" + Date.now().toString(36) + "_" + (++blockSeq) + Math.floor(Math.random() * 1e6).toString(36); }
 function defaultPaperState(){
-  var st = { mcq: {}, texts: {}, coding: {}, files: {}, scratch: { text: "", cells: [""] } };
   var settings = loadSettings();
+  return { v: 2, mcq: {}, blocks: [], wsStdin: "", wsPackages: (EXAM.builtin && settings.builderPackages) ? settings.builderPackages : "", wsTests: {}, ownFileNames: [] };
+}
+/* Older attempts (fixed per-question boxes) migrate into labelled blocks so
+   work in progress is never lost when the playground replaces the old boxes. */
+function migratePaperState(st){
+  if(!st || st.v === 2) { if(st && !st.blocks) st.blocks = []; if(st && !st.wsTests) st.wsTests = {}; if(st && !st.ownFileNames) st.ownFileNames = []; return st; }
+  var out = defaultPaperState();
+  out.mcq = st.mcq || {};
   EXAM.questions.forEach(function(q, idx){
-    if(q.type === "code"){
-      st.coding[idx] = {
-        cells: [q.starter || ""],
-        stdin: (q.tests && q.tests[0]) ? q.tests[0].input : "",
-        packages: (EXAM.builtin && settings.builderPackages && q.lang === "python") ? settings.builderPackages : (q.packages || []).join(", "),
-        fileNames: []
-      };
+    var label = "Q" + (idx + 1);
+    if((q.type === "short" || q.type === "long") && st.texts && st.texts[idx] && st.texts[idx].trim()){
+      out.blocks.push({ id: newBlockId(), kind: "text", label: label, text: st.texts[idx], lastOut: null });
+    }
+    if(q.type === "code" && st.coding && st.coding[idx] && (st.coding[idx].cells || []).some(function(c){ return (c || "").trim(); })){
+      out.blocks.push({ id: newBlockId(), kind: q.lang === "cpp" ? "cpp" : "python", label: label, code: (st.coding[idx].cells || []).join("\n\n"), lastOut: null, testLine: "" });
+    }
+    if(q.type === "file" && st.files && st.files[idx] && st.files[idx].blobId){
+      var f = st.files[idx];
+      out.blocks.push({ id: newBlockId(), kind: "file", label: label, fileBlobId: f.blobId, fileName: f.name, fileSize: f.size || 0, fileMime: f.mime || "" });
     }
   });
-  return st;
+  if(st.scratch){
+    if(st.scratch.text && st.scratch.text.trim()) out.blocks.push({ id: newBlockId(), kind: "text", label: "", text: st.scratch.text, lastOut: null });
+    (st.scratch.cells || []).forEach(function(c){ if((c || "").trim()) out.blocks.push({ id: newBlockId(), kind: "python", label: "", code: c, lastOut: null, testLine: "" }); });
+  }
+  return out;
 }
-function joinedCode(idx){
-  var q = EXAM.questions[idx];
-  var st = paperState.coding[idx];
-  if(!st) return "";
-  if(q.lang === "cpp") return nbJoinCpp(st.cells);
-  return st.cells.join("\n\n");
+function labelToQIdx(label){
+  var m = String(label || "").trim().match(/^q\s*(\d+)\b/i);
+  if(!m) return -1;
+  var n = parseInt(m[1], 10) - 1;
+  return (n >= 0 && n < EXAM.questions.length) ? n : -1;
+}
+function blocksForQ(idx, kind){
+  return (paperState.blocks || []).filter(function(b){ return labelToQIdx(b.label) === idx && (!kind || b.kind === kind); });
 }
 function isAnswered(idx){
   var q = EXAM.questions[idx];
   if(q.type === "mcq" || q.type === "tf") return paperState.mcq[idx] != null;
-  if(q.type === "short" || q.type === "long") return !!(paperState.texts[idx] && paperState.texts[idx].trim());
-  if(q.type === "file") return !!(paperState.files && paperState.files[idx] && paperState.files[idx].blobId);
+  if(q.type === "short" || q.type === "long") return blocksForQ(idx, "text").some(function(b){ return (b.text || "").trim(); });
+  if(q.type === "file") return blocksForQ(idx, "file").some(function(b){ return !!b.fileBlobId; });
   if(q.type === "code"){
-    var j = joinedCode(idx).trim();
-    return !!j && j !== (q.starter || "").trim();
+    return blocksForQ(idx).some(function(b){
+      return (b.kind === "python" || b.kind === "cpp") && (b.code || "").trim() && (b.code || "").trim() !== (q.starter || "").trim();
+    });
   }
   return false;
 }
@@ -1694,7 +1818,9 @@ function answeredCount(){
 }
 function updateAnsweredCount(){
   var el = document.getElementById("ansCount");
-  if(el) el.textContent = answeredCount() + " of " + EXAM.questions.length + " answered";
+  if(!el) return;
+  if(!EXAM.questions.length){ el.textContent = ((paperState && paperState.blocks) ? paperState.blocks.length : 0) + " workspace block(s)"; return; }
+  el.textContent = answeredCount() + " of " + EXAM.questions.length + " answered";
 }
 function snapshotAnswers(codeResults){
   return EXAM.questions.map(function(q, idx){
@@ -1706,21 +1832,25 @@ function snapshotAnswers(codeResults){
       if(sel == null){ a.status = "No answer"; a.autoMarks = 0; }
       else { a.autoMarks = (sel === q.correct) ? q.marks : 0; a.status = (sel === q.correct) ? "Correct" : "Wrong"; }
     } else if(q.type === "short" || q.type === "long"){
-      var t = (paperState.texts[idx] || "").trim();
+      var tb = blocksForQ(idx, "text").filter(function(b){ return (b.text || "").trim(); });
+      var t = tb.map(function(b){ return b.text.trim(); }).join("\n\n---\n\n");
       a.given = t || "(no answer)";
       a.status = t ? "Waiting for teacher marking" : "No answer";
       if(!t) a.autoMarks = 0;
     } else if(q.type === "file"){
-      var f = paperState.files ? paperState.files[idx] : null;
-      if(f && f.blobId){
-        a.given = f.name; a.fileBlobId = f.blobId; a.fileName = f.name; a.fileSize = f.size || 0; a.fileMime = f.mime || "";
+      var fb = blocksForQ(idx, "file").filter(function(b){ return !!b.fileBlobId; });
+      var f = fb.length ? fb[fb.length - 1] : null;
+      if(f){
+        a.given = f.fileName; a.fileBlobId = f.fileBlobId; a.fileName = f.fileName; a.fileSize = f.fileSize || 0; a.fileMime = f.fileMime || "";
         a.status = "Waiting for teacher marking"; a.autoMarks = null;
       } else { a.given = "(no answer)"; a.status = "No answer"; a.autoMarks = 0; }
     } else if(q.type === "code"){
-      a.given = joinedCode(idx);
-      a.lang = q.lang || "python";
-      a.cells = paperState.coding[idx] ? paperState.coding[idx].cells.slice() : [];
-      var r = codeResults ? codeResults[idx] : null;
+      var cb = blocksForQ(idx).filter(function(b){ return (b.kind === "python" || b.kind === "cpp") && (b.code || "").trim(); });
+      var lastCb = cb.length ? cb[cb.length - 1] : null;
+      a.given = lastCb ? lastCb.code : "";
+      a.lang = lastCb ? (lastCb.kind === "cpp" ? "cpp" : "python") : (q.lang || "python");
+      a.cells = cb.map(function(b){ return b.code; });
+      var r = (codeResults && codeResults[idx]) || (paperState.wsTests ? paperState.wsTests[idx] : null) || null;
       if(r && r.systemError){
         a.autoMarks = null; a.status = "Waiting for teacher review (system issue)";
         a.testNote = "The code runner had a system problem at submit time, so this was not auto marked. The code is saved for the teacher.";
@@ -1728,6 +1858,9 @@ function snapshotAnswers(codeResults){
         a.autoMarks = Math.round(q.marks * r.passed / r.total);
         a.status = "Code checked by test cases";
         a.testNote = r.passed + " of " + r.total + " test cases passed";
+      } else if(!lastCb){
+        a.given = "(no answer)"; a.autoMarks = 0; a.status = "No answer";
+        a.testNote = "No code block was labelled for this question.";
       } else {
         a.autoMarks = null; a.status = "In progress";
         a.testNote = "Test cases run at submit time.";
@@ -1916,35 +2049,226 @@ function buildCodingArea(q, idx, card){
 }
 
 /* ---------- Paper top: instructions, paper file, materials ---------- */
-function renderFileBlockInto(host, meta, heading){
+/* ---------- Paper viewer + materials (student side, no downloads) ----------
+   The uploaded paper is rendered inside the page: PDF pages as canvas
+   images via PDF.js, Word .docx as HTML via mammoth, images inline.
+   There is deliberately no download or open-outside control for the paper
+   or the materials here. Teacher downloads live in the review screens. */
+var _pdfJsP = null, _mammothP = null;
+function loadScriptOnce(src){
+  return new Promise(function(resolve, reject){
+    var s = document.createElement("script"); s.src = src;
+    s.onload = function(){ resolve(); };
+    s.onerror = function(){ reject(new Error("Could not load " + src)); };
+    document.head.appendChild(s);
+  });
+}
+function ensurePdfJs(){
+  if(window.pdfjsLib){ try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"; }catch(e){} return Promise.resolve(window.pdfjsLib); }
+  if(!_pdfJsP) _pdfJsP = loadScriptOnce("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js").then(function(){
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+    return window.pdfjsLib;
+  });
+  return _pdfJsP;
+}
+function ensureMammoth(){
+  if(window.mammoth) return Promise.resolve(window.mammoth);
+  if(!_mammothP) _mammothP = loadScriptOnce("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js").then(function(){ return window.mammoth; });
+  return _mammothP;
+}
+function openPaperImage(url, cap){
+  var lb = document.getElementById("examLightbox");
+  if(lb && currentViewName() === "exam"){
+    document.getElementById("examLightboxImg").src = url;
+    document.getElementById("examLightboxCap").textContent = cap || "";
+    lb.hidden = false;
+    var c = document.getElementById("examLightboxClose");
+    if(c && !c._bound){ c._bound = true; c.addEventListener("click", function(){ lb.hidden = true; }); }
+    return;
+  }
+  var w = window.open(url, "_blank"); if(w) w.opener = null;
+}
+function makeZoomControls(onZoom){
+  var bar = document.createElement("div");
+  bar.style.cssText = "display:flex;gap:6px;align-items:center;margin:10px 0 4px";
+  var pct = document.createElement("span"); pct.className = "small"; pct.style.cssText = "min-width:52px;text-align:center;font-weight:600"; pct.textContent = "100%";
+  function mk(label, title, fn){
+    var b = document.createElement("button"); b.type = "button"; b.className = "btn small"; b.textContent = label; b.title = title;
+    b.setAttribute("aria-label", title);
+    b.addEventListener("click", function(){ var z = fn(); pct.textContent = Math.round(z * 100) + "%"; });
+    return b;
+  }
+  bar.appendChild(mk("−", "Zoom out", function(){ return onZoom("out"); }));
+  bar.appendChild(pct);
+  bar.appendChild(mk("+", "Zoom in", function(){ return onZoom("in"); }));
+  bar.appendChild(mk("Fit width", "Fit the paper to the width", function(){ return onZoom("fit"); }));
+  return bar;
+}
+function fileExt(name){ var m = String(name || "").toLowerCase().match(/\.([a-z0-9]+)$/); return m ? m[1] : ""; }
+function isDocOld(meta){ var e = fileExt(meta.name); return e === "doc" || (meta.mime === "application/msword" && e !== "docx"); }
+function isDocx(meta){ return fileExt(meta.name) === "docx" || (meta.mime || "").indexOf("wordprocessingml") >= 0; }
+function renderPaperFileInto(host, meta){
   if(!meta || !meta.blobId) return;
-  var card = document.createElement("div"); card.className = "mat-card";
-  var h = document.createElement("h2"); h.style.margin = "0"; h.textContent = heading || meta.name || "File";
+  var card = document.createElement("div"); card.className = "mat-card paper-viewer";
+  var h = document.createElement("h2"); h.style.margin = "0"; h.textContent = "The paper";
   card.appendChild(h);
   var metaLine = document.createElement("p"); metaLine.className = "small muted"; metaLine.style.margin = "4px 0 0";
   metaLine.textContent = (meta.name || "") + (meta.size ? " · " + fmtBytes(meta.size) : "");
   card.appendChild(metaLine);
-  var mime = meta.mime || "";
-  if(mime.indexOf("image/") === 0){
-    var img = document.createElement("img"); img.className = "mat-img"; img.alt = meta.name || "Attached image";
-    blobObjectUrl(meta.blobId).then(function(u){ if(u) img.src = u; });
-    card.appendChild(img);
-  } else if(mime === "application/pdf" || /\.pdf$/i.test(meta.name || "")){
-    var fr = document.createElement("iframe"); fr.className = "mat-pdf"; fr.title = meta.name || "PDF file";
-    blobObjectUrl(meta.blobId).then(function(u){ if(u) fr.src = u; });
-    card.appendChild(fr);
-  } else {
-    var row = document.createElement("div"); row.className = "mat-row";
-    var nm = document.createElement("span"); nm.innerHTML = "<strong>" + esc(meta.name || "File") + "</strong>";
-    var btn = document.createElement("button"); btn.type = "button"; btn.className = "btn small"; btn.textContent = "Open / download";
-    btn.addEventListener("click", function(){
-      blobObjectUrl(meta.blobId).then(function(u){
-        if(!u) return;
-        var a = document.createElement("a"); a.href = u; a.download = meta.name || "file"; a.target = "_blank"; a.rel = "noopener";
-        document.body.appendChild(a); a.click(); a.remove();
-      });
+  var body = document.createElement("div"); body.style.marginTop = "8px";
+  card.appendChild(body);
+  var mime = meta.mime || "", ext = fileExt(meta.name);
+  if(isDocOld(meta)){
+    body.innerHTML = "<p class='small' style='line-height:1.6'>This paper is an old Word .doc file, and no browser can show that format inside the page. Please tell your teacher to also provide the paper as a PDF, a DOCX, an image, or a TXT file.</p>";
+  } else if(mime.indexOf("image/") === 0 || ["png", "jpg", "jpeg", "gif", "webp"].indexOf(ext) >= 0){
+    var zoom = 1;
+    var wrap = document.createElement("div"); wrap.style.overflow = "auto";
+    var img = document.createElement("img"); img.className = "mat-img"; img.alt = meta.name || "The paper";
+    img.style.marginTop = "0";
+    blobObjectUrl(meta.blobId).then(function(u){
+      if(u){ img.src = u; img.addEventListener("click", function(){ openPaperImage(u, meta.name || "The paper"); }); }
     });
-    row.appendChild(nm); row.appendChild(btn); card.appendChild(row);
+    wrap.appendChild(img);
+    body.appendChild(makeZoomControls(function(act){
+      if(act === "in") zoom = Math.min(3, zoom * 1.25); else if(act === "out") zoom = Math.max(0.4, zoom / 1.25); else zoom = 1;
+      wrap.style.zoom = zoom;
+      return zoom;
+    }));
+    body.appendChild(wrap);
+  } else if(mime === "application/pdf" || ext === "pdf"){
+    var state = { zoom: 1, pdf: null, lib: null };
+    var pages = document.createElement("div"); pages.className = "pdf-pages";
+    var status = document.createElement("p"); status.className = "small muted"; status.textContent = "Loading the paper...";
+    body.appendChild(makeZoomControls(function(act){
+      if(act === "in") state.zoom = Math.min(3, state.zoom * 1.25); else if(act === "out") state.zoom = Math.max(0.4, state.zoom / 1.25); else state.zoom = 1;
+      if(state.pdf) renderPdfPages(state, pages);
+      return state.zoom;
+    }));
+    body.appendChild(status); body.appendChild(pages);
+    ensurePdfJs().then(function(lib){
+      state.lib = lib;
+      return idbGet(meta.blobId);
+    }).then(function(blob){
+      if(!blob) throw new Error("paper file missing");
+      return blob.arrayBuffer();
+    }).then(function(buf){
+      return state.lib.getDocument({ data: buf }).promise;
+    }).then(function(pdf){
+      state.pdf = pdf;
+      status.textContent = "Paper: " + pdf.numPages + " page(s). Read it here; it stays on this page.";
+      renderPdfPages(state, pages);
+    }).catch(function(){
+      status.textContent = "";
+      pages.innerHTML = "<p class='small' style='line-height:1.6'>The paper could not be shown here. The PDF viewer failed to load (it needs an internet connection for its library files). Check the connection and open this page again.</p>";
+    });
+  } else if(ext === "txt" || ext === "md" || mime === "text/plain"){
+    var tz = 1;
+    var tpre = document.createElement("pre");
+    tpre.style.cssText = "white-space:pre-wrap;line-height:1.65;font-family:inherit;font-size:15.5px;margin:0";
+    tpre.textContent = "Loading the paper...";
+    body.appendChild(makeZoomControls(function(act){
+      if(act === "in") tz = Math.min(2.2, tz * 1.2); else if(act === "out") tz = Math.max(0.6, tz / 1.2); else tz = 1;
+      tpre.style.fontSize = (15.5 * tz) + "px";
+      return tz;
+    }));
+    body.appendChild(tpre);
+    idbGet(meta.blobId).then(function(blob){
+      if(!blob){ tpre.textContent = "The paper file could not be found on this device."; return; }
+      return blob.text().then(function(txt){ tpre.textContent = txt; });
+    }).catch(function(){ tpre.textContent = "The paper could not be read here."; });
+  } else if(isDocx(meta)){
+    var dz = 1;
+    var dw = document.createElement("div"); dw.style.cssText = "overflow:auto;line-height:1.65";
+    var dstatus = document.createElement("p"); dstatus.className = "small muted"; dstatus.textContent = "Loading the paper...";
+    body.appendChild(makeZoomControls(function(act){
+      if(act === "in") dz = Math.min(3, dz * 1.25); else if(act === "out") dz = Math.max(0.4, dz / 1.25); else dz = 1;
+      dw.style.zoom = dz;
+      return dz;
+    }));
+    body.appendChild(dstatus); body.appendChild(dw);
+    ensureMammoth().then(function(lib){
+      return idbGet(meta.blobId).then(function(blob){
+        if(!blob) throw new Error("paper file missing");
+        return blob.arrayBuffer().then(function(buf){ return lib.convertToHtml({ arrayBuffer: buf }); });
+      });
+    }).then(function(res){
+      dstatus.textContent = "";
+      dw.innerHTML = res.value || "<p>(The document has no readable text.)</p>";
+    }).catch(function(){
+      dstatus.textContent = "";
+      dw.innerHTML = "<p class='small' style='line-height:1.6'>The paper could not be shown here. The Word viewer failed to load (it needs an internet connection for its library files). Check the connection and open this page again.</p>";
+    });
+  } else {
+    body.innerHTML = "<p class='small' style='line-height:1.6'>This paper file cannot be shown inside the page. Please tell your teacher to also provide the paper as a PDF, a DOCX, an image, or a TXT file.</p>";
+  }
+  host.appendChild(card);
+}
+function renderPdfPages(state, hostEl){
+  hostEl.innerHTML = "";
+  var pdf = state.pdf; if(!pdf) return;
+  var avail = Math.max(320, (hostEl.clientWidth || 760));
+  var jobs = [];
+  for(var i = 1; i <= pdf.numPages; i++){
+    (function(pageNo){
+      jobs.push(pdf.getPage(pageNo).then(function(page){
+        var base = page.getViewport({ scale: 1 });
+        var fit = avail / base.width;
+        var cssW = base.width * fit * state.zoom;
+        var renderScale = fit * state.zoom * 1.6;
+        var vp = page.getViewport({ scale: renderScale });
+        var cv = document.createElement("canvas");
+        cv.className = "pdf-page"; cv.setAttribute("data-page", pageNo);
+        cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+        cv.style.cssText = "display:block;margin:0 auto 14px;border:1px solid var(--line);border-radius:6px;background:#fff;width:" + Math.floor(cssW) + "px;max-width:none";
+        hostEl.appendChild(cv);
+        return page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise.catch(function(){});
+      }).catch(function(){}));
+    })(i);
+  }
+  return Promise.all(jobs);
+}
+function materialTypeLabel(m){
+  var e = fileExt(m.name);
+  if(e) return e.toUpperCase() + " file";
+  return (m.mime || "File");
+}
+function materialHowTo(m){
+  var name = m.name || "file";
+  var e = fileExt(name);
+  var isImg = (m.mime || "").indexOf("image/") === 0 || ["png", "jpg", "jpeg", "gif", "webp", "bmp"].indexOf(e) >= 0;
+  if(e === "csv" || e === "tsv"){
+    return "In Python: pd.read_csv(\"" + name + "\") · In C++: ifstream in(\"" + name + "\");";
+  }
+  if(isImg){
+    return "In Python: Image.open(\"" + name + "\") · In C++ it is ready as " + name + ". You can also view it here:";
+  }
+  return "This file is ready in your code as: " + name;
+}
+function renderMaterialInto(host, m){
+  if(!m || !m.blobId) return;
+  var card = document.createElement("div"); card.className = "mat-card"; card.style.padding = "14px 18px";
+  var head = document.createElement("div");
+  head.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+  var t = document.createElement("strong"); t.textContent = m.label || m.name || "Material"; t.style.color = "var(--ink-strong)";
+  var pill = document.createElement("span"); pill.className = "pill"; pill.textContent = materialTypeLabel(m);
+  head.appendChild(t); head.appendChild(pill);
+  card.appendChild(head);
+  var nm = document.createElement("p"); nm.style.margin = "6px 0 0";
+  nm.innerHTML = "<span class='fname' style='font-family:\"JetBrains Mono\",monospace;font-weight:600'>" + esc(m.name || "") + "</span>" + (m.size ? " <span class='small muted'>· " + fmtBytes(m.size) + "</span>" : "");
+  card.appendChild(nm);
+  var how = document.createElement("p"); how.className = "small"; how.style.margin = "4px 0 0"; how.style.lineHeight = "1.55";
+  how.textContent = materialHowTo(m);
+  card.appendChild(how);
+  var e = fileExt(m.name);
+  var isImg = (m.mime || "").indexOf("image/") === 0 || ["png", "jpg", "jpeg", "gif", "webp", "bmp"].indexOf(e) >= 0;
+  if(isImg){
+    var img = document.createElement("img"); img.className = "mat-img"; img.alt = m.name || "Material image";
+    img.style.maxHeight = "240px"; img.style.width = "auto"; img.style.maxWidth = "100%";
+    blobObjectUrl(m.blobId).then(function(u){
+      if(u){ img.src = u; img.addEventListener("click", function(){ openPaperImage(u, m.name || "Material"); }); }
+      else img.style.display = "none";
+    });
+    card.appendChild(img);
   }
   host.appendChild(card);
 }
@@ -1956,14 +2280,21 @@ function renderPaperTopInto(host, def){
     ic.innerHTML = "<h2 style='margin:0 0 6px'>Instructions</h2><div style='white-space:pre-wrap;line-height:1.6'>" + esc(def.instructions) + "</div>";
     host.appendChild(ic);
   }
-  if(def.paperFile) renderFileBlockInto(host, def.paperFile, "The paper");
+  if(def.paperFile) renderPaperFileInto(host, def.paperFile);
   if(def.allowMaterials !== false && def.materials && def.materials.length){
-    var mh = document.createElement("h2"); mh.style.margin = "4px 0 10px"; mh.textContent = "Materials";
+    var mh = document.createElement("h2"); mh.style.margin = "4px 0 10px"; mh.textContent = "Materials from your teacher";
     host.appendChild(mh);
-    var p = document.createElement("p"); p.className = "small muted"; p.style.margin = "0 0 10px";
-    p.textContent = "Your teacher attached these files to help you. They are read only.";
+    var p = document.createElement("p"); p.className = "small muted"; p.style.margin = "0 0 10px"; p.style.maxWidth = "68ch"; p.style.lineHeight = "1.55";
+    p.textContent = "These files are already inside your code area. Use the exact name in your code, like the examples. You do not need to download anything.";
     host.appendChild(p);
-    def.materials.forEach(function(m){ renderFileBlockInto(host, m, m.label || "Material"); });
+    var fr = document.createElement("div"); fr.className = "files-ready";
+    var frh = document.createElement("h2"); frh.textContent = "Files ready in your code";
+    fr.appendChild(frh);
+    var frp = document.createElement("p"); frp.className = "small"; frp.style.margin = "0"; frp.style.lineHeight = "1.7";
+    frp.innerHTML = def.materials.map(function(m){ return "<span class='fname'>" + esc(m.name || "") + "</span>"; }).join(" · ");
+    fr.appendChild(frp);
+    host.appendChild(fr);
+    def.materials.forEach(function(m){ renderMaterialInto(host, m); });
   }
 }
 function qTypeLabel(t){
@@ -2017,7 +2348,7 @@ function buildPaper(){
   document.getElementById("examTitleHeader").textContent = EXAM.title;
   document.getElementById("examWho").textContent = currentAttempt.name + " · Roll " + currentAttempt.roll;
   document.getElementById("paperMeta").textContent =
-    (EXAM.kind || "Exam") + " · " + EXAM.questions.length + " questions · Total marks: " + TOTAL_MARKS + " · Total time: " + examDurationMin + " minutes · Answer in any order. Everything saves as you type.";
+    (EXAM.kind || "Exam") + (EXAM.questions.length ? " · " + EXAM.questions.length + " questions" : " · Uploaded paper, no built questions") + " · Total marks: " + TOTAL_MARKS + " · Total time: " + examDurationMin + " minutes · Answer in any order. Everything saves as you type.";
   renderPaperTopInto(document.getElementById("paperTop"), EXAM);
   var host = document.getElementById("paperQuestions");
   host.innerHTML = "";
@@ -2047,77 +2378,294 @@ function buildPaper(){
         label.appendChild(radio); label.appendChild(span); card.appendChild(label);
       });
     } else if(q.type === "short" || q.type === "long"){
-      var ta = document.createElement("textarea"); ta.rows = q.type === "long" ? 12 : 6;
-      ta.setAttribute("aria-label", "Your written answer for question " + (idx + 1));
-      ta.placeholder = "Write your answer here in your own words.";
-      ta.value = paperState.texts[idx] || "";
-      ta.addEventListener("input", function(){ paperState.texts[idx] = ta.value; queueSave(); });
-      card.appendChild(ta);
+      var note1 = document.createElement("p"); note1.className = "small muted"; note1.style.margin = "0 0 8px"; note1.style.lineHeight = "1.55";
+      note1.textContent = "Answer this in your workspace below: add a text box and label it Q" + (idx + 1) + ".";
+      card.appendChild(note1);
+      var ab1 = document.createElement("button"); ab1.type = "button"; ab1.className = "btn small"; ab1.textContent = "Add a text box for Q" + (idx + 1);
+      ab1.addEventListener("click", function(){ var nb = addWsBlock("text", "Q" + (idx + 1)); scrollToBlock(nb); });
+      card.appendChild(ab1);
     } else if(q.type === "file"){
-      buildFileAnswerArea(q, idx, card);
+      var note2 = document.createElement("p"); note2.className = "small muted"; note2.style.margin = "0 0 8px"; note2.style.lineHeight = "1.55";
+      note2.textContent = "Answer this in your workspace below: add a file answer block and label it Q" + (idx + 1) + ". Largest file: 25 MB." + (q.fileExts ? " Allowed types: " + q.fileExts + "." : "");
+      card.appendChild(note2);
+      var ab2 = document.createElement("button"); ab2.type = "button"; ab2.className = "btn small"; ab2.textContent = "Add a file answer for Q" + (idx + 1);
+      ab2.addEventListener("click", function(){ var nb = addWsBlock("file", "Q" + (idx + 1)); scrollToBlock(nb); });
+      card.appendChild(ab2);
     } else if(q.type === "code"){
-      buildCodingArea(q, idx, card);
+      var note3 = document.createElement("p"); note3.className = "small muted"; note3.style.margin = "0 0 8px"; note3.style.lineHeight = "1.55";
+      note3.textContent = "Answer this in your workspace below: add a " + (q.lang === "cpp" ? "C++" : "Python") + " code cell and label it Q" + (idx + 1) + ". Running a labelled cell also checks this question's test cases.";
+      card.appendChild(note3);
+      if(q.starter){
+        var stPre = document.createElement("div"); stPre.className = "given code"; stPre.style.cssText = "background:var(--surface2);border-radius:8px;padding:11px 13px;white-space:pre-wrap;font-family:'JetBrains Mono',monospace;font-size:12.5px;margin:0 0 10px";
+        stPre.textContent = q.starter;
+        var stLab = document.createElement("p"); stLab.className = "small muted"; stLab.style.margin = "0 0 4px"; stLab.textContent = "Starter code from your teacher:";
+        card.appendChild(stLab); card.appendChild(stPre);
+      }
+      var ab3 = document.createElement("button"); ab3.type = "button"; ab3.className = "btn small"; ab3.textContent = "Add a " + (q.lang === "cpp" ? "C++" : "Python") + " cell for Q" + (idx + 1) + (q.starter ? " with the starter code" : "");
+      ab3.addEventListener("click", function(){ var nb = addWsBlock(q.lang === "cpp" ? "cpp" : "python", "Q" + (idx + 1), q.starter || ""); scrollToBlock(nb); });
+      card.appendChild(ab3);
     }
     host.appendChild(card);
   });
-  buildScratch();
+  buildWorkspace();
   updateAnsweredCount();
 }
-function buildScratch(){
-  var host = document.getElementById("scratchCells");
-  if(!host) return;
-  var st = paperState.scratch;
-  var textEl = document.getElementById("scratchText");
-  if(textEl && !textEl._bound){
-    textEl._bound = true;
-    textEl.value = st.text || "";
-    textEl.addEventListener("input", function(){ paperState.scratch.text = textEl.value; queueSave(); });
-  }
-  function renderScratch(){
-    host.innerHTML = "";
-    st.cells.forEach(function(code, ci){
-      var cellEl = makeCellEl(code, {
-        label: "Scratch cell " + (ci + 1) + ":",
-        onChange: function(v){ st.cells[ci] = v; queueSave(); },
-        onRun: function(c){ runScratchCell(ci, c); },
-        onDelete: function(){
-          if(st.cells.length <= 1){ st.cells[0] = ""; } else st.cells.splice(ci, 1);
-          renderScratch(); queueSave();
-        }
-      });
-      host.appendChild(cellEl);
-    });
-  }
-  renderScratch();
-  var addBtn = document.getElementById("scratchAddBtn");
-  if(addBtn && !addBtn._bound){
-    addBtn._bound = true;
-    addBtn.addEventListener("click", function(){ paperState.scratch.cells.push(""); renderScratch(); queueSave(); });
-  }
-  var runAllBtn = document.getElementById("scratchRunAllBtn");
-  if(runAllBtn && !runAllBtn._bound){
-    runAllBtn._bound = true;
-    runAllBtn.addEventListener("click", function(){
-      var cells = host.querySelectorAll(".nb-cell");
-      if(cells.length) runScratchCell(paperState.scratch.cells.length - 1, cells[cells.length - 1]);
-    });
-  }
+function scrollToBlock(b){
+  if(!b) return;
+  var el = document.getElementById("wsblock_" + b.id);
+  if(el){ el.scrollIntoView({ block: "center" }); var ta = el.querySelector("textarea"); if(ta) ta.focus(); }
 }
-function runScratchCell(cellIdx, cellEl){
-  var statusEl = document.getElementById("scratchStatus");
-  var code = paperState.scratch.cells.slice(0, cellIdx + 1).join("\n\n");
-  var pkgs = [];
-  var split = nbSplitPip(code);
-  if(split.pkgs){ pkgs = split.pkgs; code = split.rest; }
-  var stdinEl = document.getElementById("scratchStdin");
-  if(statusEl) statusEl.textContent = "Loading Python runtime (WebAssembly), this can take some seconds first time...";
-  runCodeGeneric({ lang: "python", code: code, stdin: stdinEl ? stdinEl.value : "", packages: pkgs, files: [], timeLimit: 10 }, statusEl)
-    .then(function(r){
-      if(statusEl) statusEl.textContent = "";
-      if(r.loadError){ showCellOut(cellEl, String(r.stderr || "The code runner could not load here."), true, []); return; }
-      var out = [r.stdout || "", r.stderr ? ("--- errors / stderr ---\n" + r.stderr) : ""].filter(Boolean).join("\n");
-      showCellOut(cellEl, out || "(no output)", r.status !== "OK", r.images);
+/* ---------- Workspace: blocks the student builds himself ---------- */
+var examMaterialFiles = [];   /* [{name, data:ArrayBuffer}] teacher materials, loaded at exam start */
+var wsOwnFiles = [];          /* [{name, data:ArrayBuffer, blobId}] student's own files */
+var wsPyInstalledFor = "";    /* packages string already installed in the persistent Python session */
+function loadExamMaterials(){
+  examMaterialFiles = [];
+  if(EXAM.allowMaterials === false || !EXAM.materials) return Promise.resolve();
+  var jobs = EXAM.materials.filter(function(m){ return m && m.blobId && m.name; }).map(function(m){
+    return idbGet(m.blobId).then(function(blob){
+      if(!blob) return;
+      return blob.arrayBuffer().then(function(buf){
+        var ex = examMaterialFiles.findIndex(function(f){ return f.name === m.name; });
+        if(ex >= 0) examMaterialFiles[ex] = { name: m.name, data: buf }; else examMaterialFiles.push({ name: m.name, data: buf });
+      });
+    }).catch(function(){});
+  });
+  return Promise.all(jobs);
+}
+function loadWsOwnFiles(){
+  wsOwnFiles = [];
+  var saved = (paperState && paperState.ownFiles) || [];
+  var jobs = saved.filter(function(f){ return f && f.blobId && f.name; }).map(function(f){
+    return idbGet(f.blobId).then(function(blob){
+      if(!blob) return;
+      return blob.arrayBuffer().then(function(buf){ wsOwnFiles.push({ name: f.name, data: buf, blobId: f.blobId }); });
+    }).catch(function(){});
+  });
+  return Promise.all(jobs);
+}
+function allSandboxFiles(){
+  var byName = {};
+  examMaterialFiles.concat(wsOwnFiles).forEach(function(f){ byName[f.name] = f; });
+  return Object.keys(byName).map(function(k){ return { name: byName[k].name, data: byName[k].data.slice(0) }; });
+}
+function addWsBlock(kind, label, code){
+  var b = { id: newBlockId(), kind: kind, label: label || "", text: "", code: code || "", lastOut: null, testLine: "" };
+  paperState.blocks.push(b);
+  renderWsBlocks(); queueSave();
+  return b;
+}
+function buildWorkspace(){
+  var stdinEl = document.getElementById("wsStdin");
+  if(stdinEl && !stdinEl._bound){
+    stdinEl._bound = true;
+    stdinEl.value = paperState.wsStdin || "";
+    stdinEl.addEventListener("input", function(){ paperState.wsStdin = stdinEl.value; queueSave(); });
+  }
+  var pkgEl = document.getElementById("wsPackages");
+  if(pkgEl && !pkgEl._bound){
+    pkgEl._bound = true;
+    pkgEl.value = paperState.wsPackages || "";
+    pkgEl.addEventListener("input", function(){ paperState.wsPackages = pkgEl.value; queueSave(); });
+  }
+  var ownIn = document.getElementById("wsOwnFiles");
+  if(ownIn && !ownIn._bound){
+    ownIn._bound = true;
+    ownIn.addEventListener("change", function(){
+      Array.prototype.slice.call(ownIn.files || []).forEach(function(file){
+        storeFileBlob(file).then(function(meta){
+          return file.arrayBuffer().then(function(buf){
+            var ex = wsOwnFiles.findIndex(function(f){ return f.name === file.name; });
+            if(ex >= 0) wsOwnFiles[ex] = { name: file.name, data: buf, blobId: meta.blobId }; else wsOwnFiles.push({ name: file.name, data: buf, blobId: meta.blobId });
+            paperState.ownFiles = wsOwnFiles.map(function(f){ return { name: f.name, blobId: f.blobId }; });
+            renderWsOwnFiles(); queueSave();
+          });
+        }).catch(function(){});
+      });
+      ownIn.value = "";
     });
+  }
+  [["wsAddText", "text"], ["wsAddPy", "python"], ["wsAddCpp", "cpp"], ["wsAddFile", "file"]].forEach(function(pair){
+    var btn = document.getElementById(pair[0]);
+    if(btn && !btn._bound){
+      btn._bound = true;
+      btn.addEventListener("click", function(){ var nb = addWsBlock(pair[1], ""); scrollToBlock(nb); });
+    }
+  });
+  renderWsOwnFiles();
+  renderWsBlocks();
+}
+function renderWsOwnFiles(){
+  var box = document.getElementById("wsOwnFileList"); if(!box) return;
+  box.innerHTML = "";
+  wsOwnFiles.forEach(function(f, i){
+    var row = document.createElement("div"); row.className = "filerow";
+    var nm = document.createElement("span"); nm.className = "fname"; nm.textContent = f.name;
+    var sz = document.createElement("span"); sz.className = "muted"; sz.textContent = fmtBytes(f.data ? f.data.byteLength : 0);
+    var rm = document.createElement("button"); rm.type = "button"; rm.className = "btn small"; rm.textContent = "Remove"; rm.style.marginLeft = "auto";
+    rm.addEventListener("click", function(){
+      wsOwnFiles.splice(i, 1);
+      paperState.ownFiles = wsOwnFiles.map(function(x){ return { name: x.name, blobId: x.blobId }; });
+      renderWsOwnFiles(); queueSave();
+    });
+    row.appendChild(nm); row.appendChild(sz); row.appendChild(rm);
+    box.appendChild(row);
+  });
+}
+function wsKindLabel(kind){
+  return { text: "Text box", python: "Python code", cpp: "C++ code", file: "File answer" }[kind] || kind;
+}
+function renderWsBlocks(){
+  var host = document.getElementById("wsBlocks"); if(!host || !paperState) return;
+  host.innerHTML = "";
+  var empty = document.getElementById("wsEmpty");
+  if(empty) empty.style.display = paperState.blocks.length ? "none" : "";
+  paperState.blocks.forEach(function(b, bi){ host.appendChild(makeWsBlockEl(b, bi)); });
+}
+function makeWsBlockEl(b, bi){
+  var wrap = document.createElement("div"); wrap.className = "ws-block"; wrap.id = "wsblock_" + b.id;
+  var head = document.createElement("div"); head.className = "ws-head";
+  var kind = document.createElement("span"); kind.className = "ws-kind"; kind.textContent = wsKindLabel(b.kind);
+  var labWrap = document.createElement("label"); labWrap.className = "ws-label";
+  var labTxt = document.createElement("span"); labTxt.textContent = "For question";
+  var labIn = document.createElement("input"); labIn.type = "text"; labIn.value = b.label || "";
+  labIn.setAttribute("list", "wsQList"); labIn.setAttribute("aria-label", "Which question this block answers");
+  labIn.placeholder = "Q1, Q2 ... or leave empty for scratch";
+  labIn.addEventListener("input", function(){ b.label = labIn.value; queueSave(); });
+  labWrap.appendChild(labTxt); labWrap.appendChild(labIn);
+  if(!document.getElementById("wsQList")){
+    var dl = document.createElement("datalist"); dl.id = "wsQList";
+    EXAM.questions.forEach(function(q, i){ var o = document.createElement("option"); o.value = "Q" + (i + 1); dl.appendChild(o); });
+    var so = document.createElement("option"); so.value = "Scratch"; dl.appendChild(so);
+    document.body.appendChild(dl);
+  }
+  head.appendChild(kind); head.appendChild(labWrap);
+  [["↑", "Move this block up", function(){ if(bi > 0){ var t = paperState.blocks[bi - 1]; paperState.blocks[bi - 1] = b; paperState.blocks[bi] = t; renderWsBlocks(); queueSave(); } }],
+   ["↓", "Move this block down", function(){ if(bi < paperState.blocks.length - 1){ var t = paperState.blocks[bi + 1]; paperState.blocks[bi + 1] = b; paperState.blocks[bi] = t; renderWsBlocks(); queueSave(); } }],
+   ["Delete", "Delete this block", function(){ paperState.blocks.splice(bi, 1); renderWsBlocks(); queueSave(); }]].forEach(function(cfg){
+    var btn = document.createElement("button"); btn.type = "button"; btn.className = "icon-btn" + (cfg[0] === "Delete" ? " danger" : "");
+    btn.textContent = cfg[0]; btn.title = cfg[1]; btn.setAttribute("aria-label", cfg[1]);
+    btn.addEventListener("click", cfg[2]);
+    head.appendChild(btn);
+  });
+  wrap.appendChild(head);
+
+  if(b.kind === "text"){
+    var ta = document.createElement("textarea"); ta.rows = 8; ta.value = b.text || "";
+    ta.placeholder = "Write your answer here in your own words.";
+    ta.setAttribute("aria-label", "Text block " + (bi + 1));
+    ta.addEventListener("input", function(){ b.text = ta.value; queueSave(); });
+    wrap.appendChild(ta);
+  } else if(b.kind === "python" || b.kind === "cpp"){
+    var status = document.createElement("span"); status.className = "hint"; status.style.margin = "0";
+    var cellEl = makeCellEl(b.code || "", {
+      label: (b.kind === "cpp" ? "C++" : "Python") + ":",
+      onChange: function(v){ b.code = v; queueSave(); },
+      onRun: function(c){ runWsBlock(b, c, status); },
+      onDelete: function(){
+        var i = paperState.blocks.indexOf(b);
+        if(i >= 0) paperState.blocks.splice(i, 1);
+        renderWsBlocks(); queueSave();
+      }
+    });
+    cellEl.style.marginTop = "0";
+    wrap.appendChild(cellEl);
+    var srow = document.createElement("div"); srow.style.marginTop = "8px"; srow.appendChild(status);
+    wrap.appendChild(srow);
+    var tl = document.createElement("p"); tl.className = "ws-testline" + (b.testLine && b.testLine.indexOf("passed") >= 0 && !/ 0 of /.test(b.testLine) ? " good" : "");
+    tl.textContent = b.testLine || ""; tl.hidden = !b.testLine;
+    wrap.appendChild(tl);
+    wrap._cellEl = cellEl; wrap._testLine = tl; wrap._status = status;
+    if(b.lastOut) showCellOut(cellEl, b.lastOut.text || "", b.lastOut.status !== "OK", b.lastOut.images || []);
+  } else if(b.kind === "file"){
+    var cur = document.createElement("p"); cur.className = "small"; cur.style.margin = "0 0 8px";
+    var fin = document.createElement("input"); fin.type = "file"; fin.hidden = true; fin.id = "wsFileIn_" + b.id;
+    fin.setAttribute("aria-label", "Upload a file for this block");
+    var fbtn = document.createElement("label"); fbtn.className = "btn small"; fbtn.textContent = "Upload your file"; fbtn.setAttribute("for", "wsFileIn_" + b.id);
+    var fmsg = document.createElement("p"); fmsg.className = "hint"; fmsg.textContent = "Largest file: 25 MB. Any file type.";
+    function renderFileState(){
+      if(b.fileBlobId) cur.innerHTML = "Your file: <strong>" + esc(b.fileName || "file") + "</strong> (" + fmtBytes(b.fileSize || 0) + "). Saved. You can upload again to replace it.";
+      else cur.textContent = "No file uploaded yet.";
+    }
+    fin.addEventListener("change", function(){
+      var file = fin.files && fin.files[0]; fin.value = "";
+      if(!file) return;
+      if(file.size > 25 * 1024 * 1024){ fmsg.textContent = "That file is too big. The largest file allowed is 25 MB. Your file is " + fmtBytes(file.size) + ". Nothing was uploaded."; return; }
+      fmsg.textContent = "Saving your file...";
+      storeFileBlob(file).then(function(meta){
+        b.fileBlobId = meta.blobId; b.fileName = meta.name; b.fileSize = meta.size; b.fileMime = meta.mime;
+        renderFileState(); fmsg.textContent = "Saved: " + meta.name + ".";
+        queueSave();
+      }).catch(function(){ fmsg.textContent = "The file could not be saved in this browser. Try again, or tell your teacher."; });
+    });
+    wrap.appendChild(cur); wrap.appendChild(fbtn); wrap.appendChild(fin); wrap.appendChild(fmsg);
+    renderFileState();
+  }
+  return wrap;
+}
+async function runWsBlock(b, cellEl, statusEl){
+  var files = allSandboxFiles();
+  var outText = "", outStatus = "OK", outImages = [];
+  if(statusEl) statusEl.textContent = b.kind === "cpp" ? "Loading C++ compiler..." : "Running...";
+  try{
+    if(b.kind === "cpp"){
+      var rc = await runCodeGeneric({ lang: "cpp", code: b.code || "", stdin: paperState.wsStdin || "", packages: [], files: files, timeLimit: (loadSettings().builderLimit || 10) }, statusEl);
+      if(rc.loadError){ outText = String(rc.stderr || "The C++ compiler could not load here."); outStatus = "Load error"; }
+      else { outText = [rc.stdout || "", rc.stderr ? ("--- errors / stderr ---\n" + rc.stderr) : ""].filter(Boolean).join("\n"); outStatus = rc.status || "OK"; }
+    } else {
+      var code = b.code || "";
+      var pkgs = parsePackages(paperState.wsPackages || "");
+      var split = (typeof nbSplitPip === "function") ? nbSplitPip(code) : { pkgs: null, rest: code };
+      if(split.pkgs){ pkgs = pkgs.concat(split.pkgs); code = split.rest; }
+      if(typeof nbPyRequest === "function"){
+        var pkgStr = pkgs.slice().sort().join(",");
+        if(pkgStr && wsPyInstalledFor !== pkgStr){
+          if(statusEl) statusEl.textContent = "Installing packages: " + pkgs.join(", ") + "...";
+          var inst = await nbPyRequest({ kind: "install", names: pkgs }, 240000);
+          if(inst.error){ showCellOut(cellEl, "", inst.error, true, []); b.lastOut = { text: inst.error, status: "Load error", images: [] }; queueSave(); if(statusEl) statusEl.textContent = ""; return; }
+          wsPyInstalledFor = pkgStr;
+        }
+        if(statusEl) statusEl.textContent = "Running in your Python session...";
+        var rp = await nbPyRequest({ kind: "run", code: code, stdin: paperState.wsStdin || "", files: files }, 240000);
+        if(rp.error){ outText = rp.error; outStatus = "Runtime error"; }
+        else { var res = rp.result || {}; outText = [res.stdout || "", res.stderr ? ("--- errors / stderr ---\n" + res.stderr) : ""].filter(Boolean).join("\n"); outStatus = res.status || "OK"; outImages = res.images || []; }
+      } else {
+        var r2 = await runCodeGeneric({ lang: "python", code: code, stdin: paperState.wsStdin || "", packages: pkgs, files: files, timeLimit: (loadSettings().builderLimit || 10) }, statusEl);
+        if(r2.loadError){ outText = String(r2.stderr || "The code runner could not load here."); outStatus = "Load error"; }
+        else { outText = [r2.stdout || "", r2.stderr ? ("--- errors / stderr ---\n" + r2.stderr) : ""].filter(Boolean).join("\n"); outStatus = r2.status || "OK"; outImages = r2.images || []; }
+      }
+    }
+  }catch(e){
+    outText = "The run failed: " + String(e && e.message || e); outStatus = "Runtime error";
+  }
+  if(statusEl) statusEl.textContent = "";
+  showCellOut(cellEl, outText || "(no output)", outStatus !== "OK", outImages);
+  b.lastOut = { text: outText || "", status: outStatus, images: outImages || [] };
+  /* Auto-marking bridge: a labelled code block also runs its question's tests.
+     The LAST run's result is what counts for that question. */
+  var qIdx = labelToQIdx(b.label);
+  var q = qIdx >= 0 ? EXAM.questions[qIdx] : null;
+  if(q && q.type === "code" && q.tests && q.tests.length){
+    if(statusEl) statusEl.textContent = "Checking the test cases for Q" + (qIdx + 1) + "...";
+    try{
+      var rt = await runCodeGeneric({ lang: b.kind === "cpp" ? "cpp" : "python", code: b.code || "", tests: q.tests, packages: parsePackages(paperState.wsPackages || ""), files: allSandboxFiles(), timeLimit: (loadSettings().builderLimit || q.timeLimit || 10) }, statusEl);
+      if(rt.loadError){
+        paperState.wsTests[qIdx] = { systemError: true };
+        b.testLine = "Test cases for Q" + (qIdx + 1) + " could not run: the code runner had a system problem. Your code is saved for your teacher.";
+      } else {
+        var passed = (rt.results || []).filter(function(x){ return x && x.pass; }).length;
+        paperState.wsTests[qIdx] = { passed: passed, total: q.tests.length };
+        b.testLine = "Test cases for Q" + (qIdx + 1) + ": " + passed + " of " + q.tests.length + " passed.";
+      }
+    }catch(e){
+      paperState.wsTests[qIdx] = { systemError: true };
+      b.testLine = "Test cases for Q" + (qIdx + 1) + " could not run. Your code is saved for your teacher.";
+    }
+    if(statusEl) statusEl.textContent = "";
+    var blockEl = document.getElementById("wsblock_" + b.id);
+    if(blockEl && blockEl._testLine){ blockEl._testLine.textContent = b.testLine; blockEl._testLine.hidden = false; }
+  }
+  queueSave();
 }
 
 /* ---------- Total timer ---------- */
@@ -2390,12 +2938,10 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
   }
   if(resumed && resumed.status === "In progress"){
     currentAttempt = resumed;
-    paperState = resumed.workspace || defaultPaperState();
-    EXAM.questions.forEach(function(q, idx){
-      if(q.type === "code" && !paperState.coding[idx]) paperState.coding[idx] = defaultPaperState().coding[idx];
-    });
-    if(!paperState.scratch) paperState.scratch = { text: "", cells: [""] };
-    if(!paperState.files) paperState.files = {};
+    paperState = migratePaperState(resumed.workspace || defaultPaperState());
+    if(!paperState.blocks) paperState.blocks = [];
+    if(!paperState.wsTests) paperState.wsTests = {};
+    if(!paperState.ownFiles) paperState.ownFiles = [];
     examDurationMin = resumed.durationMin || activeTotalMinutes();
     logEvent(currentAttempt, "Exam resumed", "The student came back to an exam that was still in progress in this browser. Answers were restored as saved.");
   } else {
@@ -2405,6 +2951,7 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
       name: pendingStudent.name, roll: pendingStudent.roll, code: EXAM.code,
       examId: EXAM.id || EXAM.code, kind: EXAM.kind || "Exam",
       questions: JSON.parse(JSON.stringify(EXAM.questions)), totalMarks: TOTAL_MARKS,
+      manualTotalMarks: parseFloat(EXAM.manualTotalMarks) > 0 ? parseFloat(EXAM.manualTotalMarks) : null, manualTotal: null,
       materialsMeta: (EXAM.materials || []).map(function(m){ return { label: m.label || "", name: m.name || "", size: m.size || 0, mime: m.mime || "" }; }),
       paperFileMeta: EXAM.paperFile ? { name: EXAM.paperFile.name || "", size: EXAM.paperFile.size || 0, mime: EXAM.paperFile.mime || "" } : null,
       examTitle: EXAM.title, startedAt: new Date().toISOString(), finishedAt: "",
@@ -2443,7 +2990,13 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
       setTimeout(function(){
         examActive = true; submittingExam = false;
         startSessionHeartbeat();
+        /* Fresh Python session per attempt, and teacher materials plus the
+           student's own files loaded into the sandboxes under their names. */
+        if(typeof nbPyRestartAll === "function"){ try{ nbPyRestartAll("New exam session."); }catch(e){} }
+        wsPyInstalledFor = "";
         buildPaper();
+        loadExamMaterials();
+        loadWsOwnFiles().then(function(){ renderWsOwnFiles(); });
         savePaperNow();
         startTotalTimer();
         if(typeof startEvidenceLoop === "function") startEvidenceLoop();
@@ -2469,10 +3022,16 @@ async function submitExam(status, reason){
   for(var idx = 0; idx < EXAM.questions.length; idx++){
     var q = EXAM.questions[idx];
     if(q.type !== "code") continue;
-    var st = paperState.coding[idx];
-    var pkgs = parsePackages(st ? st.packages : "");
+    /* The last labelled-block run already checked the tests: its result counts.
+       Only questions never run that way are checked now, at submit time. */
+    var prior = paperState.wsTests ? paperState.wsTests[idx] : null;
+    if(prior && !prior.systemError){ codeResults[idx] = prior; totPassed += prior.passed; totTests += prior.total; continue; }
+    if(prior && prior.systemError){ codeResults[idx] = { systemError: true }; continue; }
+    var cb = blocksForQ(idx).filter(function(b){ return (b.kind === "python" || b.kind === "cpp") && (b.code || "").trim(); });
+    if(!cb.length) continue;
+    var lastB = cb[cb.length - 1];
     try{
-      var r = await runCodeGeneric({ lang: q.lang, code: joinedCode(idx), tests: q.tests, packages: pkgs, files: qFilesPayload(idx), timeLimit: (loadSettings().builderLimit || q.timeLimit || 10) }, dummyStatus);
+      var r = await runCodeGeneric({ lang: lastB.kind === "cpp" ? "cpp" : "python", code: lastB.code, tests: q.tests, packages: parsePackages(paperState.wsPackages || ""), files: allSandboxFiles(), timeLimit: (loadSettings().builderLimit || q.timeLimit || 10) }, dummyStatus);
       if(r.loadError){
         codeResults[idx] = { systemError: true };
         logEvent(currentAttempt, "System error: code runner", "At submit time the runner could not load for question " + (idx + 1) + ". The code was saved for teacher review, not marked zero.");
@@ -2522,6 +3081,12 @@ async function submitExam(status, reason){
     pendEl.textContent = pending.length + " answer(s), worth " + pm + " marks, are waiting for your teacher to mark or review. Your final total can still go up.";
     pendEl.style.display = "block";
   } else pendEl.style.display = "none";
+  if(!EXAM.questions.length){
+    document.getElementById("finScore").textContent = "–";
+    document.getElementById("finAutoMax").textContent = TOTAL_MARKS;
+    pendEl.textContent = "This paper is marked by hand. Your teacher reads your workspace blocks and gives the total out of " + TOTAL_MARKS + " marks.";
+    pendEl.style.display = "block";
+  }
   document.getElementById("finFlags").textContent =
     "Camera flags in this attempt: " + currentAttempt.flags.length + ". Integrity score: " + integrityScore(currentAttempt) + " / 100. Your teacher reviews every flag with its snap.";
   var list = document.getElementById("finList"); list.innerHTML = "";
@@ -2899,6 +3464,7 @@ function leftScreenCount(att){
   return (att.events || []).filter(function(e){ return e.type === "Left the screen" || e.type === "Full screen closed"; }).length;
 }
 function attemptTotal(att){
+  if(att && !(att.questions || []).length && typeof att.manualTotal === "number") return att.manualTotal;
   var total = 0;
   att.answers.forEach(function(a, i){
     if(!a) return;
@@ -3035,7 +3601,24 @@ function renderAttemptDetail(id){
   }
 
   var ansBox = document.getElementById("attAnswers"); ansBox.innerHTML = "";
-  if(!att.answers.length) ansBox.innerHTML = '<div class="card"><p class="muted">No answers recorded yet.</p></div>';
+  if(!att.answers.length && !(att.questions || []).length){
+    var mt = document.createElement("div"); mt.className = "ansbox";
+    mt.innerHTML = "<strong>Uploaded paper, marked by hand</strong><p class='small muted' style='margin:6px 0 0;line-height:1.55'>This assessment had no built questions, so there are no auto marks. Read the student's workspace blocks below, then give one total mark.</p>";
+    var mrow = document.createElement("div"); mrow.className = "markrow";
+    var mlab = document.createElement("label"); mlab.textContent = "Total marks (0 to " + attTotalMarks(att) + "):"; mlab.setAttribute("for", "manualTotalIn");
+    var minp = document.createElement("input"); minp.type = "number"; minp.id = "manualTotalIn"; minp.min = "0"; minp.max = attTotalMarks(att); minp.step = "0.5";
+    minp.value = (typeof att.manualTotal === "number") ? att.manualTotal : "";
+    var mbtn = document.createElement("button"); mbtn.className = "btn small primary"; mbtn.type = "button"; mbtn.textContent = "Save total marks";
+    mbtn.addEventListener("click", function(){
+      var v = parseFloat(minp.value);
+      if(isNaN(v) || v < 0 || v > attTotalMarks(att)){ minp.focus(); return; }
+      updateAttempt(id, function(x){ x.manualTotal = v; });
+      renderAttemptDetail(id);
+    });
+    mrow.appendChild(mlab); mrow.appendChild(minp); mrow.appendChild(mbtn);
+    mt.appendChild(mrow);
+    ansBox.appendChild(mt);
+  } else if(!att.answers.length) ansBox.innerHTML = '<div class="card"><p class="muted">No answers recorded yet.</p></div>';
   att.answers.forEach(function(a, i){
     if(!a) return;
     var q = (att.questions && att.questions[i]) || EXAM.questions[i];
@@ -3097,6 +3680,68 @@ function renderAttemptDetail(id){
     }
     ansBox.appendChild(div);
   });
+
+  if(att.workspace && att.workspace.blocks && att.workspace.blocks.length){
+    var wsHead = document.createElement("h2"); wsHead.style.margin = "26px 0 4px"; wsHead.textContent = "Student workspace, as the student built it";
+    var wsSub = document.createElement("p"); wsSub.className = "muted small"; wsSub.style.margin = "0 0 8px";
+    wsSub.textContent = "Blocks in the student's own order, each with its label, content, and last run output.";
+    ansBox.appendChild(wsHead); ansBox.appendChild(wsSub);
+    att.workspace.blocks.forEach(function(b, bi){
+      var div = document.createElement("div"); div.className = "ansbox";
+      var kindLbl = { text: "Text box", python: "Python code", cpp: "C++ code", file: "File answer" }[b.kind] || b.kind;
+      var headHtml = "<strong>Block " + (bi + 1) + " · " + esc(kindLbl) + "</strong> &nbsp;" +
+        (b.label && String(b.label).trim() ? "<span class='pill good'>For " + esc(b.label) + "</span>" : "<span class='pill warn'>Scratch (no label)</span>");
+      div.innerHTML = headHtml;
+      if(b.kind === "text"){
+        var g = document.createElement("div"); g.className = "given"; g.textContent = b.text || "(empty)";
+        div.appendChild(g);
+      } else if(b.kind === "python" || b.kind === "cpp"){
+        var cg = document.createElement("div"); cg.className = "given code"; cg.textContent = b.code || "(empty)";
+        div.appendChild(cg);
+        if(b.testLine){
+          var tp = document.createElement("p"); tp.className = "small"; tp.style.margin = "8px 0 0"; tp.innerHTML = "<strong>" + esc(b.testLine) + "</strong>";
+          div.appendChild(tp);
+        }
+        if(b.lastOut){
+          var ol = document.createElement("p"); ol.className = "small muted"; ol.style.margin = "10px 0 0"; ol.textContent = "Last output (" + (b.lastOut.status || "") + "):";
+          div.appendChild(ol);
+          var og = document.createElement("div"); og.className = "given code"; og.textContent = b.lastOut.text || "(no output)";
+          div.appendChild(og);
+          (b.lastOut.images || []).forEach(function(b64){
+            var im = document.createElement("img"); im.className = "ws-outimg"; im.src = "data:image/png;base64," + b64; im.alt = "Chart from the student's code";
+            div.appendChild(im);
+          });
+        }
+      } else if(b.kind === "file"){
+        if(b.fileBlobId){
+          var frow = document.createElement("div"); frow.className = "markrow";
+          var fl = document.createElement("span"); fl.innerHTML = "Student file: <strong>" + esc(b.fileName || "file") + "</strong> (" + fmtBytes(b.fileSize || 0) + ")";
+          var vb = document.createElement("button"); vb.type = "button"; vb.className = "btn small"; vb.textContent = "View file";
+          vb.addEventListener("click", function(){
+            blobObjectUrl(b.fileBlobId).then(function(u){
+              if(!u){ vb.textContent = "File not found on this device"; return; }
+              var aEl = document.createElement("a"); aEl.href = u; aEl.target = "_blank"; aEl.rel = "noopener";
+              document.body.appendChild(aEl); aEl.click(); aEl.remove();
+            });
+          });
+          var db = document.createElement("button"); db.type = "button"; db.className = "btn small"; db.textContent = "Download file";
+          db.addEventListener("click", function(){
+            blobObjectUrl(b.fileBlobId).then(function(u){
+              if(!u){ db.textContent = "File not found on this device"; return; }
+              var aEl = document.createElement("a"); aEl.href = u; aEl.download = b.fileName || "file";
+              document.body.appendChild(aEl); aEl.click(); aEl.remove();
+            });
+          });
+          frow.appendChild(fl); frow.appendChild(vb); frow.appendChild(db);
+          div.appendChild(frow);
+        } else {
+          var np = document.createElement("p"); np.className = "small muted"; np.style.margin = "6px 0 0"; np.textContent = "No file uploaded in this block.";
+          div.appendChild(np);
+        }
+      }
+      ansBox.appendChild(div);
+    });
+  }
 
   if(att.workspace && att.workspace.scratch && (att.workspace.scratch.text || (att.workspace.scratch.cells || []).some(function(c){ return (c || "").trim(); }))){
     var sc = document.createElement("div"); sc.className = "ansbox";
@@ -3647,7 +4292,7 @@ function freshQuestion(type){
   return { type: "short", text: "", marks: 3 };
 }
 function freshAssessment(){
-  return { id: newBlobId("as"), kind: "Exam", title: "", code: "", totalMinutes: 60, instructions: "",
+  return { id: newBlobId("as"), kind: "Exam", title: "", code: "", totalMinutes: 60, manualTotalMarks: "", instructions: "",
     allowMaterials: true, materials: [], paperFile: null, questions: [freshQuestion("mcq")] };
 }
 function builderTotalMarks(){ return (builderDraft.questions || []).reduce(function(s, q){ return s + (parseFloat(q.marks) || 0); }, 0); }
@@ -3660,6 +4305,8 @@ function syncBuilderHead(){
   builderDraft.totalMinutes = (mins >= 1 && mins <= 600) ? mins : 60;
   builderDraft.instructions = document.getElementById("bInstructions").value;
   builderDraft.allowMaterials = document.getElementById("bAllowMat").checked;
+  var mtm = parseFloat(document.getElementById("bTotalMarksManual").value);
+  builderDraft.manualTotalMarks = (mtm > 0) ? mtm : "";
 }
 function openBuilder(def){
   builderDraft = def ? JSON.parse(JSON.stringify(def)) : freshAssessment();
@@ -3668,6 +4315,7 @@ function openBuilder(def){
   document.getElementById("bTitle").value = builderDraft.title || "";
   document.getElementById("bCode").value = builderDraft.code || "";
   document.getElementById("bMinutes").value = builderDraft.totalMinutes || 60;
+  document.getElementById("bTotalMarksManual").value = builderDraft.manualTotalMarks || "";
   document.getElementById("bInstructions").value = builderDraft.instructions || "";
   document.getElementById("bAllowMat").checked = builderDraft.allowMaterials !== false;
   document.getElementById("bError").style.display = "none";
@@ -3679,8 +4327,8 @@ function renderBuilderPaperInfo(){
   var info = document.getElementById("bPaperInfo"), rm = document.getElementById("bPaperRemove");
   if(builderDraft.paperFile){
     info.textContent = builderDraft.paperFile.name + " (" + fmtBytes(builderDraft.paperFile.size || 0) + ")";
-    rm.hidden = false;
-  } else { info.textContent = "No paper file yet."; rm.hidden = true; }
+    rm.hidden = false; rm.style.display = "";
+  } else { info.textContent = "No paper file yet."; rm.hidden = true; rm.style.display = "none"; }
 }
 function renderBuilderMaterials(){
   var box = document.getElementById("bMatList"); box.innerHTML = "";
@@ -3830,9 +4478,9 @@ function renderBuilderQuestions(){
       tSel.addEventListener("change", function(){ builderDraft.questions[qi].correct = parseInt(tSel.value, 10) || 0; });
       body.appendChild(tLab); body.appendChild(tSel);
     } else if(q.type === "short"){
-      body.innerHTML = '<p class="hint">Students get a text box. You mark it by hand.</p>';
+      body.innerHTML = '<p class="hint">Students answer this in a text block they create in their workspace and label with this question number. You mark it by hand.</p>';
     } else if(q.type === "long"){
-      body.innerHTML = '<p class="hint">Students get a big text box. You mark it by hand.</p>';
+      body.innerHTML = '<p class="hint">Students answer this in a text block they create in their workspace and label with this question number. You mark it by hand.</p>';
     } else if(q.type === "file"){
       var fLab = document.createElement("label"); fLab.className = "f"; fLab.textContent = "Allowed file types (optional, comma separated)";
       var fIn = document.createElement("input"); fIn.type = "text"; fIn.value = q.fileExts || ""; fIn.placeholder = "e.g. .pdf, .docx, .zip";
@@ -3898,6 +4546,7 @@ function saveBuilder(){
   var clash = getAllAssessments().find(function(a){ return a.id !== builderDraft.id && String(a.code || "").toUpperCase() === builderDraft.code; });
   if(clash) return fail("The code " + builderDraft.code + " is already used by \"" + (clash.title || clash.code) + "\". Pick a different code.");
   if(!(builderDraft.questions || []).length && !builderDraft.paperFile) return fail("Add at least one question, or upload a paper file.");
+  if(!(builderDraft.questions || []).length && !(parseFloat(builderDraft.manualTotalMarks) > 0)) return fail("This is an upload-only paper with no built questions. Type the total marks for it in the Total marks field near the top.");
   var emptyQ = (builderDraft.questions || []).findIndex(function(q){ return !String(q.text || "").trim(); });
   if(emptyQ >= 0) return fail("Question " + (emptyQ + 1) + " has no text. Write the question, or delete it.");
   err.style.display = "none";
@@ -3938,23 +4587,29 @@ function renderPreview(def){
         label.appendChild(radio); label.appendChild(span); card.appendChild(label);
       });
     } else if(q.type === "short" || q.type === "long"){
-      var ta = document.createElement("textarea"); ta.rows = q.type === "long" ? 12 : 6; ta.disabled = true;
-      ta.placeholder = "Write your answer here in your own words.";
-      card.appendChild(ta);
+      var pn = document.createElement("p"); pn.className = "small muted"; pn.style.lineHeight = "1.55";
+      pn.textContent = "In the exam, the student answers this in a text block they create in their workspace and label Q" + (idx + 1) + ". You mark it by hand.";
+      card.appendChild(pn);
     } else if(q.type === "file"){
-      var fb = document.createElement("button"); fb.type = "button"; fb.className = "btn small"; fb.disabled = true; fb.textContent = "Upload your answer file";
-      var fn = document.createElement("p"); fn.className = "hint";
-      fn.textContent = "Largest file: 10 MB." + (q.fileExts ? " Allowed types: " + q.fileExts + "." : " Any file type.");
-      card.appendChild(fb); card.appendChild(fn);
+      var pf = document.createElement("p"); pf.className = "small muted"; pf.style.lineHeight = "1.55";
+      pf.textContent = "In the exam, the student answers this with a file answer block in their workspace, labelled Q" + (idx + 1) + ". Largest file: 25 MB." + (q.fileExts ? " Allowed types: " + q.fileExts + "." : " Any file type.");
+      card.appendChild(pf);
     } else if(q.type === "code"){
       var lp = document.createElement("p");
-      lp.innerHTML = '<span class="pill good">' + (q.lang === "cpp" ? "C++ (clang, WebAssembly)" : "Python (Pyodide, WebAssembly)") + '</span> <span class="hint" style="margin:0">Students write code in cells here and run it. Marked by test cases at submit.</span>';
+      lp.innerHTML = "<span class=\"pill good\">" + (q.lang === "cpp" ? "C++ (clang, WebAssembly)" : "Python (Pyodide, WebAssembly)") + "</span> <span class=\"hint\" style=\"margin:0\">In the exam, the student answers this in a code cell they create in their workspace and label it Q" + (idx + 1) + ". Running it checks the test cases.</span>";
       card.appendChild(lp);
-      var cta = document.createElement("textarea"); cta.className = "code"; cta.rows = 8; cta.disabled = true; cta.value = q.starter || ""; cta.spellcheck = false;
-      card.appendChild(cta);
+      if(q.starter){
+        var cta = document.createElement("textarea"); cta.className = "code"; cta.rows = 8; cta.disabled = true; cta.value = q.starter || ""; cta.spellcheck = false;
+        card.appendChild(cta);
+      }
     }
     host.appendChild(card);
   });
+  if(!(d.questions || []).length){
+    var nc = document.createElement("div"); nc.className = "qcard";
+    nc.innerHTML = "<span class='qnum'>Upload-only paper</span><p class='small muted' style='margin:8px 0 0;line-height:1.6'>There are no built questions. In the exam, the student builds the whole attempt as labelled blocks in his own workspace under the paper above, and you mark the total by hand out of " + (parseFloat(d.manualTotalMarks) > 0 ? d.manualTotalMarks : "?") + " marks.</p>";
+    host.appendChild(nc);
+  }
   showView("preview");
 }
 
@@ -4043,7 +4698,12 @@ document.getElementById("bPaperInput").addEventListener("change", function(){
   var file = input.files && input.files[0]; input.value = "";
   if(!file || !builderDraft) return;
   var info = document.getElementById("bPaperInfo"); info.textContent = "Saving paper file...";
-  storeFileBlob(file).then(function(meta){ builderDraft.paperFile = meta; renderBuilderPaperInfo(); })
+  storeFileBlob(file).then(function(meta){
+    builderDraft.paperFile = meta; renderBuilderPaperInfo();
+    if(/\.doc$/i.test(file.name) && !/\.docx$/i.test(file.name)){
+      info.textContent = file.name + " saved, but warning: an old Word .doc file cannot be shown inside the student page. Upload a PDF, a DOCX, or an image instead, so students can read the paper on the page.";
+    }
+  })
     .catch(function(){ info.textContent = "The paper file could not be saved in this browser."; });
 });
 document.getElementById("bPaperRemove").addEventListener("click", function(){
@@ -4078,6 +4738,13 @@ if(window.__SEP_TEST__){
     captureScreenFrame: captureScreenFrame, captureCamFrame: captureCamFrame,
     migrateStripToIdb: migrateStripToIdb,
     openBuilder: openBuilder, saveBuilder: saveBuilder,
+    ensureFulltestSeed: ensureFulltestSeed, fulltestSeedPromise: function(){ return fulltestSeedPromise; },
+    wsState: function(){ return paperState; },
+    wsMaterials: function(){ return examMaterialFiles.map(function(f){ return f.name; }); },
+    addWsBlock: addWsBlock, labelToQIdx: labelToQIdx, snapshotAnswers: snapshotAnswers,
+    loadExamMaterials: loadExamMaterials, buildPaper: buildPaper, submitExam: submitExam,
+    setAttempt: function(a){ currentAttempt = a; }, getAttemptNow: function(){ return currentAttempt; },
+    setPaperState: function(st){ paperState = st; },
     builderDraft: function(){ return builderDraft; },
     renderPreview: renderPreview,
     attTotalMarks: attTotalMarks,
