@@ -396,6 +396,9 @@
   .files-ready .fname{font-family:"JetBrains Mono",monospace;font-weight:600;color:var(--ink-strong)}
   .mat-img{cursor:zoom-in}
   .ws-outimg{max-width:100%;border:1px solid var(--line);border-radius:9px;margin-top:8px;display:block}
+  .ev-video{width:100%;max-height:320px;background:#111;border-radius:9px;display:block;margin-top:8px}
+  .ev-snap{max-width:340px;width:100%;border-radius:9px;display:block;margin-top:8px;border:1px solid var(--line)}
+  .ev-reason{font-weight:650;font-size:15px;color:var(--ink-strong);margin-top:4px;line-height:1.5}
   </style>
 </head>
 <body>
@@ -432,7 +435,7 @@
     <p class="seclabel" style="margin:0 0 12px">Secure exams, judged by a human</p>
     <h1>Give the exam here.<br>Cheating gets caught on camera.</h1>
     <p class="lede">The whole paper on one page, one total timer, free order, and a camera that saves a
-      photo snap of any suspicious moment. The teacher reviews every snap and decides. The system never fails anyone on its own.</p>
+      short video clip only when the student leaves the exam or a strong cheating pattern is seen. The teacher reviews every clip and decides. The system never fails anyone on its own.</p>
 
     <div class="entry-grid">
       <div class="entry">
@@ -448,7 +451,7 @@
         <div class="entry-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
         <p class="seclabel" style="margin:0 0 4px">For the teacher</p>
         <h2>Review attempts</h2>
-        <p>Build exams, quizzes and assignments with any question type and attached files, then review answers, scores, the full event log, and camera flags with their photo snaps. Download CSV.</p>
+        <p>Build exams, quizzes and assignments with any question type and attached files, then review answers, scores, the full event log, camera flags and video evidence clips. Download CSV.</p>
         <p>Test PIN is shown on the teacher login screen.</p>
         <button class="btn linklike" data-nav="teacher">Open teacher side <span aria-hidden="true">&rarr;</span></button>
       </div>
@@ -462,7 +465,7 @@
       </div>
       <div class="feature">
         <span class="feature-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg></span>
-        <div><b>Camera flags with proof</b><span>Suspicious moments are flagged with a real photo snap, time and question number.</span></div>
+        <div><b>Video clips as proof</b><span>Leaving the exam saves one video clip of the camera and the shared screen. Strong behaviour patterns save one clip with a plain reason.</span></div>
       </div>
       <div class="feature">
         <span class="feature-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
@@ -475,7 +478,7 @@
       <ul class="rules">
         <li>Camera flags are <strong>proof for the teacher to judge</strong>, never an automatic fail.</li>
         <li>A website <strong>cannot stop a second phone</strong> kept below the camera, and it cannot block the Esc key or stop the window from closing. Leaving is recorded instead, and the exam stays locked until the student returns or quits.</li>
-        <li>Looking down to think and looking down at a phone can look the same to a light model. That is why every flag keeps a snap for a human to check.</li>
+        <li>Looking down to think and looking down at a phone can look the same to a camera. That is why single glances are never flagged: only strong, repeated patterns save a clip, and a human checks every clip.</li>
         <li>This Live Test version keeps all data <strong>on this device only</strong>. A real class version needs public hosting, which is the next step.</li>
       </ul>
       <button class="btn linklike" data-nav="how">Read how it works <span aria-hidden="true">&rarr;</span></button>
@@ -495,20 +498,23 @@
     <p class="lede">Three layers work together. No single layer has to be perfect.</p>
 
     <div class="doc-section" style="margin-top:0">
-      <h2>1. Camera behaviour model (main layer)</h2>
-      <p>It runs on the student's own laptop, inside the browser. No live video is sent anywhere.
-        It checks a few clear things:</p>
+      <h2>1. Smart behaviour watcher (main layer)</h2>
+      <p>It runs on the student's own laptop, inside the browser (MediaPipe Face Landmarker, on device).
+        No live video is sent anywhere. It watches coarse gaze zones and face count about 12 times a second,
+        never an exact gaze point, and it is built to stay quiet:</p>
       <ul class="rules">
-        <li>Face missing from the frame for several seconds</li>
-        <li>Two or more faces in the frame</li>
-        <li>Head turned away again and again</li>
+        <li>A look or absence must last about 2 seconds before it counts at all. Normal glances and thinking looks save nothing</li>
+        <li>Strong signals save a clip on their own: a second person in the camera, or the face gone for many seconds</li>
+        <li>Medium signals must combine: looking down and back 3 or more times in 2 minutes, or one long look away. One medium signal alone saves nothing</li>
+        <li>Episodes close together merge into one, and one attempt can hold at most 20 behaviour clips</li>
       </ul>
-      <p>On a flag it saves <strong>one photo snap of that moment</strong>, with the time and
-        question number. The teacher sees the snap later and decides: real cheating,
-        false alarm, or reviewed. Repeat flags of the same type are throttled, so there is no snap spam.</p>
-      <p class="small muted">If the browser has the built in FaceDetector API, the portal uses it.
-        If not, it uses a basic fallback that checks light and picture change only, and it is
-        labelled as basic wherever it runs.</p>
+      <p>When an episode is saved, the teacher gets <strong>one short camera clip</strong> (about 10 seconds before
+        to 10 seconds after), <strong>one still snap</strong>, and a <strong>plain reason with the real counts</strong>,
+        like "Looked down and back 4 times in 2 minutes". The teacher decides: real cheating,
+        false alarm, or reviewed. The watcher never marks, never deducts, and never shows the student anything.</p>
+      <p class="small muted">If the face model cannot load on a device, the exam still runs normally.
+        The teacher log then says the behaviour watcher was unavailable. Phone object detection and
+        face-light cues are not used: research found both far too noisy to accuse anyone with.</p>
     </div>
 
     <div class="doc-section">
@@ -518,7 +524,7 @@
         <li>One total countdown timer for the whole exam. At zero, the exam submits as it is</li>
         <li>Start needs four things live at once: camera with a real picture, the <strong>entire screen</strong> shared (checked from the share track: a window or a tab does not count), full screen, and consent ticked</li>
         <li>Tab switch, window switch, Back button, leaving full screen, or stopping camera or screen sharing: the event is logged with its time, and a calm full page screen asks the student to go back to the exam or to quit by typing <strong>I quit</strong>. Resuming needs full screen back, camera live, and the entire screen shared again. No question is skipped or marked zero for leaving</li>
-        <li>Rolling evidence: during the exam, camera and screen pictures are kept only in memory, last 15 of each, deleted continuously. Nothing is stored in normal behaviour. Around a flagged moment, those pictures, plus pictures while the problem lasts and two after the student is back, are saved as an evidence strip for the teacher</li>
+        <li>Video leave clips: during the exam, camera and screen video is recorded in short chunks kept only in memory, last 30 seconds or so, deleted continuously. Nothing is stored in normal behaviour. When the student leaves the exam view in any way (full screen exit, tab switch, app switch, Back, camera or screen share stopping), the chunks from the moment they left until 3 seconds after they are back are saved as one video clip per source for the teacher</li>
         <li>Quitting is final: answers are submitted as they are, the attempt is marked Quit, and that roll number cannot join the same exam again. A finished exam also cannot be opened again. An exam still in progress in the same browser can be resumed</li>
         <li><strong>System errors never punish:</strong> if the code runner fails to load or the camera drops mid exam, the event is logged and the question is marked for teacher review. It is never zeroed by the system alone</li>
         <li>Camera flags and events are logged quietly in the background, and the student sees the summary only on the finish screen</li>
@@ -610,14 +616,14 @@
           <li>If you leave this screen, switch tab, or close full screen, it is <strong>recorded</strong>. No question is skipped and nothing is marked zero for leaving. The exam stays locked until you come back, or you type <strong>I quit</strong> to end it.</li>
           <li>Stay in front of the camera, alone, and face the screen.</li>
           <li>Keep your camera on and keep sharing your <strong>entire screen</strong> for the whole exam. If either stops, it is recorded and the exam locks until you turn it back on or quit.</li>
-          <li>If the camera sees something suspicious, it saves a photo snap of that moment. Your teacher will see it and decide. The system never fails you on its own.</li>
+          <li>If you leave the exam view, one short video clip of that leave is saved (camera and shared screen). If the behaviour watcher sees a strong pattern, it saves one short clip with a plain reason. Your teacher will see the clips and decide. The system never fails you on its own.</li>
           <li>Copy, paste and right click are off during the exam.</li>
         </ul>
-        <p class="small" style="line-height:1.6;color:var(--body2)">During the exam, camera and screen pictures are kept only in memory and deleted continuously. Pictures are saved only around a flagged moment, as evidence for your teacher.</p>
+        <p class="small" style="line-height:1.6;color:var(--body2)">Short video clips are saved only when you leave the exam view or the behaviour watcher flags a moment; nothing else is kept. The last few seconds of video stay in memory only and are deleted continuously.</p>
         <label class="checkline" for="consent">
           <input type="checkbox" id="consent" />
           <span>I understand the rules. I agree that the camera stays on and my entire screen stays shared during the exam, and that
-            snaps of flagged moments are saved for my teacher to review. During the exam, camera and screen pictures are kept only in memory and deleted continuously. Pictures are saved only around a flagged moment, as evidence for your teacher.</span>
+            short video clips are saved for my teacher to review only when I leave the exam view or the behaviour watcher flags a moment; nothing else is kept.</span>
         </label>
         <div class="gate-box" id="gateBox">Start is locked until all four are ready at the same time: <strong>camera on with a live picture, entire screen shared, full screen on, and consent ticked</strong>. If the camera is off, allow the camera in your browser and press Turn on camera again. You cannot start without a camera and an entire-screen share.</div>
         <p class="inline-note" id="noCamNote" style="display:none">Camera is not live yet, so you cannot start. Allow the camera and try again.</p>
@@ -1041,11 +1047,11 @@
     <h2 style="margin-top:26px">Answers</h2>
     <div id="attAnswers"></div>
     <h2 style="margin-top:28px">Camera flags and snaps</h2>
-    <p class="muted small" style="max-width:64ch">Each snap is the real picture from the camera at the flagged moment.
-      You decide the verdict. The model never fails anyone.</p>
+    <p class="muted small" style="max-width:64ch">Snaps come from the manual test flag button and from behaviour episodes
+      (each behaviour clip above carries its own snap). You decide the verdict. The model never fails anyone.</p>
     <div class="flaggrid" id="attFlags"></div>
-    <h2 style="margin-top:28px">Evidence strips</h2>
-    <p class="muted small" style="max-width:64ch">Pictures kept only around a flagged moment: the seconds before it, while it lasted, and two frames after the student was back. Nothing is recorded for the whole exam. You decide the verdict. The system never fails anyone. Screen frames are captured at up to 1920 px wide and camera frames at up to 1280 px wide, so apps and windows are readable. Very small text may still be hard to read. Click any picture to see it full size.</p>
+    <h2 style="margin-top:28px">Evidence clips</h2>
+    <p class="muted small" style="max-width:64ch">Short video clips, saved only for a leave or a strong behaviour pattern. Nothing is kept for the whole exam, and normal glances save nothing. A leave saves one camera clip and one screen clip covering the whole time away. A behaviour flag saves one camera clip (about 10 seconds before to 10 seconds after) plus a snap, with the reason and its real counts. Strong reasons are listed first. You decide the verdict. The system never fails anyone.</p>
     <div id="attEvidence"></div>
     <h2 style="margin-top:28px">Event log</h2>
     <div class="card" style="padding:18px 22px"><ul class="loglist" id="attLog" style="margin:0;padding-left:20px"></ul></div>
@@ -1058,8 +1064,9 @@
 
   <footer>
     Secure Exam Portal, Live Test version. Data stays in this browser (local storage) on this device.
-    Camera processing happens on the student's device. Snaps are saved only when a moment is flagged,
-    or when the test flag button is pressed.
+    Camera processing happens on the student's device. Video clips are saved only when a student
+    leaves the exam view or the behaviour watcher flags a strong pattern. Snaps are saved only when
+    a moment is flagged, or when the test flag button is pressed.
   </footer>
   </div>
   </div>
@@ -1328,16 +1335,20 @@ if(window.innerWidth < 760){ /* mobile note is CSS driven */ }
 
 /* ================= Camera state ================= */
 var camStream = null, camOn = false, camDenied = false;
-var faceDetector = null, modelKind = "none";
-if("FaceDetector" in window){ try{ faceDetector = new FaceDetector({fastMode:true, maxDetectedFaces:5}); modelKind = "facedetector"; }catch(e){ faceDetector = null; } }
-if(!faceDetector) modelKind = "basic";
+var watcherState = "idle"; /* idle | loading | ready | unavailable */
 function modelLabel(){
-  return modelKind === "facedetector"
-    ? "Face model: built in browser FaceDetector API, runs on this device."
-    : "Basic camera check: this browser has no FaceDetector, so the fallback checks light and picture change only. It is a basic check, not a face model.";
+  if(watcherState === "ready") return "Behaviour watcher: MediaPipe Face Landmarker runs on this device. It saves a short clip only for strong patterns, never for single glances.";
+  if(watcherState === "loading") return "Behaviour watcher: the face model is loading on this device. The exam does not wait for it.";
+  if(watcherState === "unavailable") return "Behaviour watcher unavailable on this device (the face model could not load). The exam still runs; your teacher sees this in the log.";
+  return "Behaviour watcher: MediaPipe Face Landmarker, runs on this device. It loads in the background and never blocks the start.";
+}
+function refreshModelUI(){
+  var ms = document.getElementById("modelStatus"); if(ms) ms.textContent = modelLabel();
+  var md = document.getElementById("modelDot"); if(md) md.className = "dot " + (watcherState === "ready" ? "ok" : watcherState === "unavailable" ? "bad" : "wait");
+  var note = document.getElementById("examModelNote"); if(note) note.textContent = modelLabel();
 }
 document.getElementById("modelStatus").textContent = modelLabel();
-document.getElementById("modelDot").className = "dot " + (modelKind === "facedetector" ? "ok" : "wait");
+document.getElementById("modelDot").className = "dot wait";
 
 function attachStream(){
   if(!camStream) return;
@@ -1365,16 +1376,24 @@ function startCamera(){
     document.getElementById("noCamNote").style.display = "block";
     return Promise.resolve(false);
   }
-  return navigator.mediaDevices.getUserMedia({video:{width:{ideal:640}, height:{ideal:480}}, audio:false})
+  return navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280, max:1280}, height:{ideal:720, max:720}}, audio:false})
     .then(function(stream){
       camStream = stream; camOn = true; camDenied = false;
       stream.getVideoTracks().forEach(function(track){
+        track.addEventListener("mute", function(){
+          if(currentAttempt && typeof examActive !== "undefined" && examActive && !(typeof submittingExam !== "undefined" && submittingExam)){
+            logEvent(currentAttempt, "Camera muted", "The camera track was muted during the exam (the student left the camera view or the camera was covered or switched). The exam is locked until the camera is live again or the student quits. No question was zeroed.");
+            if(typeof startLeaveEpisode === "function") startLeaveEpisode("Camera muted");
+            persistAttempt(currentAttempt);
+            if(typeof showLeaveOverlay === "function") showLeaveOverlay();
+          }
+        });
         track.addEventListener("ended", function(){
           camOn = false; setCamUI(false, false);
           if(typeof updateExamPills === "function") updateExamPills();
           if(currentAttempt && typeof examActive !== "undefined" && examActive && !(typeof submittingExam !== "undefined" && submittingExam)){
             logEvent(currentAttempt, "Camera stopped", "The camera track ended during the exam. The exam is locked until the camera is live again or the student quits. No question was zeroed.");
-            if(typeof triggerEvidence === "function") triggerEvidence("Camera stopped");
+            if(typeof startLeaveEpisode === "function") startLeaveEpisode("Camera stopped");
             persistAttempt(currentAttempt);
             if(typeof showLeaveOverlay === "function") showLeaveOverlay();
           } else if(currentAttempt){
@@ -1451,7 +1470,7 @@ function handleScreenTrackEnded(){
   if(typeof updateStartGate === "function") updateStartGate();
   if(currentAttempt && typeof examActive !== "undefined" && examActive && !(typeof submittingExam !== "undefined" && submittingExam)){
     logEvent(currentAttempt, "Screen sharing stopped", "The screen share track ended during the exam. The exam is locked until the entire screen is shared again and full screen is back, or the student quits. No question was zeroed.");
-    if(typeof triggerEvidence === "function") triggerEvidence("Screen sharing stopped");
+    if(typeof startLeaveEpisode === "function") startLeaveEpisode("Screen sharing stopped");
     persistAttempt(currentAttempt);
     if(typeof showLeaveOverlay === "function") showLeaveOverlay();
   }
@@ -1464,7 +1483,7 @@ function startScreenShare(){
     if(errBox){ errBox.textContent = "This browser cannot share a screen here. Screen sharing needs a secure page (HTTPS or localhost) and a browser like Chrome or Edge. You cannot start the exam until your entire screen is shared."; errBox.style.display = "block"; }
     return Promise.resolve(false);
   }
-  return navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
+  return navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 30 } }, audio: false })
     .then(function(stream){
       var track = stream.getVideoTracks && stream.getVideoTracks()[0];
       var settings = {};
@@ -1483,6 +1502,14 @@ function startScreenShare(){
       screenStream = stream; screenOn = true; screenDenied = false;
       screenSurface = verdict.surface; screenUnverified = verdict.unverified;
       if(track){
+        track.addEventListener("mute", function(){
+          if(currentAttempt && typeof examActive !== "undefined" && examActive && !(typeof submittingExam !== "undefined" && submittingExam)){
+            logEvent(currentAttempt, "Screen share muted", "The screen share track was muted during the exam. The exam is locked until the entire screen is shared again or the student quits. No question was zeroed.");
+            if(typeof startLeaveEpisode === "function") startLeaveEpisode("Screen share muted");
+            persistAttempt(currentAttempt);
+            if(typeof showLeaveOverlay === "function") showLeaveOverlay();
+          }
+        });
         track.addEventListener("ended", handleScreenTrackEnded);
         if("onended" in track) track.onended = handleScreenTrackEnded;
       }
@@ -1530,9 +1557,19 @@ function takeSnapshot(){
   try{ return c.toDataURL("image/jpeg", 0.8); }catch(e){ return ""; }
 }
 
-/* ================= Behaviour watch ================= */
-var watchTimer = null, missingSince = 0, awayCount = 0, darkCount = 0;
-var lastFlagAt = {};   /* throttle per flag type */
+/* ================= Behaviour watch: MediaPipe Face Landmarker + smart state machine =================
+   Tier 0: Face Landmarker (WASM, tasks-vision) samples the camera at ~12 Hz,
+   GPU delegate with CPU fallback. Tier 1: the temporal state machine below
+   turns samples into rare, high-confidence episodes. Single glances and
+   thinking looks produce NOTHING. The pure state machine (createBehaviourSM)
+   is separate from the model so tests can drive it with synthetic samples.
+   No phone object detection, no emotion, no face-light cues: the research
+   report found all three far too noisy (see How it works, section 1). */
+var MP_VISION_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+var MP_WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+var MP_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+var WATCH_HZ = 12;
+var lastFlagAt = {};   /* throttle for clipboard-style log events */
 var prevFrame = null;
 function flagAllowed(type){
   var t = Date.now();
@@ -1548,19 +1585,11 @@ function raiseFlag(type, detail, silent){
   };
   currentAttempt.flags.push(flagObj);
   logEvent(currentAttempt, "Camera flag: " + type, detail);
-  if(typeof triggerEvidence === "function"){
-    var stripId = triggerEvidence("Camera flag: " + type);
-    if(stripId){ flagObj.evidenceStripId = stripId; var evs = currentAttempt.events || []; for(var ei = evs.length - 1; ei >= 0; ei--){ if(evs[ei].type === "Camera flag: " + type){ evs[ei].evidenceStripId = stripId; break; } } }
-  }
   persistAttempt(currentAttempt);
-  /* Silent by design: during the exam nothing pops up, moves, or takes focus.
-     The flag, its snap, and the reason reach the student on the finish screen
-     and the teacher in the review. */
+  /* Silent by design: during the exam nothing pops up, moves, or takes focus. */
   if(currentViewName() === "attempt") renderAttemptDetail(currentAttempt.id);
 }
 function showFlagToast(msg){
-  /* Kept for compatibility with older call sites. It never displays anything
-     while the exam is active; before the exam it writes one calm inline note. */
   if(examActive || currentViewName() === "exam") return;
   var m = document.getElementById("testFlagMsg");
   if(m){ m.textContent = msg; m.style.display = "block"; }
@@ -1569,57 +1598,253 @@ function currentViewName(){
   for(var i=0;i<VIEWS.length;i++){ if(document.getElementById("view-"+VIEWS[i]).classList.contains("active")) return VIEWS[i]; }
   return "";
 }
+function secsText(n){ return n + (n === 1 ? " second" : " seconds"); }
+
+function gazeZoneFromLandmarks(lm){
+  /* Coarse zones only: uncalibrated webcam gaze error is 9-14 degrees, so an
+     exact point would be fiction. Iris-centre ratios with 0.40/0.60 style
+     thresholds, an eye-aspect-ratio blink gate (~0.2), and explicit
+     NO_IRIS / BLINK states that never count as looking away. */
+  if(!lm || lm.length < 468) return { zone: null, ear: 1, hasIris: false, state: "NO_IRIS" };
+  function d(a, b){ var dx = lm[a].x - lm[b].x, dy = lm[a].y - lm[b].y; return Math.sqrt(dx*dx + dy*dy); }
+  var earL = d(159, 145) / Math.max(1e-6, d(33, 133));
+  var earR = d(386, 374) / Math.max(1e-6, d(362, 263));
+  var ear = (earL + earR) / 2;
+  if(ear < 0.2) return { zone: null, ear: ear, hasIris: true, state: "BLINK" };
+  var irisL = lm[468], irisR = lm[473];
+  if(!irisL || !irisR) return { zone: null, ear: ear, hasIris: false, state: "NO_IRIS" };
+  function ratioX(iris, a, b){ var lo = Math.min(lm[a].x, lm[b].x), hi = Math.max(lm[a].x, lm[b].x); return (iris.x - lo) / Math.max(1e-6, hi - lo); }
+  function ratioY(iris, up, dn){ var lo = Math.min(lm[up].y, lm[dn].y), hi = Math.max(lm[up].y, lm[dn].y); return (iris.y - lo) / Math.max(1e-6, hi - lo); }
+  var rx = (ratioX(irisL, 33, 133) + ratioX(irisR, 362, 263)) / 2;
+  var ry = (ratioY(irisL, 159, 145) + ratioY(irisR, 386, 374)) / 2;
+  var zone = "screen";
+  if(ry > 0.62) zone = "down"; else if(ry < 0.36) zone = "up";
+  else if(rx < 0.40) zone = "left"; else if(rx > 0.60) zone = "right";
+  return { zone: zone, ear: ear, hasIris: true, state: "OK", rx: rx, ry: ry };
+}
+function headZoneFromMatrix(m){
+  /* Head-turn fallback from the facial transformation matrix (column-major
+     4x4), used only when iris landmarks are unavailable. */
+  if(!m || m.length < 16) return null;
+  var yaw = Math.atan2(-m[2], m[10]);
+  var pitch = Math.atan2(-m[6], m[5]);
+  if(pitch > 0.38) return "down"; if(pitch < -0.38) return "up";
+  if(yaw > 0.38) return "right"; if(yaw < -0.38) return "left";
+  return "screen";
+}
+function sampleFromLandmarkerResult(res){
+  var faces = (res && res.faceLandmarks) ? res.faceLandmarks.length : 0;
+  if(!faces) return { faces: 0, zone: null, state: "NO_FACE" };
+  var g = gazeZoneFromLandmarks(res.faceLandmarks[0]);
+  var zone = g.zone;
+  if(!zone && g.state === "NO_IRIS"){
+    var mats = res.facialTransformationMatrixes;
+    zone = headZoneFromMatrix(mats && mats[0] && mats[0].data);
+  }
+  return { faces: faces, zone: zone, state: g.state, ear: g.ear };
+}
+
+/* ---- Temporal state machine (pure: samples + clock in, signals out) ---- */
+var BH = { DWELL_MS: 1750, TWO_FACE_MS: 1000, NOFACE_EPISODE_MS: 8000,
+  DOWN_MIN_MS: 2000, SCREEN_MIN_MS: 1000, CYCLE_WINDOW_MS: 120000, CYCLE_THRESHOLD: 3,
+  AWAY_EPISODE_MS: 10000, MEDIUM_WINDOW_MS: 120000, MERGE_MS: 30000, MAX_EPISODES: 20 };
+function createBehaviourSM(){
+  var candKey = null, candSince = 0;
+  var noFaceFired = false, twoFaceFired = false;
+  var awayKind = null, awayFired = false;
+  var downSince = 0, downConfirmed = false, screenSince = 0;
+  var cycles = [], cycleFiredAt = 0;
+  var pendingMedium = null, lastEpisodeAt = 0, episodesSaved = 0, capLogged = false;
+  function keyOf(sm){
+    if(!sm || sm.faces === 0) return "noface";
+    if(sm.faces >= 2) return "twoface";
+    if(!sm.zone) return "unknown";
+    return "zone:" + sm.zone;
+  }
+  function feed(sm, now){
+    var out = [];
+    var key = keyOf(sm);
+    if(key !== candKey){ candKey = key; candSince = now; }
+    var dwell = now - candSince;
+    if(key === "noface"){
+      if(dwell >= BH.NOFACE_EPISODE_MS && !noFaceFired){
+        noFaceFired = true;
+        out.push({ strength: "strong", kind: "noface", at: now,
+          reason: "Face not visible for " + secsText(Math.round(dwell / 1000)) });
+      }
+    } else noFaceFired = false;
+    if(key === "twoface"){
+      if(dwell >= BH.TWO_FACE_MS && !twoFaceFired){
+        twoFaceFired = true;
+        out.push({ strength: "strong", kind: "twoface", at: now,
+          reason: "Second person seen in camera for " + secsText(Math.max(1, Math.round(dwell / 1000))) });
+      }
+    } else twoFaceFired = false;
+    var isAwayZone = !!(sm && sm.faces === 1 && sm.zone && sm.zone !== "screen");
+    if(isAwayZone){
+      if(awayKind !== sm.zone){ awayKind = sm.zone; awayFired = false; }
+      if(dwell >= BH.AWAY_EPISODE_MS && !awayFired){
+        awayFired = true;
+        out.push({ strength: "medium", kind: "away", at: now,
+          reason: "Looked " + sm.zone + " for " + secsText(Math.round(dwell / 1000)) + " without returning to the screen" });
+      }
+    } else if(!(sm && sm.faces === 1 && !sm.zone)){ awayKind = null; awayFired = false; }
+    if(sm && sm.faces === 1 && sm.zone === "down"){
+      if(!downSince) downSince = now;
+      if(now - downSince >= BH.DOWN_MIN_MS) downConfirmed = true;
+      screenSince = 0;
+    } else if(sm && sm.faces === 1 && sm.zone === "screen"){
+      if(downConfirmed){
+        if(!screenSince) screenSince = now;
+        if(now - screenSince >= BH.SCREEN_MIN_MS){
+          cycles.push(now); downConfirmed = false; downSince = 0; screenSince = 0;
+          cycles = cycles.filter(function(t){ return now - t <= BH.CYCLE_WINDOW_MS; });
+          if(cycles.length >= BH.CYCLE_THRESHOLD && now - cycleFiredAt > BH.CYCLE_WINDOW_MS){
+            cycleFiredAt = now;
+            out.push({ strength: "medium", kind: "cycles", at: now,
+              reason: "Looked down and back " + cycles.length + " times in 2 minutes" });
+          }
+        }
+      } else downSince = 0;
+    } else {
+      downSince = 0;
+      if(!(sm && sm.faces === 1 && sm.zone === "screen")) screenSince = 0;
+    }
+    return out;
+  }
+  /* Episode gate. Strong signals save alone. The down-cycle pattern also
+     saves alone: it is already a composite of 3 full cycles, not a single
+     glance. A single sustained-away medium is held and saves only when a
+     second, different medium lands inside its window (reasons combine). */
+  function gate(sig, now){
+    if(episodesSaved >= BH.MAX_EPISODES){
+      if(!capLogged){ capLogged = true; return { action: "cap" }; }
+      return { action: "drop" };
+    }
+    if(lastEpisodeAt && now - lastEpisodeAt < BH.MERGE_MS) return { action: "merge", reason: sig.reason };
+    if(sig.strength === "strong" || sig.kind === "cycles"){
+      var reason = sig.reason;
+      if(pendingMedium && now - pendingMedium.at <= BH.MEDIUM_WINDOW_MS && pendingMedium.kind !== sig.kind){
+        reason = pendingMedium.reason + "; also: " + sig.reason.charAt(0).toLowerCase() + sig.reason.slice(1);
+      }
+      episodesSaved++; lastEpisodeAt = now; pendingMedium = null;
+      return { action: "save", strength: sig.strength, reason: reason, kind: sig.kind };
+    }
+    if(pendingMedium && pendingMedium.kind !== sig.kind && now - pendingMedium.at <= BH.MEDIUM_WINDOW_MS){
+      var r2 = pendingMedium.reason + "; also: " + sig.reason.charAt(0).toLowerCase() + sig.reason.slice(1);
+      episodesSaved++; lastEpisodeAt = now; pendingMedium = null;
+      return { action: "save", strength: "medium", reason: r2, kind: sig.kind };
+    }
+    pendingMedium = { kind: sig.kind, at: now, reason: sig.reason };
+    return { action: "hold", reason: sig.reason };
+  }
+  return { feed: feed, gate: gate,
+    state: function(){ return { cycles: cycles.slice(), episodesSaved: episodesSaved, pendingMedium: pendingMedium, lastEpisodeAt: lastEpisodeAt }; },
+    reset: function(){ candKey = null; candSince = 0; noFaceFired = false; twoFaceFired = false; awayKind = null; awayFired = false; downSince = 0; downConfirmed = false; screenSince = 0; cycles = []; cycleFiredAt = 0; pendingMedium = null; lastEpisodeAt = 0; episodesSaved = 0; capLogged = false; } };
+}
+var behaviourSM = createBehaviourSM();
+var behaviourLogState = "";
+var pendingBehaviourEp = null;
+
+function onBehaviourSignal(sig){
+  if(!currentAttempt || !examActive) return;
+  var verdict = behaviourSM.gate(sig, sig.at || Date.now());
+  if(verdict.action === "cap"){
+    logEvent(currentAttempt, "Behaviour watcher note", "The behaviour episode limit for one attempt (20) was reached. Later patterns were logged as counts only, not saved as clips.");
+    persistAttempt(currentAttempt);
+    return;
+  }
+  if(verdict.action === "drop" || verdict.action === "hold") return;
+  if(verdict.action === "merge"){
+    var clips = currentAttempt.clips || [];
+    for(var i = clips.length - 1; i >= 0; i--){
+      if(clips[i].kind === "behaviour"){
+        if(clips[i].reason.indexOf(sig.reason) < 0) clips[i].reason += "; also: " + sig.reason.charAt(0).toLowerCase() + sig.reason.slice(1);
+        clips[i].mergedCount = (clips[i].mergedCount || 1) + 1;
+        break;
+      }
+    }
+    persistAttempt(currentAttempt);
+    return;
+  }
+  var ep = { id: "clip_" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+    kind: "behaviour", typeLabel: "Behaviour flag", trigger: verdict.kind, reason: verdict.reason,
+    strength: verdict.strength, rank: verdict.strength === "strong" ? 0 : 1,
+    startedAt: new Date(sig.at - 10000).toISOString(), endedAt: "", durationMs: 20000,
+    timeLabel: nowTime(), question: (examActive ? currentQ + 1 : 0), verdict: "",
+    camBlobId: "", scrBlobId: "", camMime: "", scrMime: "", snap: takeSnapshot(),
+    onDeviceOnly: false, hostUploaded: false, mergedCount: 1,
+    _finalizeAt: sig.at + 10000, _fromMs: sig.at - 10000, _toMs: sig.at + 10000 };
+  currentAttempt.clips = currentAttempt.clips || [];
+  currentAttempt.clips.push(ep);
+  pendingBehaviourEp = ep;
+  logEvent(currentAttempt, "Behaviour flag", verdict.reason);
+  var evs = currentAttempt.events; if(evs && evs.length) evs[evs.length - 1].clipId = ep.id;
+  persistAttempt(currentAttempt);
+}
+function finalizeBehaviourEp(force){
+  if(!pendingBehaviourEp || !currentAttempt){ pendingBehaviourEp = null; return Promise.resolve(); }
+  var ep = pendingBehaviourEp; pendingBehaviourEp = null;
+  var toMs = Math.min(ep._toMs, Date.now());
+  return storeClipBlobs(ep, ep._fromMs, toMs).then(function(){
+    ep.endedAt = new Date(toMs).toISOString();
+    ep.durationMs = Math.max(0, toMs - ep._fromMs);
+    delete ep._finalizeAt; delete ep._fromMs; delete ep._toMs;
+    try{ persistAttempt(currentAttempt); }catch(e){}
+  });
+}
+
+/* ---- MediaPipe loading + sampling loop (glue; never blocks the exam) ---- */
+var faceLandmarker = null, watchTimer = null, watchBusy = false, watchLastTs = 0, watcherInitStarted = false;
+function setWatcherState(st){
+  watcherState = st; refreshModelUI();
+  if(currentAttempt && examActive && st !== behaviourLogState && (st === "ready" || st === "unavailable")){
+    behaviourLogState = st;
+    logEvent(currentAttempt, st === "ready" ? "Behaviour watcher ready" : "Behaviour watcher unavailable",
+      st === "ready" ? "MediaPipe Face Landmarker is running on the student's device at about 12 checks a second. It saves a clip only for strong patterns, never for single glances."
+                     : "The face model could not load on the student's device, so no behaviour clips will be saved for this attempt. The exam continued normally. This is a system note, not a fault.");
+    persistAttempt(currentAttempt);
+  }
+}
+function initBehaviourWatcher(){
+  if(watcherInitStarted) return; watcherInitStarted = true;
+  setWatcherState("loading");
+  import(MP_VISION_URL).then(function(vision){
+    return vision.FilesetResolver.forVisionTasks(MP_WASM_URL).then(function(fileset){
+      var opts = { baseOptions: { modelAssetPath: MP_MODEL_URL, delegate: "GPU" },
+        runningMode: "VIDEO", numFaces: 2, outputFaceBlendshapes: false, outputFacialTransformationMatrixes: true };
+      return vision.FaceLandmarker.createFromOptions(fileset, opts).catch(function(){
+        opts.baseOptions.delegate = "CPU";
+        return vision.FaceLandmarker.createFromOptions(fileset, opts);
+      });
+    });
+  }).then(function(lm){
+    faceLandmarker = lm; setWatcherState("ready");
+  }).catch(function(){
+    faceLandmarker = null; setWatcherState("unavailable");
+  });
+}
 function startWatchLoop(){
+  initBehaviourWatcher();
   if(watchTimer) return;
-  watchTimer = setInterval(watchTick, 2000);
+  watchTimer = setInterval(watchTick, Math.round(1000 / WATCH_HZ));
 }
 function watchTick(){
+  if(!examActive || !currentAttempt || !faceLandmarker || watchBusy) return;
   if(!camOn || !camStream) return;
-  var inExamOrCheck = (currentViewName() === "exam" || currentViewName() === "check");
-  if(!inExamOrCheck || !currentAttempt) return;
   var v = document.getElementById("examVideo");
-  if(!v || v.readyState < 2) v = document.getElementById("checkVideo");
-  if(!v || v.readyState < 2) return;
-  if(faceDetector){
-    faceDetector.detect(v).then(function(faces){
-      if(faces.length === 0){
-        if(!missingSince) missingSince = Date.now();
-        if(Date.now() - missingSince > 6000 && flagAllowed("Face missing")){
-          raiseFlag("Face missing", "No face was seen in the camera for several seconds.");
-          missingSince = Date.now();
-        }
-        awayCount = 0;
-      } else {
-        missingSince = 0;
-        if(faces.length >= 2 && flagAllowed("Two or more faces")){
-          raiseFlag("Two or more faces", faces.length + " faces were seen in the camera at the same time.");
-        }
-        var box = faces[0].boundingBox;
-        var cx = (box.x + box.width/2) / (v.videoWidth || 640);
-        if(cx < 0.22 || cx > 0.78){ awayCount++; } else { awayCount = 0; }
-        if(awayCount >= 3 && flagAllowed("Looking away")){
-          raiseFlag("Looking away", "The face stayed near the edge of the frame again and again, like looking away from the screen.");
-          awayCount = 0;
-        }
-      }
-    }).catch(function(){ /* one failed frame is not a flag */ });
-  } else {
-    /* Basic fallback: light and picture change only. Labelled basic everywhere it runs. */
-    var c = document.createElement("canvas"); c.width = 48; c.height = 36;
-    var ctx = c.getContext("2d"); ctx.drawImage(v, 0, 0, 48, 36);
-    var data;
-    try{ data = ctx.getImageData(0,0,48,36).data; }catch(e){ return; }
-    var sum = 0; for(var i=0;i<data.length;i+=4) sum += (data[i]+data[i+1]+data[i+2])/3;
-    var avg = sum / (data.length/4);
-    if(avg < 10){
-      darkCount++;
-      if(darkCount >= 3 && flagAllowed("Camera covered or too dark")){
-        raiseFlag("Camera covered or too dark", "Basic check: the camera picture stayed almost fully dark for several seconds.");
-        darkCount = 0;
-      }
-    } else darkCount = 0;
-    prevFrame = avg;
-  }
+  if(!v || v.readyState < 2 || !v.videoWidth) return;
+  var ts = Math.round((v.currentTime || 0) * 1000);
+  if(ts <= watchLastTs) ts = watchLastTs + 1;
+  watchLastTs = ts;
+  watchBusy = true;
+  try{
+    var res = faceLandmarker.detectForVideo(v, ts);
+    var sample = sampleFromLandmarkerResult(res);
+    var sigs = behaviourSM.feed(sample, Date.now());
+    for(var i = 0; i < sigs.length; i++) onBehaviourSignal(sigs[i]);
+  }catch(e){ /* one failed frame is not a flag */ }
+  watchBusy = false;
 }
 
 /* ================= Attempt + events ================= */
@@ -2732,56 +2957,24 @@ function startTotalTimer(){
   totalTimerId = setInterval(tick, 500);
 }
 
-/* ---------- Rolling evidence buffer (Part 2) ----------
-   In-memory only during normal behaviour: last 15 frames per source,
-   older frames discarded continuously, nothing written to storage.
-   On a trigger, the buffer becomes an evidence strip on the attempt and
-   capture keeps persisting while the abnormal state lasts. */
-var RING_MAX = 15, STRIP_CAP = 60;
-var camRing = [], screenRing = [];
-var evidenceTimer = null, activeStrip = null, flagStripCloseAt = 0;
-function captureFrameFrom(videoEl, source){
-  if(!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return null;
-  try{
-    /* Screen frames at the shared screen's real resolution, capped at
-       1920 px wide, JPEG 0.85, so text on the student's screen is readable.
-       Camera frames up to 1280 px wide, JPEG 0.8. */
-    var maxW = source === "screen" ? 1920 : 1280;
-    var qual = source === "screen" ? 0.85 : 0.8;
-    var vw = videoEl.videoWidth, vh = videoEl.videoHeight || 720;
-    var w = Math.min(vw, maxW), h = Math.max(1, Math.round(w * vh / vw));
-    var c = document.createElement("canvas"); c.width = w; c.height = h;
-    var ctx = c.getContext("2d"); ctx.drawImage(videoEl, 0, 0, w, h);
-    var data = c.toDataURL("image/jpeg", qual);
-    if(!data || data.length < 30) return null;
-    return { source: source, time: new Date().toISOString(), timeLabel: nowTime(), data: data, w: w, h: h };
-  }catch(e){ return null; }
-}
-function captureCamFrame(){
-  var v = document.getElementById("examVideo");
-  if(!v || v.readyState < 2 || !v.videoWidth) v = document.getElementById("checkVideo");
-  return captureFrameFrom(v, "camera");
-}
-function captureScreenFrame(){
-  var v = document.getElementById("examScreenVideo");
-  if(!v || v.readyState < 2 || !v.videoWidth) v = document.getElementById("checkScreenVideo");
-  return captureFrameFrom(v, "screen");
-}
-function ringPush(ring, frame){ if(!frame) return; ring.push(frame); while(ring.length > RING_MAX) ring.shift(); }
-function stripCounts(strip){
-  var counts = { camera: 0, screen: 0 };
-  (strip.frames || []).forEach(function(f){ if(counts[f.source] != null) counts[f.source]++; });
-  return counts;
-}
-function appendStripFrame(strip, frame){
-  if(!frame || !strip) return;
-  var counts = stripCounts(strip);
-  if(counts[frame.source] >= STRIP_CAP){
-    strip._overflow = strip._overflow || { camera: 0, screen: 0 };
-    strip._overflow[frame.source] = (strip._overflow[frame.source] || 0) + 1;
-    if(strip._overflow[frame.source] % 4 !== 0) return; /* after cap, keep every 4th */
-  }
-  strip.frames.push(frame);
+/* ---------- Video evidence clips (MediaRecorder rolling chunk buffer) ----------
+   Both live streams are recorded in ~2 s chunks into an in-memory ring that
+   holds only the last ~30 s; older chunks are discarded continuously and
+   NOTHING is stored during normal behaviour. A leave episode keeps chunks
+   from the moment the student leaves until 3 s after they are back, then
+   assembles ONE webm per source. A behaviour episode keeps the chunks from
+   10 s before to 10 s after its trigger. Finished clips live in IndexedDB
+   next to the attempt; the attempt record keeps only blob references. */
+var CLIP_CHUNK_MS = 2000, CLIP_RING_MS = 32000;
+var clipRings = { camera: [], screen: [] };    /* {t (chunk end, ms), blob, gen} */
+var clipRecs = { camera: null, screen: null }; /* {rec, stream, gen} */
+var clipGen = 0, clipTimer = null, clipMime = "";
+var leaveEp = null;                            /* {startedMs, trigger, backSince} */
+function pickClipMime(){
+  if(typeof MediaRecorder === "undefined") return "";
+  var opts = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  for(var i = 0; i < opts.length; i++){ try{ if(MediaRecorder.isTypeSupported(opts[i])) return opts[i]; }catch(e){} }
+  return "";
 }
 function examCameraLive(){
   if(!camOn || !camStream) return false;
@@ -2793,84 +2986,126 @@ function isBackToNormal(){
   var overlayHidden = !ov || ov.hidden;
   return !!(overlayHidden && document.fullscreenElement && !document.hidden && (typeof screenLive !== "function" || screenLive()) && examCameraLive());
 }
-function triggerEvidence(type){
-  if(!currentAttempt || !examActive) return null;
-  if(activeStrip) return activeStrip.id;
-  var strip = { id: "ev_" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
-    type: type, startedAt: new Date().toISOString(), timeLabel: nowTime(),
-    question: (examActive ? currentQ + 1 : 0), endedAt: "", frames: [] };
-  var pre = camRing.concat(screenRing).slice().sort(function(a, b){ return String(a.time).localeCompare(String(b.time)); });
-  pre.forEach(function(f){ appendStripFrame(strip, { source: f.source, time: f.time, timeLabel: f.timeLabel, data: f.data, w: f.w, h: f.h }); });
-  if(String(type).indexOf("Camera flag:") === 0){ strip._flagOnly = true; flagStripCloseAt = Date.now() + 4500; }
-  currentAttempt.evidence = currentAttempt.evidence || [];
-  currentAttempt.evidence.push(strip);
-  activeStrip = strip;
-  /* Link the strip to the most recent matching log entry, if any */
-  var evs = currentAttempt.events || [];
-  for(var i = evs.length - 1; i >= 0; i--){
-    if(!evs[i].evidenceStripId && (evs[i].type === type || String(type).indexOf(evs[i].type) >= 0 || evs[i].type === "Left the screen")){ evs[i].evidenceStripId = strip.id; break; }
-  }
-  persistAttempt(currentAttempt);
-  return strip.id;
+function pruneClipRing(source){
+  var cut = Date.now() - CLIP_RING_MS;
+  var ring = clipRings[source];
+  while(ring.length && ring[0].t < cut) ring.shift();
 }
-/* Finished strips move their frame bytes into IndexedDB: the attempt
-   record in localStorage keeps only blob references, so evidence no
-   longer eats the small localStorage quota. */
-function migrateStripToIdb(strip){
-  if(!strip || strip._migrated) return Promise.resolve();
-  var jobs = (strip.frames || []).map(function(fr){
-    if(!fr.data) return Promise.resolve();
-    var data = fr.data;
-    return dataUrlToBlob(data).then(function(b){
-      var id = newBlobId("ev");
-      return idbPut(id, b).then(function(){ fr.blobId = id; delete fr.data; });
-    }).catch(function(){ /* frame stays as a data URL if the store fails */ });
+function stopOneRecorder(source){
+  var cur = clipRecs[source];
+  if(cur && cur.rec && cur.rec.state !== "inactive"){ try{ cur.rec.stop(); }catch(e){} }
+  clipRecs[source] = null;
+}
+function startOneRecorder(source, stream){
+  stopOneRecorder(source);
+  if(!stream || typeof MediaRecorder === "undefined") return;
+  var track = stream.getVideoTracks && stream.getVideoTracks()[0];
+  if(!track || track.readyState !== "live") return;
+  try{
+    var rec = clipMime ? new MediaRecorder(stream, { mimeType: clipMime }) : new MediaRecorder(stream);
+    var gen = ++clipGen;
+    rec.ondataavailable = function(ev){
+      if(ev.data && ev.data.size){
+        clipRings[source].push({ t: Date.now(), blob: ev.data, gen: gen });
+        pruneClipRing(source);
+      }
+    };
+    rec.start(CLIP_CHUNK_MS);
+    clipRecs[source] = { rec: rec, stream: stream, gen: gen };
+  }catch(e){ clipRecs[source] = null; }
+}
+function ensureClipRecorders(){
+  if(!examActive) return;
+  var camOk = clipRecs.camera && clipRecs.camera.stream === camStream && clipRecs.camera.rec.state === "recording";
+  if(!camOk && camStream) startOneRecorder("camera", camStream);
+  var scrOk = clipRecs.screen && clipRecs.screen.stream === screenStream && clipRecs.screen.rec.state === "recording";
+  if(!scrOk && screenStream) startOneRecorder("screen", screenStream);
+}
+function assembleClipBlob(source, fromMs, toMs){
+  var chunks = clipRings[source].filter(function(c){ return c.t > fromMs - CLIP_CHUNK_MS && c.t <= toMs + CLIP_CHUNK_MS; });
+  if(!chunks.length) return null;
+  var byGen = {};
+  chunks.forEach(function(c){ byGen[c.gen] = (byGen[c.gen] || 0) + 1; });
+  var bestGen = null, bestN = -1;
+  Object.keys(byGen).forEach(function(g){ if(byGen[g] > bestN){ bestN = byGen[g]; bestGen = g; } });
+  var use = chunks.filter(function(c){ return String(c.gen) === String(bestGen); });
+  if(!use.length) return null;
+  var type = (use[0].blob && use[0].blob.type) || clipMime || "video/webm";
+  return new Blob(use.map(function(c){ return c.blob; }), { type: type });
+}
+function storeClipBlobs(ep, fromMs, toMs){
+  var jobs = [];
+  [["camera", "camBlobId", "camMime"], ["screen", "scrBlobId", "scrMime"]].forEach(function(cfg){
+    var blob = assembleClipBlob(cfg[0], fromMs, toMs);
+    if(blob && blob.size){
+      ep[cfg[2]] = blob.type || "video/webm";
+      var bid = newBlobId("clip");
+      jobs.push(idbPut(bid, blob).then(function(){ ep[cfg[1]] = bid; }).catch(function(){}));
+    }
   });
-  return Promise.all(jobs).then(function(){ strip._migrated = true; });
+  return Promise.all(jobs);
 }
-function finishEvidenceStrip(){
-  if(!activeStrip || !currentAttempt) { activeStrip = null; return; }
-  for(var i = 0; i < 2; i++){
-    var cf = captureCamFrame(); if(cf) appendStripFrame(activeStrip, cf);
-    var sf = captureScreenFrame(); if(sf) appendStripFrame(activeStrip, sf);
+function startLeaveEpisode(trigger){
+  if(!currentAttempt || !examActive || submittingExam) return null;
+  if(leaveEp) return leaveEp;
+  leaveEp = { startedMs: Date.now(), trigger: String(trigger || "Left the screen"), backSince: 0 };
+  return leaveEp;
+}
+function finishLeaveEpisode(){
+  if(!leaveEp || !currentAttempt){ leaveEp = null; return Promise.resolve(null); }
+  var ep0 = leaveEp; leaveEp = null;
+  var endMs = Date.now();
+  var clip = { id: "clip_" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+    kind: "leave", typeLabel: "Left the exam", trigger: ep0.trigger, reason: ep0.trigger,
+    strength: "", rank: 2,
+    startedAt: new Date(ep0.startedMs).toISOString(), endedAt: new Date(endMs).toISOString(),
+    durationMs: endMs - ep0.startedMs, timeLabel: nowTime(),
+    question: (examActive ? currentQ + 1 : 0), verdict: "",
+    camBlobId: "", scrBlobId: "", camMime: "", scrMime: "", snap: "",
+    onDeviceOnly: false, hostUploaded: false, mergedCount: 1 };
+  currentAttempt.clips = currentAttempt.clips || [];
+  currentAttempt.clips.push(clip);
+  logEvent(currentAttempt, "Leave clip saved", ep0.trigger + ". Away for " + Math.round(clip.durationMs / 1000) + " seconds. One camera clip and one screen clip were saved for this leave; everything else was discarded.");
+  var evs = currentAttempt.events; if(evs && evs.length) evs[evs.length - 1].clipId = clip.id;
+  persistAttempt(currentAttempt);
+  return storeClipBlobs(clip, ep0.startedMs, endMs).then(function(){
+    try{ persistAttempt(currentAttempt); }catch(e){}
+    return clip;
+  });
+}
+function clipTick(){
+  if(!examActive || !currentAttempt) return;
+  ensureClipRecorders();
+  pruneClipRing("camera"); pruneClipRing("screen");
+  if(leaveEp){
+    if(isBackToNormal()){
+      if(!leaveEp.backSince) leaveEp.backSince = Date.now();
+      else if(Date.now() - leaveEp.backSince >= 3000) finishLeaveEpisode();
+    } else leaveEp.backSince = 0;
   }
-  activeStrip.endedAt = new Date().toISOString();
-  delete activeStrip._flagOnly; delete activeStrip._overflow;
-  var strip = activeStrip, att = currentAttempt;
-  activeStrip = null; flagStripCloseAt = 0;
-  persistAttempt(att);
-  migrateStripToIdb(strip).then(function(){ try{ persistAttempt(att); }catch(e){} });
+  if(pendingBehaviourEp && Date.now() >= pendingBehaviourEp._finalizeAt) finalizeBehaviourEp(false);
 }
-function checkEvidenceRecovery(){
-  if(!activeStrip) return;
-  if(activeStrip._flagOnly){ if(Date.now() >= flagStripCloseAt) finishEvidenceStrip(); return; }
-  if(isBackToNormal()) finishEvidenceStrip();
+/* Compatibility shims for older call sites that used the retired
+   still-picture strip names. They now drive the clip system. */
+function triggerEvidence(type){
+  if(String(type).indexOf("Camera flag:") === 0) return null;
+  return startLeaveEpisode(String(type)) ? "leave" : null;
 }
-function bufferTick(){
-  if(!examActive || submittingExam || !currentAttempt) return;
-  var cf = captureCamFrame(); ringPush(camRing, cf);
-  var sf = captureScreenFrame(); ringPush(screenRing, sf);
-  if(activeStrip){
-    if(cf) appendStripFrame(activeStrip, cf);
-    if(sf) appendStripFrame(activeStrip, sf);
-    persistAttempt(currentAttempt);
-    checkEvidenceRecovery();
-  }
-}
+function checkEvidenceRecovery(){ clipTick(); }
 function startEvidenceLoop(){
-  camRing = []; screenRing = [];
-  if(evidenceTimer) clearInterval(evidenceTimer);
-  evidenceTimer = setInterval(bufferTick, 2000);
+  clipMime = pickClipMime();
+  clipRings = { camera: [], screen: [] };
+  if(clipTimer) clearInterval(clipTimer);
+  clipTimer = setInterval(clipTick, 1000);
+  ensureClipRecorders();
 }
 function stopEvidenceLoop(){
-  if(evidenceTimer){ clearInterval(evidenceTimer); evidenceTimer = null; }
-  if(activeStrip && currentAttempt){
-    activeStrip.endedAt = new Date().toISOString(); delete activeStrip._flagOnly; delete activeStrip._overflow;
-    var st = activeStrip, at = currentAttempt;
-    try{ persistAttempt(at); }catch(e){}
-    migrateStripToIdb(st).then(function(){ try{ persistAttempt(at); }catch(e){} });
-  }
-  activeStrip = null; camRing = []; screenRing = [];
+  if(clipTimer){ clearInterval(clipTimer); clipTimer = null; }
+  stopOneRecorder("camera"); stopOneRecorder("screen");
+  var jobs = [];
+  if(leaveEp) jobs.push(finishLeaveEpisode());
+  if(pendingBehaviourEp) jobs.push(finalizeBehaviourEp(true));
+  return Promise.all(jobs).then(function(){ clipRings = { camera: [], screen: [] }; });
 }
 function updateExamPills(){
   var cd = document.getElementById("examCamDot"), cs = document.getElementById("examCamStatus");
@@ -2889,8 +3124,7 @@ function updateExamPills(){
 function logLeave(kind, detail){
   if(!examActive || !currentAttempt || submittingExam) return;
   logEvent(currentAttempt, "Left the screen", kind + ". " + detail);
-  var sid = triggerEvidence("Left the screen");
-  if(sid){ var evs = currentAttempt.events; if(evs && evs.length) evs[evs.length - 1].evidenceStripId = sid; }
+  startLeaveEpisode(kind);
   persistAttempt(currentAttempt);
 }
 function showLeaveOverlay(){
@@ -2999,7 +3233,7 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
       materialsMeta: (EXAM.materials || []).map(function(m){ return { label: m.label || "", name: m.name || "", size: m.size || 0, mime: m.mime || "" }; }),
       paperFileMeta: EXAM.paperFile ? { name: EXAM.paperFile.name || "", size: EXAM.paperFile.size || 0, mime: EXAM.paperFile.mime || "" } : null,
       examTitle: EXAM.title, startedAt: new Date().toISOString(), finishedAt: "",
-      status: "In progress", answers: [], events: [], flags: pendingFlags.slice(), evidence: [],
+      status: "In progress", answers: [], events: [], flags: pendingFlags.slice(), evidence: [], clips: [],
       teacherMarks: {}, codePassed: 0, codeTotal: 0, durationMin: examDurationMin, quitAt: "",
       screenShared: (typeof screenLive === "function" ? screenLive() : false),
       screenSurface: (typeof screenSurface !== "undefined" ? screenSurface : null),
@@ -3010,7 +3244,7 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
     logEvent(currentAttempt, "Exam started", "Consent ticked. Whole paper shown at once, free order. Total time " + examDurationMin + " minutes." + (loadSettings().variants ? " MCQ option order shuffled (variants on)." : ""));
     logEvent(currentAttempt, "Screen sharing started", (typeof screenUnverified !== "undefined" && screenUnverified) ? "Screen sharing is on. This browser does not report displaySurface, so entire screen could not be confirmed by the browser." : "Entire screen shared and verified (displaySurface: screen).");
   }
-  if(resumed){ resumed.screenShared = (typeof screenLive === "function" ? screenLive() : false); resumed.screenSurface = (typeof screenSurface !== "undefined" ? screenSurface : null); resumed.screenUnverified = (typeof screenUnverified !== "undefined" ? !!screenUnverified : false); if(!resumed.evidence) resumed.evidence = []; }
+  if(resumed){ resumed.screenShared = (typeof screenLive === "function" ? screenLive() : false); resumed.screenSurface = (typeof screenSurface !== "undefined" ? screenSurface : null); resumed.screenUnverified = (typeof screenUnverified !== "undefined" ? !!screenUnverified : false); if(!resumed.evidence) resumed.evidence = []; if(!resumed.clips) resumed.clips = []; }
   qFilesMem = {};
   resolveOptions(currentAttempt);
   persistAttempt(currentAttempt);
@@ -3054,7 +3288,7 @@ async function submitExam(status, reason){
   submittingExam = true;
   examActive = false;
   stopSessionHeartbeat();
-  if(typeof stopEvidenceLoop === "function") stopEvidenceLoop();
+  if(typeof stopEvidenceLoop === "function") await stopEvidenceLoop();
   clearInterval(totalTimerId);
   if(blurTimer){ clearTimeout(blurTimer); blurTimer = null; }
   savePaperNow();
@@ -3132,7 +3366,7 @@ async function submitExam(status, reason){
     pendEl.style.display = "block";
   }
   document.getElementById("finFlags").textContent =
-    "Camera flags in this attempt: " + currentAttempt.flags.length + ". Integrity score: " + integrityScore(currentAttempt) + " / 100. Your teacher reviews every flag with its snap.";
+    "Camera flags in this attempt: " + currentAttempt.flags.length + ". Video evidence clips saved: " + ((currentAttempt.clips || []).length) + " (leaves and strong behaviour patterns only). Integrity score: " + integrityScore(currentAttempt) + " / 100. Your teacher reviews every flag and clip.";
   var list = document.getElementById("finList"); list.innerHTML = "";
   currentAttempt.answers.forEach(function(a){
     if(!a) return;
@@ -3244,19 +3478,56 @@ window.__SEP_TEST__ = {
   screenLive: function(){ return screenLive(); },
   gateReady: function(){ return gateReady(); },
   setFakeScreenStream: function(surface){
-    var track = { readyState:"live", getSettings:function(){ return surface == null ? {} : { displaySurface: surface }; }, addEventListener:function(){}, stop:function(){ this.readyState = "ended"; } };
+    var track = { readyState:"live", muted:false, getSettings:function(){ return surface == null ? {} : { displaySurface: surface }; }, addEventListener:function(){}, stop:function(){ this.readyState = "ended"; } };
     screenStream = { getVideoTracks:function(){ return [track]; }, getTracks:function(){ return [track]; } };
     screenOn = true; screenSurface = surface; screenUnverified = (surface == null);
     return track;
   },
   clearFakeScreenStream: function(){ screenStream = null; screenOn = false; screenSurface = null; screenUnverified = false; },
-  ringPush: function(src, frame){ ringPush(src === "screen" ? screenRing : camRing, frame); },
-  ringSizes: function(){ return { camera: camRing.length, screen: screenRing.length }; },
-  triggerEvidence: function(t){ return triggerEvidence(t); },
-  finishEvidence: function(){ finishEvidenceStrip(); },
-  activeStrip: function(){ return activeStrip; },
+  setFakeCamStream: function(){
+    var track = { readyState:"live", muted:false, addEventListener:function(){}, stop:function(){ this.readyState = "ended"; } };
+    camStream = { getVideoTracks:function(){ return [track]; }, getTracks:function(){ return [track]; } };
+    camOn = true;
+    return track;
+  },
+  clearFakeCamStream: function(){ camStream = null; camOn = false; },
   setExamActiveForTest: function(v){ examActive = !!v; },
-  setAttemptForTest: function(a){ currentAttempt = a; }
+  setAttemptForTest: function(a){ currentAttempt = a; },
+  getAttemptForTest: function(){ return currentAttempt; },
+  /* Clips */
+  clips: function(){ return (currentAttempt && currentAttempt.clips) || []; },
+  clipRings: function(){ return { camera: clipRings.camera.length, screen: clipRings.screen.length }; },
+  startLeave: function(t){ return startLeaveEpisode(t || "Test leave"); },
+  finishLeave: function(){ return finishLeaveEpisode(); },
+  leaveEp: function(){ return leaveEp; },
+  clipTick: function(){ clipTick(); },
+  startClips: function(){ startEvidenceLoop(); },
+  stopClips: function(){ return stopEvidenceLoop(); },
+  assembleClip: function(src, a, b){ var bl = assembleClipBlob(src, a, b); return bl ? { size: bl.size, type: bl.type } : null; },
+  setStreams: function(cam, scr){ if(cam) camStream = cam; if(scr) screenStream = scr; },
+  /* Behaviour watcher */
+  watcherState: function(){ return watcherState; },
+  gazeZone: function(lm){ return gazeZoneFromLandmarks(lm); },
+  headZone: function(m){ return headZoneFromMatrix(m); },
+  sampleFromResult: function(r){ return sampleFromLandmarkerResult(r); },
+  behaviourFeedOnly: function(samples){
+    var sm = createBehaviourSM(); var out = [];
+    samples.forEach(function(x){ sm.feed(x.sample, x.at).forEach(function(sig){ out.push(sig); }); });
+    return { signals: out, state: sm.state() };
+  },
+  behaviourRun: function(samples){
+    var out = [];
+    samples.forEach(function(x){
+      behaviourSM.feed(x.sample, x.at).forEach(function(sig){ out.push(sig); onBehaviourSignal(sig); });
+    });
+    return out;
+  },
+  behaviourSMState: function(){ return behaviourSM.state(); },
+  behaviourReset: function(){ behaviourSM.reset(); },
+  onBehaviourSignal: function(sig){ onBehaviourSignal(sig); },
+  pendingBehaviourEp: function(){ return pendingBehaviourEp; },
+  finalizeBehaviour: function(){ return finalizeBehaviourEp(true); },
+  bh: function(){ return BH; }
 };
 
 /* ================= Helpers for editors ================= */
@@ -3545,7 +3816,8 @@ function renderDashboard(){
       '<span class="pill ' + (integ >= 85 ? "good" : integ >= 60 ? "warn" : "bad") + '">Integrity ' + integ + "</span> &nbsp; " +
       '<span class="pill ' + (att.flags.length ? "warn" : "good") + '">' + att.flags.length + " camera flag(s)</span> &nbsp; " +
       '<span class="pill">' + esc(att.status) + "</span> &nbsp; " +
-      '<span class="pill ' + (leftScreenCount(att) ? "warn" : "good") + '">Left screen: ' + leftScreenCount(att) + "</span></div>";
+      '<span class="pill ' + (leftScreenCount(att) ? "warn" : "good") + '">Left screen: ' + leftScreenCount(att) + "</span> &nbsp; " +
+      '<span class="pill ' + ((att.clips || []).length ? "warn" : "good") + '">' + (att.clips || []).length + " video clip(s)</span></div>";
     var btn = document.createElement("button"); btn.className = "btn primary"; btn.type = "button"; btn.textContent = "View attempt";
     btn.addEventListener("click", function(){ openAttemptId = att.id; renderAttemptDetail(att.id); showView("attempt"); });
     card.appendChild(left); card.appendChild(btn);
@@ -3610,6 +3882,77 @@ function makeEvThumbs(strip){
   return wrap;
 }
 function findStrip(att, stripId){ return (att.evidence || []).find(function(s){ return s.id === stripId; }) || null; }
+function findClip(att, clipId){ return (att.clips || []).find(function(c){ return c.id === clipId; }) || null; }
+function fmtDur(ms){
+  var sec = Math.round((ms || 0) / 1000);
+  if(sec < 60) return sec + "s";
+  return Math.floor(sec / 60) + "m " + (sec % 60) + "s";
+}
+function clipRank(c){ return typeof c.rank === "number" ? c.rank : (c.kind === "leave" ? 2 : 1); }
+function sortedClips(att){
+  return (att.clips || []).map(function(c, i){ return { clip: c, idx: i }; })
+    .sort(function(a, b){
+      var r = clipRank(a.clip) - clipRank(b.clip);
+      if(r) return r;
+      return String(a.clip.startedAt || "").localeCompare(String(b.clip.startedAt || ""));
+    });
+}
+function makeClipCard(att, entry, attId){
+  var clip = entry.clip, ci = entry.idx;
+  var card = document.createElement("div"); card.className = "ev-strip";
+  var head = document.createElement("div"); head.className = "ev-strip-head";
+  head.textContent = (clip.typeLabel || (clip.kind === "behaviour" ? "Behaviour flag" : "Left the exam")) +
+    (clip.kind === "behaviour" && clip.strength ? " · " + clip.strength + " signal" : "");
+  card.appendChild(head);
+  if(clip.kind === "behaviour"){
+    var reason = document.createElement("div"); reason.className = "ev-reason";
+    reason.textContent = clip.reason || clip.trigger || "";
+    card.appendChild(reason);
+  }
+  var meta = document.createElement("div"); meta.className = "ev-strip-meta";
+  meta.textContent = (clip.kind === "leave" ? ("Trigger: " + (clip.trigger || "") + " · ") : "") +
+    "Started " + (clip.timeLabel || (clip.startedAt ? fmtDate(clip.startedAt) : "")) +
+    (clip.question ? ", question context " + clip.question : "") +
+    " · Duration " + fmtDur(clip.durationMs) +
+    ((clip.mergedCount || 1) > 1 ? " · " + clip.mergedCount + " patterns merged into this one clip" : "") +
+    (clip.hostUploaded ? " · On the teacher computer" : clip.onDeviceOnly ? " · On this device only (host upload did not go through)" : "");
+  card.appendChild(meta);
+  [["camBlobId", "Camera clip"], ["scrBlobId", "Screen clip"]].forEach(function(cfg){
+    if(!clip[cfg[0]]) return;
+    var lab = document.createElement("p"); lab.className = "small muted"; lab.style.margin = "10px 0 0"; lab.textContent = cfg[1] + ":";
+    var vid = document.createElement("video"); vid.className = "ev-video"; vid.controls = true; vid.preload = "metadata";
+    vid.setAttribute("aria-label", cfg[1] + " for: " + (clip.reason || clip.trigger || ""));
+    blobObjectUrl(clip[cfg[0]]).then(function(u){ if(u) vid.src = u; else lab.textContent = cfg[1] + ": file not found on this device"; });
+    card.appendChild(lab); card.appendChild(vid);
+  });
+  if(!clip.camBlobId && !clip.scrBlobId){
+    var none = document.createElement("p"); none.className = "muted small"; none.style.margin = "8px 0 0";
+    none.textContent = "No video file was captured for this episode (no live camera or screen frame was available at that moment). The reason and times above are the record.";
+    card.appendChild(none);
+  }
+  if(clip.snap){
+    var slab = document.createElement("p"); slab.className = "small muted"; slab.style.margin = "10px 0 0"; slab.textContent = "Snap at the flagged moment:";
+    var img = document.createElement("img"); img.className = "ev-snap"; img.src = clip.snap; img.alt = "Camera snap at the flagged moment: " + (clip.reason || "");
+    card.appendChild(slab); card.appendChild(img);
+  }
+  if(clip.verdict){
+    var vp = document.createElement("div"); vp.style.marginTop = "8px";
+    vp.innerHTML = '<span class="pill ' + (clip.verdict === "Real cheating" ? "bad" : clip.verdict === "False alarm" ? "good" : "warn") + '">Your verdict: ' + esc(clip.verdict) + "</span>";
+    card.appendChild(vp);
+  }
+  var vrow = document.createElement("div"); vrow.className = "verdicts";
+  ["Reviewed","Real cheating","False alarm"].forEach(function(v){
+    var b = document.createElement("button"); b.type = "button"; b.className = "btn" + (clip.verdict === v ? " on" : "");
+    b.textContent = v; b.setAttribute("aria-label", "Mark this clip as " + v);
+    b.addEventListener("click", function(){
+      updateAttempt(attId, function(x){ if(x.clips && x.clips[ci]) x.clips[ci].verdict = v; });
+      renderAttemptDetail(attId);
+    });
+    vrow.appendChild(b);
+  });
+  card.appendChild(vrow);
+  return card;
+}
 function getAttempt(id){ return loadAttempts().find(function(a){ return a.id === id; }); }
 function updateAttempt(id, fn){
   var list = loadAttempts();
@@ -3826,29 +4169,37 @@ function renderAttemptDetail(id){
 
   var evBox = document.getElementById("attEvidence"); if(evBox){
     evBox.innerHTML = "";
+    var clipEntries = sortedClips(att);
+    if(!clipEntries.length && !(att.evidence || []).length) evBox.innerHTML = '<div class="card"><p class="muted">No evidence clips in this attempt. Clips are saved only for a leave or a strong behaviour pattern.</p></div>';
+    clipEntries.forEach(function(entry){ evBox.appendChild(makeClipCard(att, entry, id)); });
     var strips = att.evidence || [];
-    if(!strips.length) evBox.innerHTML = '<div class="card"><p class="muted">No evidence strips in this attempt. Pictures are saved only around a flagged moment.</p></div>';
-    strips.forEach(function(strip, si){
-      var scard = document.createElement("div"); scard.className = "ev-strip";
-      var shead = document.createElement("div"); shead.className = "ev-strip-head"; shead.textContent = strip.type || "Evidence";
-      var smeta = document.createElement("div"); smeta.className = "ev-strip-meta";
-      smeta.textContent = "Started " + (strip.timeLabel || "") + (strip.question ? ", question context " + strip.question : "") + (strip.endedAt ? ", ended " + fmtDate(strip.endedAt) : ", still open") + " · " + (strip.frames || []).length + " picture(s): " + (strip.frames || []).filter(function(x){ return x.source === "camera"; }).length + " camera, " + (strip.frames || []).filter(function(x){ return x.source === "screen"; }).length + " screen. Click a picture to enlarge.";
-      scard.appendChild(shead); scard.appendChild(smeta);
-      scard.appendChild(makeEvThumbs(strip));
-      if(strip.verdict){ var vp = document.createElement("div"); vp.style.marginTop = "8px"; vp.innerHTML = '<span class="pill ' + (strip.verdict === "Real cheating" ? "bad" : strip.verdict === "False alarm" ? "good" : "warn") + '">Your verdict: ' + esc(strip.verdict) + "</span>"; scard.appendChild(vp); }
-      var svrow = document.createElement("div"); svrow.className = "verdicts";
-      ["Reviewed","Real cheating","False alarm"].forEach(function(v){
-        var b = document.createElement("button"); b.type = "button"; b.className = "btn" + (strip.verdict === v ? " on" : "");
-        b.textContent = v; b.setAttribute("aria-label", "Mark this evidence strip as " + v);
-        b.addEventListener("click", function(){
-          updateAttempt(id, function(x){ if(x.evidence && x.evidence[si]) x.evidence[si].verdict = v; });
-          renderAttemptDetail(id);
+    if(strips.length){
+      var lh = document.createElement("h3"); lh.style.margin = "18px 0 4px"; lh.textContent = "Earlier picture evidence (older format)";
+      var lp = document.createElement("p"); lp.className = "muted small"; lp.style.margin = "0 0 8px";
+      lp.textContent = "This attempt was recorded before video clips replaced picture strips. The pictures are shown as saved.";
+      evBox.appendChild(lh); evBox.appendChild(lp);
+      strips.forEach(function(strip, si){
+        var scard = document.createElement("div"); scard.className = "ev-strip";
+        var shead = document.createElement("div"); shead.className = "ev-strip-head"; shead.textContent = strip.type || "Evidence";
+        var smeta = document.createElement("div"); smeta.className = "ev-strip-meta";
+        smeta.textContent = "Started " + (strip.timeLabel || "") + (strip.question ? ", question context " + strip.question : "") + (strip.endedAt ? ", ended " + fmtDate(strip.endedAt) : ", still open") + " · " + (strip.frames || []).length + " picture(s). Click a picture to enlarge.";
+        scard.appendChild(shead); scard.appendChild(smeta);
+        scard.appendChild(makeEvThumbs(strip));
+        if(strip.verdict){ var vp = document.createElement("div"); vp.style.marginTop = "8px"; vp.innerHTML = '<span class="pill ' + (strip.verdict === "Real cheating" ? "bad" : strip.verdict === "False alarm" ? "good" : "warn") + '">Your verdict: ' + esc(strip.verdict) + "</span>"; scard.appendChild(vp); }
+        var svrow = document.createElement("div"); svrow.className = "verdicts";
+        ["Reviewed","Real cheating","False alarm"].forEach(function(v){
+          var b = document.createElement("button"); b.type = "button"; b.className = "btn" + (strip.verdict === v ? " on" : "");
+          b.textContent = v; b.setAttribute("aria-label", "Mark this evidence strip as " + v);
+          b.addEventListener("click", function(){
+            updateAttempt(id, function(x){ if(x.evidence && x.evidence[si]) x.evidence[si].verdict = v; });
+            renderAttemptDetail(id);
+          });
+          svrow.appendChild(b);
         });
-        svrow.appendChild(b);
+        scard.appendChild(svrow);
+        evBox.appendChild(scard);
       });
-      scard.appendChild(svrow);
-      evBox.appendChild(scard);
-    });
+    }
   }
 
   var log = document.getElementById("attLog"); log.innerHTML = "";
@@ -3859,6 +4210,10 @@ function renderAttemptDetail(id){
     if(e.evidenceStripId){
       var estrip = findStrip(att, e.evidenceStripId);
       if(estrip){ var elab = document.createElement("div"); elab.className = "small muted"; elab.textContent = "Evidence for this entry:"; li.appendChild(elab); li.appendChild(makeEvThumbs(estrip)); }
+    }
+    if(e.clipId && findClip(att, e.clipId)){
+      var clab = document.createElement("div"); clab.className = "small muted"; clab.textContent = "Video clip saved for this entry: see Evidence clips above.";
+      li.appendChild(clab);
     }
     log.appendChild(li);
   });
@@ -4779,8 +5134,8 @@ if(window.__SEP_TEST__){
     setActiveExam: setActiveExam,
     examInfo: function(){ return { code: EXAM.code, title: EXAM.title, kind: EXAM.kind, total: TOTAL_MARKS, auto: AUTO_MAX, nq: EXAM.questions.length, types: EXAM.questions.map(function(q){ return q.type; }) }; },
     idbStats: idbStats, idbPut: idbPut, idbGet: idbGet, idbDelete: idbDelete,
-    captureScreenFrame: captureScreenFrame, captureCamFrame: captureCamFrame,
-    migrateStripToIdb: migrateStripToIdb,
+    assembleClipBlob: assembleClipBlob, storeClipBlobs: storeClipBlobs,
+    startLeaveEpisode: startLeaveEpisode,
     openBuilder: openBuilder, saveBuilder: saveBuilder,
     ensureFulltestSeed: ensureFulltestSeed, fulltestSeedPromise: function(){ return fulltestSeedPromise; },
     wsState: function(){ return paperState; },
@@ -5203,6 +5558,29 @@ function normalizeHostAttempt(rec, summary){
     blocks.forEach(function(b){
       if(b && b.fileName && fileMap[b.fileName]){ b.fileBlobId = fileMap[b.fileName].blobId; b.fileSize = b.fileSize || fileMap[b.fileName].size; b.fileMime = b.fileMime || fileMap[b.fileName].mime; }
     });
+    var clipsArr = [];
+    var clipJobs = [];
+    var metaEntry = fileMap["evidence-clips.json"];
+    if(metaEntry){
+      clipJobs.push(idbGet(metaEntry.blobId).then(function(b){
+        if(!b) return "";
+        return new Promise(function(res){ var r = new FileReader(); r.onload = function(){ res(String(r.result || "")); }; r.onerror = function(){ res(""); }; r.readAsText(b); });
+      }).then(function(txt){
+        var meta = [];
+        try{ meta = JSON.parse(txt || "[]"); }catch(e){ meta = []; }
+        (meta || []).forEach(function(cm){
+          clipsArr.push({ id: cm.id || ("hostclip_" + clipsArr.length), kind: cm.kind || "leave",
+            typeLabel: cm.typeLabel || "", trigger: cm.trigger || "", reason: cm.reason || "",
+            strength: cm.strength || "", rank: typeof cm.rank === "number" ? cm.rank : 2,
+            startedAt: cm.startedAt || "", endedAt: cm.endedAt || "", durationMs: cm.durationMs || 0,
+            timeLabel: cm.timeLabel || "", question: cm.question || 0, verdict: cm.verdict || "",
+            camBlobId: (cm.camFile && fileMap[cm.camFile]) ? fileMap[cm.camFile].blobId : "",
+            scrBlobId: (cm.scrFile && fileMap[cm.scrFile]) ? fileMap[cm.scrFile].blobId : "",
+            camMime: "video/webm", scrMime: "video/webm", snap: "",
+            onDeviceOnly: false, hostUploaded: true, mergedCount: cm.mergedCount || 1 });
+        });
+      }).catch(function(){}));
+    }
     var flags = [];
     var flagJobs = [];
     if(rec.flags && rec.flags.length){
@@ -5249,9 +5627,9 @@ function normalizeHostAttempt(rec, summary){
         flags.push(nf2);
       }
     });
-    return Promise.all(flagJobs.concat(stripJobs)).then(function(){
+    return Promise.all(flagJobs.concat(stripJobs).concat(clipJobs)).then(function(){
       var events = (rec.log || rec.events || []).map(function(e){
-        return { time: e.time || e.at || "", timeLabel: e.timeLabel || (e.time ? fmtDate(e.time) : (e.at ? fmtDate(e.at) : "")), question: e.question || 0, type: e.type || "", detail: e.detail || "", evidenceStripId: e.evidenceStripId || "" };
+        return { time: e.time || e.at || "", timeLabel: e.timeLabel || (e.time ? fmtDate(e.time) : (e.at ? fmtDate(e.at) : "")), question: e.question || 0, type: e.type || "", detail: e.detail || "", evidenceStripId: e.evidenceStripId || "", clipId: e.clipId || "" };
       });
       var totalMarks = (typeof rec.totalMarks === "number") ? rec.totalMarks
         : answers.reduce(function(s, a){ return s + ((a && a.maxMarks) || 0); }, 0);
@@ -5264,7 +5642,7 @@ function normalizeHostAttempt(rec, summary){
         manualTotalMarks: null, manualTotal: (typeof rec.manualTotal === "number") ? rec.manualTotal : null,
         materialsMeta: rec.materialsMeta || [], paperFileMeta: rec.paperFileMeta || null,
         startedAt: rec.startedAt || rec.createdAt || "", finishedAt: rec.finishedAt || "",
-        status: hostSummaryStatus(rec), answers: answers, events: events, flags: flags, evidence: strips,
+        status: hostSummaryStatus(rec), answers: answers, events: events, flags: flags, evidence: strips, clips: clipsArr,
         workspace: { v: 2, blocks: blocks }, teacherMarks: rec.teacherMarks || {},
         codePassed: rec.codePassed || 0, codeTotal: rec.codeTotal || 0, durationMin: rec.durationMin || 0, quitAt: rec.quitAt || ""
       };
@@ -5443,6 +5821,9 @@ function hostCollectSubmitPayload(status){
   (currentAttempt.flags || []).forEach(function(f){
     if(f.snapshot) snaps.push({ kind: f.type, at: f.time || "", dataUrl: f.snapshot });
   });
+  (currentAttempt.clips || []).forEach(function(clip){
+    if(clip.snap) snaps.push({ kind: "Behaviour snap", at: clip.startedAt || "", dataUrl: clip.snap });
+  });
   var jobs = [];
   (currentAttempt.evidence || []).forEach(function(strip){
     (strip.frames || []).forEach(function(fr){
@@ -5455,6 +5836,18 @@ function hostCollectSubmitPayload(status){
     });
   });
   var files = [];
+  (currentAttempt.clips || []).forEach(function(clip, ci){
+    var base = "evidence-" + (clip.kind === "behaviour" ? "behaviour" : "leave") + "-" + String(ci + 1).padStart(3, "0");
+    clip._hostCam = ""; clip._hostScr = "";
+    [["camBlobId", "camera", "_hostCam"], ["scrBlobId", "screen", "_hostScr"]].forEach(function(cfg){
+      var bid = clip[cfg[0]]; if(!bid) return;
+      var fname = base + "-" + cfg[1] + ".webm";
+      clip[cfg[2]] = fname;
+      jobs.push(idbGet(bid).then(function(b){ return b ? blobToDataUrl(b) : ""; }).then(function(d){
+        if(d) files.push({ name: fname, dataUrl: d });
+      }).catch(function(){}));
+    });
+  });
   var seenFiles = {};
   function addFile(blobId, fname){
     if(!blobId || seenFiles[blobId]) return;
@@ -5467,13 +5860,27 @@ function hostCollectSubmitPayload(status){
   var blocks = (currentAttempt.workspace && currentAttempt.workspace.blocks) || [];
   blocks.forEach(function(b){ if(b && b.fileBlobId) addFile(b.fileBlobId, b.fileName); });
   return Promise.all(jobs).then(function(){
+    var clipsMeta = (currentAttempt.clips || []).map(function(clip){
+      return { id: clip.id, kind: clip.kind, typeLabel: clip.typeLabel, trigger: clip.trigger,
+        reason: clip.reason, strength: clip.strength, rank: clip.rank,
+        startedAt: clip.startedAt, endedAt: clip.endedAt, durationMs: clip.durationMs,
+        timeLabel: clip.timeLabel, question: clip.question, verdict: clip.verdict || "",
+        mergedCount: clip.mergedCount || 1,
+        camFile: clip._hostCam || "", scrFile: clip._hostScr || "" };
+    });
+    if(clipsMeta.length){
+      var metaJson = JSON.stringify(clipsMeta);
+      var metaUrl = "data:application/json;base64," + btoa(unescape(encodeURIComponent(metaJson)));
+      files.push({ name: "evidence-clips.json", dataUrl: metaUrl });
+    }
+    (currentAttempt.clips || []).forEach(function(clip){ delete clip._hostCam; delete clip._hostScr; });
     return {
       token: hostSession.token,
       status: status === "Quit" ? "quit" : "finished",
       answers: currentAttempt.answers || [],
       blocks: blocks,
       log: currentAttempt.events || [],
-      snaps: snaps, files: files
+      snaps: snaps, files: files, clips: clipsMeta
     };
   });
 }
@@ -5497,12 +5904,14 @@ submitExam = async function(status, reason){
     }, 20000);
     if(!r.ok) throw new Error("submit " + r.status);
     currentAttempt.hostSubmitted = true;
+    (currentAttempt.clips || []).forEach(function(c){ c.hostUploaded = true; c.onDeviceOnly = false; });
     persistAttempt(currentAttempt);
     try{ sessionStorage.removeItem(HOST_SESSION_KEY); }catch(e){}
     hostSession = null; pendingHostJoin = false;
     showLine("Your answers reached the teacher computer.", true);
   }catch(e){
     currentAttempt.hostPending = true;
+    (currentAttempt.clips || []).forEach(function(c){ c.onDeviceOnly = true; });
     persistAttempt(currentAttempt);
     try{
       var payload2 = await hostCollectSubmitPayload(status);
