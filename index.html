@@ -481,6 +481,7 @@
       <button class="btn linklike" data-nav="how">Read how it works <span aria-hidden="true">&rarr;</span></button>
     </div>
 
+    <p id="hostLineHome" class="msg good" hidden style="margin:0 0 18px">Host mode: connected to the teacher computer</p>
     <div class="livebar" role="note">
       <strong>Live Test version.</strong> Results are stored on this device and this browser only.
       A student attempt and the teacher review must happen in the same browser.
@@ -818,6 +819,7 @@
       <p class="muted" style="margin:0 0 4px">Auto marked score</p>
       <div class="scorebig"><span id="finScore">0</span> <span class="muted" style="font-size:19px;font-weight:550">/ <span id="finAutoMax">0</span></span></div>
       <p id="finPending" class="msg warn" style="display:none"></p>
+      <p id="finHostLine" class="msg" style="display:none"></p>
       <div style="margin-top:14px">
         <div class="fin-row"><span>Camera flags and integrity</span><span id="finFlags"></span></div>
       </div>
@@ -835,6 +837,7 @@
   <section class="view" id="view-tlogin">
     <div class="narrow" style="max-width:420px">
       <h1>Teacher login</h1>
+      <p id="hostLineLogin" class="msg good" hidden>Host mode: connected to the teacher computer</p>
       <p class="lede">For this test version the PIN is printed here on purpose, so you can test fast.</p>
       <p>Test PIN: <span class="code-chip">1234</span> <span class="pill warn">Test only</span></p>
       <form id="pinForm">
@@ -864,6 +867,37 @@
       <div class="stat"><b id="stFinished">0</b><span>Finished</span></div>
       <div class="stat"><b id="stFlags">0</b><span>Camera flags</span></div>
       <div class="stat"><b id="stIntegrity">100</b><span>Average integrity</span></div>
+    </div>
+
+    <!-- ============ HOST MODE: ADMIN & SETUP (only shown when a teacher host is connected) ============ -->
+    <div id="hostPanel" hidden style="margin-top:26px">
+      <p class="seclabel" style="margin:0 0 4px">Admin &amp; host setup</p>
+      <h2 style="margin:0">Host mode: connected to the teacher computer</h2>
+      <p class="small muted" style="margin:6px 0 0;max-width:70ch;line-height:1.6">The three sides stay separate. <strong>Admin</strong> is the teacher computer: it runs the host, holds every file and snap, and gives out the link. <strong>Teacher</strong> (this side, PIN protected) makes classrooms, builds and publishes assessments, and reviews attempts. <strong>Students</strong> only open the link, type a code, and give the exam. They never see this side.</p>
+
+      <div class="card" style="margin-top:16px">
+        <h3 style="margin:0 0 6px">Classrooms</h3>
+        <p class="small muted" style="margin:0 0 10px;line-height:1.55">Make one classroom per class. Give students the portal link and the assessment code. The classroom code groups your assessments on the host.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="text" id="hostClassName" placeholder="Classroom name, e.g. BCS-3A Data Structures" style="flex:1;min-width:220px" />
+          <button class="btn primary" id="hostClassCreate" type="button">Create classroom</button>
+        </div>
+        <p class="inline-note" id="hostClassMsg" style="display:none"></p>
+        <div id="hostClassList" style="margin-top:10px"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3 style="margin:0 0 6px">How to use the host, step by step</h3>
+        <ol class="rules" style="margin:4px 0">
+          <li><strong>Admin (teacher computer):</strong> in the project repo, run <span class="code-chip">node host/server.js</span> on the teacher laptop and keep it on. Open the address it prints. For students outside the room, share the tunnel link the host prints. The laptop must stay awake for the whole exam.</li>
+          <li><strong>Teacher:</strong> sign in with the PIN here, create a classroom above, build the assessment, then use <strong>Publish to host</strong> in the assessment editor and pick the classroom.</li>
+          <li><strong>Students:</strong> open the same link on their own laptops, go to Student entry, and type their name, roll number and the assessment code. Their answers, snaps and files go straight to the teacher computer.</li>
+          <li><strong>Review:</strong> host attempts appear in the Attempts list below with a <span class="pill good">Host</span> tag, next to attempts saved on this device. Open one to read answers, workspace blocks, the log, evidence and snaps, and to mark.</li>
+          <li><strong>One roll, one attempt:</strong> the host refuses a second running attempt for the same roll number, and refuses joining again after a finish or a quit.</li>
+          <li><strong>GitHub Pages copy:</strong> the same page on GitHub Pages has no host behind it, so it runs in local mode exactly as before: everything stays in that one browser. Host mode only turns on when the page is served by the teacher host.</li>
+        </ol>
+        <p style="margin:10px 0 0"><button class="btn" id="hostGuideBtn" type="button">Download the full setup guide (README)</button></p>
+      </div>
     </div>
     <div class="dash-head" style="margin-top:28px">
       <div>
@@ -966,6 +1000,16 @@
     </div>
     <div id="bQuestions" style="margin-top:14px"></div>
     <div class="msg err" id="bError" style="display:none"></div>
+    <div id="hostPublishRow" hidden style="border:1px solid var(--ok-line);background:var(--ok-bg);border-radius:11px;padding:14px 16px;margin-top:14px">
+      <h3 style="margin:0 0 4px">Publish to host</h3>
+      <p class="small" style="margin:0 0 10px;line-height:1.55">Host mode is on. Publishing sends this assessment, with its questions, materials and paper file, to the teacher computer, so students on other devices can join it. Publishing again updates the host copy.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <label for="pubClassSel" style="font-weight:600;font-size:14px">Classroom</label>
+        <select id="pubClassSel" style="width:auto;min-width:200px;padding:8px 10px"></select>
+        <button class="btn primary" id="pubBtn" type="button">Publish to host</button>
+        <span class="small" id="pubState" style="font-weight:600">Not published yet</span>
+      </div>
+    </div>
     <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:8px">
       <button class="btn primary" id="bSaveBtn" type="button">Save assessment</button>
       <button class="btn" id="bPreviewBtn" type="button">Preview as student</button>
@@ -4751,6 +4795,750 @@ if(window.__SEP_TEST__){
     freshAssessment: freshAssessment, freshQuestion: freshQuestion
   });
 }
+</script>
+<script>
+"use strict";
+/* ================= HOST MODE =================
+   A small teacher host (host/server.js in the same repo) can serve this
+   exact page and expose /api/* on the same origin. On load we ask
+   GET /api/health once, with a short timeout. If it answers {host:true},
+   host mode turns on: classrooms, publishing, host join, autosave,
+   submit and host attempt review appear. If anything fails, the page is
+   in local mode and behaves exactly as it always has: no error is shown
+   and no host UI is visible. */
+var hostMode = false;
+var teacherPinValue = "1234";
+var hostClassrooms = [];
+var hostSummaries = {};      /* summary id -> summary, for the merged attempts list */
+var hostRecords = {};        /* "host_<id>" -> normalized attempt record (in memory) */
+var pendingHostJoin = false; /* the student at the gate is joining a host exam */
+var hostStartDone = false;   /* POST /api/attempts already accepted for this join */
+var hostSession = null;      /* {attemptId, token, code, roll} for the running host exam */
+var hostJoinBypass = false;
+var HOST_PENDING_KEY = "sep_host_pending_submit_v1";
+var HOST_SESSION_KEY = "sep_host_session_v1";
+var HOST_PUBLISH_KEY = "sep_host_publish_v1";
+
+function hostFetch(path, opts, timeoutMs){
+  opts = opts || {};
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  if(ctrl){ opts.signal = ctrl.signal; }
+  var to = setTimeout(function(){ if(ctrl) ctrl.abort(); }, timeoutMs || 8000);
+  return fetch(path, opts).then(function(r){ clearTimeout(to); return r; }, function(e){ clearTimeout(to); throw e; });
+}
+function hostPinHeaders(extra){
+  var h = { "X-Teacher-Pin": teacherPinValue };
+  if(extra) Object.keys(extra).forEach(function(k){ h[k] = extra[k]; });
+  return h;
+}
+function blobToDataUrl(blob){
+  return new Promise(function(resolve){
+    if(!blob){ resolve(""); return; }
+    var r = new FileReader();
+    r.onload = function(){ resolve(String(r.result || "")); };
+    r.onerror = function(){ resolve(""); };
+    r.readAsDataURL(blob);
+  });
+}
+function dataUrlToBlobLocal(d){
+  return fetch(d).then(function(r){ return r.blob(); });
+}
+function mimeForName(name){
+  var e = fileExt(name);
+  return { pdf:"application/pdf", png:"image/png", jpg:"image/jpeg", jpeg:"image/jpeg", gif:"image/gif", webp:"image/webp",
+    csv:"text/csv", txt:"text/plain", md:"text/plain", docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    doc:"application/msword", json:"application/json", zip:"application/zip" }[e] || "";
+}
+function loadPublishMap(){ try{ return JSON.parse(localStorage.getItem(HOST_PUBLISH_KEY)) || {}; }catch(e){ return {}; } }
+function savePublishMap(m){ try{ localStorage.setItem(HOST_PUBLISH_KEY, JSON.stringify(m)); }catch(e){} }
+
+/* ---------- Detection ---------- */
+function detectHost(){
+  return hostFetch("/api/health", { method:"GET", headers:{ "Accept":"application/json" } }, 1800)
+    .then(function(r){ if(!r.ok) throw new Error("not host"); return r.json(); })
+    .then(function(j){
+      if(!j || j.host !== true) throw new Error("not host");
+      hostMode = true;
+      var h1 = document.getElementById("hostLineHome"); if(h1) h1.hidden = false;
+      var h2 = document.getElementById("hostLineLogin"); if(h2) h2.hidden = false;
+      retryPendingHostSubmit();
+      if(teacherAuthed && typeof renderDashboard === "function") renderDashboard();
+      return true;
+    })
+    .catch(function(){ hostMode = false; return false; });
+}
+
+/* ---------- Pending submit retry (host was unreachable at finish time) ---------- */
+function retryPendingHostSubmit(){
+  var raw = null;
+  try{ raw = localStorage.getItem(HOST_PENDING_KEY); }catch(e){}
+  if(!raw) return;
+  var pend = null;
+  try{ pend = JSON.parse(raw); }catch(e){}
+  if(!pend || !pend.session || !pend.payload) return;
+  hostFetch("/api/attempts/" + encodeURIComponent(pend.session.attemptId) + "/submit", {
+    method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(pend.payload)
+  }, 10000).then(function(r){
+    if(!r.ok) return;
+    try{ localStorage.removeItem(HOST_PENDING_KEY); }catch(e){}
+    if(pend.localAttemptId){
+      var list = loadAttempts();
+      var att = list.find(function(a){ return a.id === pend.localAttemptId; });
+      if(att){ att.hostSubmitted = true; delete att.hostPending; saveAttempts(list); }
+    }
+  }).catch(function(){ /* stays pending for the next load */ });
+}
+
+/* ---------- Teacher PIN capture (for the X-Teacher-Pin header) ---------- */
+document.addEventListener("submit", function(ev){
+  if(ev.target && ev.target.id === "pinForm"){
+    var inp = document.getElementById("pinInput");
+    if(inp && inp.value.trim()) teacherPinValue = inp.value.trim();
+  }
+}, true);
+
+/* ---------- Classrooms (teacher / admin, host mode only) ---------- */
+function renderHostClassrooms(){
+  var box = document.getElementById("hostClassList"); if(!box) return;
+  box.innerHTML = "";
+  if(!hostClassrooms.length){
+    box.innerHTML = '<p class="muted small" style="margin:0">No classrooms on the host yet. Create the first one above.</p>';
+  }
+  hostClassrooms.forEach(function(c){
+    var row = document.createElement("div"); row.className = "attemptcard";
+    var left = document.createElement("div");
+    left.innerHTML = '<div class="who">' + esc(c.name || "") + '</div>' +
+      '<div class="meta">Classroom code: <span class="code-chip" style="font-size:17px">' + esc(c.code || "") + "</span>" +
+      ((c.assessmentCodes && c.assessmentCodes.length) ? " · " + c.assessmentCodes.length + " assessment(s): " + esc(c.assessmentCodes.join(", ")) : " · no assessments published yet") + "</div>";
+    row.appendChild(left);
+    box.appendChild(row);
+  });
+  var sel = document.getElementById("pubClassSel");
+  if(sel){
+    var cur = sel.value;
+    sel.innerHTML = "";
+    hostClassrooms.forEach(function(c){
+      var o = document.createElement("option"); o.value = c.code; o.textContent = (c.name || c.code) + " (" + c.code + ")";
+      sel.appendChild(o);
+    });
+    if(cur) sel.value = cur;
+  }
+}
+function hostLoadClassrooms(){
+  if(!hostMode) return Promise.resolve([]);
+  return hostFetch("/api/classrooms", { method:"GET", headers: hostPinHeaders({ "Accept":"application/json" }) })
+    .then(function(r){ if(!r.ok) throw new Error("classrooms " + r.status); return r.json(); })
+    .then(function(j){
+      hostClassrooms = Array.isArray(j) ? j : (j.classrooms || []);
+      renderHostClassrooms();
+      return hostClassrooms;
+    })
+    .catch(function(){ return hostClassrooms; });
+}
+var classCreateBtn = document.getElementById("hostClassCreate");
+if(classCreateBtn) classCreateBtn.addEventListener("click", function(){
+  var inp = document.getElementById("hostClassName");
+  var msg = document.getElementById("hostClassMsg");
+  var name = (inp.value || "").trim();
+  function say(t){ if(msg){ msg.textContent = t; msg.style.display = "block"; } }
+  if(!name){ say("Type a classroom name first."); inp.focus(); return; }
+  say("Creating classroom...");
+  hostFetch("/api/classrooms", { method:"POST", headers: hostPinHeaders({ "Content-Type":"application/json" }), body: JSON.stringify({ name: name }) })
+    .then(function(r){ if(!r.ok) throw new Error("create " + r.status); return r.json(); })
+    .then(function(j){
+      inp.value = "";
+      say("Classroom created: " + (j.name || name) + ". Its code is " + (j.code || "") + ". Students join assessments in it with the assessment code you publish.");
+      hostLoadClassrooms();
+    })
+    .catch(function(){ say("Could not reach the teacher computer. Check the link or Wi-Fi and try again."); });
+});
+
+/* ---------- Publish an assessment to the host (teacher, host mode only) ---------- */
+function hostRefreshPublish(){
+  var row = document.getElementById("hostPublishRow"); if(!row) return;
+  row.hidden = !hostMode;
+  if(!hostMode) return;
+  renderHostClassrooms();
+  var st = document.getElementById("pubState");
+  if(st && builderDraft){
+    var rec = loadPublishMap()[String(builderDraft.code || "").toUpperCase()];
+    st.textContent = rec ? ("Published to classroom " + rec.classroomName + " (" + rec.classroomCode + ")") : "Not published yet";
+  }
+}
+var _hostOrigOpenBuilder = openBuilder;
+openBuilder = function(def){ _hostOrigOpenBuilder(def); hostRefreshPublish(); };
+
+function blobIdToDataUrl(blobId){
+  if(!blobId) return Promise.resolve("");
+  return idbGet(blobId).then(function(b){ return blobToDataUrl(b); }).catch(function(){ return ""; });
+}
+var pubBtn = document.getElementById("pubBtn");
+if(pubBtn) pubBtn.addEventListener("click", function(){
+  var st = document.getElementById("pubState");
+  function say(t){ if(st) st.textContent = t; }
+  if(!builderDraft){ say("Open an assessment first."); return; }
+  syncBuilderHead(); cleanDraftQuestions();
+  var sel = document.getElementById("pubClassSel");
+  var classroomCode = sel ? sel.value : "";
+  if(!classroomCode){ say("Create a classroom first, then publish."); return; }
+  if(!builderDraft.title || !builderDraft.code){ say("Give the assessment a title and a code first, then publish."); return; }
+  var classroom = hostClassrooms.find(function(c){ return c.code === classroomCode; });
+  say("Publishing...");
+  var matJobs = (builderDraft.materials || []).map(function(m){
+    return blobIdToDataUrl(m.blobId).then(function(d){ return { name: m.name || "file", dataUrl: d }; });
+  });
+  Promise.all(matJobs).then(function(materials){
+    return blobIdToDataUrl(builderDraft.paperFile && builderDraft.paperFile.blobId).then(function(pd){
+      var paperFile = builderDraft.paperFile ? { name: builderDraft.paperFile.name || "paper", dataUrl: pd } : null;
+      var nq = (builderDraft.questions || []).length;
+      var total = nq ? builderTotalMarks() : (parseFloat(builderDraft.manualTotalMarks) || 0);
+      var mode = nq ? (paperFile ? "mixed" : "built") : "upload";
+      var payload = {
+        code: builderDraft.code, classroomCode: classroomCode,
+        title: builderDraft.title, type: builderDraft.kind || "Exam",
+        minutes: builderDraft.totalMinutes || 60, totalMarks: total, mode: mode,
+        questions: JSON.parse(JSON.stringify(builderDraft.questions || [])),
+        materials: materials, paperFile: paperFile
+      };
+      return hostFetch("/api/assessments", { method:"POST", headers: hostPinHeaders({ "Content-Type":"application/json" }), body: JSON.stringify(payload) }, 20000)
+        .then(function(r){ if(!r.ok) throw new Error("publish " + r.status); return r.json(); })
+        .then(function(j){
+          var map = loadPublishMap();
+          map[String(builderDraft.code).toUpperCase()] = { classroomCode: classroomCode, classroomName: (classroom && classroom.name) || classroomCode, at: new Date().toISOString() };
+          savePublishMap(map);
+          say("Published to classroom " + ((classroom && classroom.name) || classroomCode) + " (" + classroomCode + ")");
+          hostLoadClassrooms();
+        });
+    });
+  }).catch(function(){ say("Publishing failed. Could not reach the teacher computer. Check the link or Wi-Fi and try again."); });
+});
+
+/* ---------- Setup guide download (teacher / admin) ---------- */
+var guideBtn = document.getElementById("hostGuideBtn");
+if(guideBtn) guideBtn.addEventListener("click", function(){
+  var lines = [
+    "# Secure Exam Portal: setup and use guide", "",
+    "## The three sides",
+    "- Admin: the teacher computer. It runs the host, holds all files, snaps and attempts, and gives out the link.",
+    "- Teacher: signs in with the PIN on the teacher computer link. Creates classrooms, builds assessments, publishes them, reviews attempts and marks.",
+    "- Student: opens the link, goes to Student entry, types name, roll number and the assessment code. Nothing else is needed.", "",
+    "## Run the host (teacher laptop, Mac or Windows)",
+    "1. Clone or download this repo.",
+    "2. In the repo folder run: node host/server.js",
+    "3. Keep the laptop on and awake for the whole exam. The host prints the address to open.",
+    "4. Same room: students open the laptop address on the class Wi-Fi. From outside: share the tunnel link the host prints.", "",
+    "## Teacher steps",
+    "1. Open the host address, go to Teacher, sign in with the PIN.",
+    "2. Create a classroom (Admin and host setup section).",
+    "3. Build the assessment (or edit one), save it, pick the classroom in the Publish to host row, and press Publish to host.",
+    "4. Give students the link and the assessment code (not the classroom code).",
+    "5. After the exam, host attempts are in the Attempts list with a Host tag. Open one to review and mark.", "",
+    "## Student steps",
+    "1. Open the link in Chrome on a laptop. Go to Student entry.",
+    "2. Type name, roll number and the assessment code.",
+    "3. System check: camera on, share the ENTIRE screen, full screen, tick consent, then Start.",
+    "4. The whole paper is on one page. Build answers in your own workspace blocks and label each block with its question (Q1, Q2...).",
+    "5. Finish submits to the teacher computer. Quitting (type I quit) also submits, and that roll number cannot join again.", "",
+    "## Rules the host adds",
+    "- One roll number can have only one running attempt (a second one is refused with a clear message).",
+    "- A roll number that finished or quit cannot join that exam again.",
+    "- Answers autosave to the host every 20 seconds and after every lock screen return. A local copy is always kept as backup.",
+    "- If the host cannot be reached at submit time, the attempt stays on the student device, is marked as such, and is sent again next time the page opens.", "",
+    "## GitHub Pages copy",
+    "The same index.html on GitHub Pages has no host behind it, so it runs in local mode: demo codes DEMO01 and FULLTEST work, and attempts stay in that one browser. Host mode only turns on when host/server.js serves the page.", "",
+    "## Test checklist",
+    "- Local: join DEMO01, pass the four checks, answer, finish, review in Teacher (PIN 1234).",
+    "- Local: join FULLTEST, check the paper viewer zoom, use students.csv and chart.png by name in a code block.",
+    "- Host: create a classroom, publish an assessment, join it from a second browser or device.",
+    "- Host: try joining twice with the same roll (second is refused), finish, then try joining again (refused).",
+    "- Host: open the submitted attempt in Teacher review: answers, blocks in order, log, snaps and files all show."
+  ];
+  var blob = new Blob([lines.join("\n")], { type: "text/markdown" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "SECURE-EXAM-HOST-GUIDE.md";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+});
+/* ---------- Teacher dashboard: merge host attempts (host mode only) ---------- */
+var _hostOrigRenderDashboard = renderDashboard;
+renderDashboard = function(){
+  _hostOrigRenderDashboard();
+  if(!hostMode || !teacherAuthed) return;
+  var panel = document.getElementById("hostPanel"); if(panel) panel.hidden = false;
+  hostLoadClassrooms().then(function(){ hostMergeAttempts(); });
+};
+function hostSummaryStatus(s){
+  var st = String((s && s.status) || "").toLowerCase();
+  if(st === "finished") return "Finished";
+  if(st === "quit") return "Quit";
+  if(st === "in progress" || st === "active" || st === "started") return "In progress";
+  return (s && s.status) || "Finished";
+}
+function hostMergeAttempts(){
+  var codes = [];
+  getAllAssessments().forEach(function(a){ if(a.code && codes.indexOf(a.code) < 0) codes.push(a.code); });
+  hostClassrooms.forEach(function(c){ (c.assessmentCodes || []).forEach(function(cd){ if(codes.indexOf(cd) < 0) codes.push(cd); }); });
+  var box = document.getElementById("attemptList"); if(!box) return;
+  /* Tag the local cards so host and local attempts are easy to tell apart. */
+  Array.prototype.slice.call(box.children).forEach(function(card){
+    var metas = card.querySelectorAll(".meta");
+    var last = metas[metas.length - 1];
+    if(last && !card.getAttribute("data-host-tagged")){
+      card.setAttribute("data-host-tagged", "1");
+      var pill = document.createElement("span"); pill.className = "pill"; pill.textContent = "This device";
+      last.appendChild(document.createTextNode(" ")); last.appendChild(pill);
+    }
+  });
+  codes.forEach(function(code){
+    hostFetch("/api/teacher/attempts?code=" + encodeURIComponent(code), { method:"GET", headers: hostPinHeaders({ "Accept":"application/json" }) })
+      .then(function(r){ if(!r.ok) throw new Error("attempts " + r.status); return r.json(); })
+      .then(function(j){
+        var list = Array.isArray(j) ? j : (j.attempts || []);
+        list.forEach(function(s){
+          var sid = s.id || s.attemptId; if(!sid) return;
+          s._code = s.code || s.assessmentCode || code;
+          hostSummaries[sid] = s;
+          if(document.getElementById("hostatt_" + sid)) return;
+          var card = document.createElement("div"); card.className = "attemptcard"; card.id = "hostatt_" + sid;
+          var status = hostSummaryStatus(s);
+          var flagN = (s.flags && s.flags.length) || s.flagCount || (s.snaps && s.snaps.length) || 0;
+          var left = document.createElement("div");
+          left.innerHTML = '<div class="who">' + esc(s.name || s.studentName || "") + ' <span class="muted">(' + esc(s.roll || "") + ')</span></div>' +
+            '<div class="meta">' + esc(s.examTitle || s.title || "") + ", code " + esc(s._code) + ", started " + fmtDate(s.startedAt || s.createdAt || "") + "</div>" +
+            '<div class="meta"><span class="pill good">Host</span> &nbsp; <span class="pill">' + esc(status) + "</span>" +
+            (flagN ? ' &nbsp; <span class="pill warn">' + flagN + " camera flag(s)</span>" : "") + "</div>";
+          var btn = document.createElement("button"); btn.className = "btn primary"; btn.type = "button"; btn.textContent = "View attempt";
+          btn.addEventListener("click", function(){ openHostAttempt(s); });
+          card.appendChild(left); card.appendChild(btn);
+          box.appendChild(card);
+        });
+      })
+      .catch(function(){ /* one code failing must not break the local list */ });
+  });
+}
+
+/* ---------- Host attempt review: fetch, normalize, auto-mark, reuse the review UI ---------- */
+function resolveTeacherFileUrl(u){
+  if(!u) return Promise.resolve("");
+  u = String(u);
+  if(u.indexOf("data:") === 0) return Promise.resolve(u);
+  return hostFetch(u, { method:"GET", headers: hostPinHeaders({}) }, 15000)
+    .then(function(r){ if(!r.ok) throw new Error("file " + r.status); return r.blob(); })
+    .then(function(b){ return blobToDataUrl(b); })
+    .catch(function(){ return ""; });
+}
+function hostAutoMark(att){
+  (att.answers || []).forEach(function(a, i){
+    var q = (att.questions || [])[i]; if(!a || !q) return;
+    /* MCQ/TF always recompute here: the student side marked against the
+       student-safe questions (correct answers removed by the server), so
+       any autoMarks in the fetched record are not trusted. */
+    if((q.type === "mcq" || q.type === "tf") && q.options && typeof q.correct === "number"){
+      a.correctAnswer = q.options[q.correct];
+      if(a.given == null || a.given === "(no answer)"){ a.autoMarks = 0; a.status = "No answer"; }
+      else { a.autoMarks = (a.given === q.options[q.correct]) ? (q.marks || 0) : 0; a.status = a.autoMarks ? "Correct" : "Wrong"; }
+    }
+  });
+  /* Code answers with test cases: run the same local runner the student
+     side uses, and fill auto marks from the pass count. */
+  var jobs = [];
+  (att.answers || []).forEach(function(a, i){
+    var q = (att.questions || [])[i]; if(!a || !q) return;
+    if(q.type === "code" && q.tests && q.tests.length && a.given && a.given !== "(no answer)" && typeof runCodeGeneric === "function"){
+      jobs.push(runCodeGeneric({ lang: a.lang || q.lang || "python", code: a.given, tests: q.tests, packages: q.packages || [], files: [], timeLimit: q.timeLimit || 10 }, { textContent: "" })
+        .then(function(r){
+          if(r && !r.loadError && r.results){
+            var passed = r.results.filter(function(x){ return x && x.pass; }).length;
+            a.autoMarks = Math.round((q.marks || 0) * passed / q.tests.length);
+            a.status = "Code checked by test cases";
+            a.testNote = passed + " of " + q.tests.length + " test cases passed";
+          } else if(r && r.loadError){
+            a.status = "Waiting for teacher review (system issue)";
+            a.testNote = "The code runner could not load on the teacher side. The code is saved above.";
+          }
+        }).catch(function(){}));
+    }
+  });
+  return Promise.all(jobs);
+}
+function openHostAttempt(summary){
+  var sid = summary.id || summary.attemptId;
+  return hostFetch("/api/teacher/attempts/" + encodeURIComponent(sid), { method:"GET", headers: hostPinHeaders({ "Accept":"application/json" }) }, 20000)
+    .then(function(r){ if(!r.ok) throw new Error("attempt " + r.status); return r.json(); })
+    .then(function(rec){ return normalizeHostAttempt(rec, summary); })
+    .then(function(att){
+      hostRecords[att.id] = att;
+      return hostAutoMark(att).then(function(){
+        hostRecords[att.id] = att;
+        openAttemptId = att.id;
+        renderAttemptDetail(att.id);
+        showView("attempt");
+        return att;
+      });
+    })
+    .catch(function(){ return null; });
+}
+function normalizeHostAttempt(rec, summary){
+  summary = summary || {};
+  var rid = rec.id || rec.attemptId || summary.id || summary.attemptId || ("x" + Date.now());
+  var code = rec.code || rec.assessmentCode || summary._code || summary.code || "";
+  var localDef = code ? findAssessmentByCode(code) : null;
+  var questions = (localDef && localDef.questions && localDef.questions.length) ? JSON.parse(JSON.stringify(localDef.questions)) : (rec.questions || []);
+  var blocks = rec.blocks || (rec.workspace && rec.workspace.blocks) || [];
+  var answers = rec.answers || [];
+  var fileMap = {};   /* file name -> {blobId, size, mime} after pulling bytes to this device */
+  var fileJobs = (rec.files || []).map(function(f){
+    var name = f.name || "file";
+    var get = (f.dataUrl) ? dataUrlToBlobLocal(f.dataUrl) : (f.url ? hostFetch(f.url, { method:"GET", headers: hostPinHeaders({}) }, 20000).then(function(r){ return r.blob(); }) : Promise.resolve(null));
+    return get.then(function(blob){
+      if(!blob) return;
+      var bid = newBlobId("hostfile");
+      return idbPut(bid, blob).then(function(){ fileMap[name] = { blobId: bid, size: blob.size, mime: blob.type || mimeForName(name) }; });
+    }).catch(function(){});
+  });
+  return Promise.all(fileJobs).then(function(){
+    answers.forEach(function(a){
+      if(a && a.fileName && fileMap[a.fileName]){ a.fileBlobId = fileMap[a.fileName].blobId; a.fileSize = a.fileSize || fileMap[a.fileName].size; a.fileMime = a.fileMime || fileMap[a.fileName].mime; }
+    });
+    blocks.forEach(function(b){
+      if(b && b.fileName && fileMap[b.fileName]){ b.fileBlobId = fileMap[b.fileName].blobId; b.fileSize = b.fileSize || fileMap[b.fileName].size; b.fileMime = b.fileMime || fileMap[b.fileName].mime; }
+    });
+    var flags = [];
+    var flagJobs = [];
+    if(rec.flags && rec.flags.length){
+      rec.flags.forEach(function(f){
+        var nf = { type: f.type || "Camera flag", detail: f.detail || "", time: f.time || f.at || "", timeLabel: f.timeLabel || "", question: f.question || 0, snapshot: "", verdict: f.verdict || "", evidenceStripId: f.evidenceStripId || "" };
+        if(!nf.timeLabel && nf.time) nf.timeLabel = fmtDate(nf.time);
+        flagJobs.push(resolveTeacherFileUrl(f.snapshot || f.snapUrl || f.url || "").then(function(d){ nf.snapshot = d; }));
+        flags.push(nf);
+      });
+    }
+    var strips = [];
+    var stripJobs = [];
+    if(rec.evidence && rec.evidence.length){
+      rec.evidence.forEach(function(s, si){
+        var ns = { id: s.id || ("hostev_" + si), type: s.type || "Evidence", startedAt: s.startedAt || "", timeLabel: s.timeLabel || "", question: s.question || 0, endedAt: s.endedAt || "", verdict: s.verdict || "", frames: [] };
+        (s.frames || []).forEach(function(fr){
+          var nfr = { source: fr.source || "camera", time: fr.time || fr.at || "", timeLabel: fr.timeLabel || "", w: fr.w || 0, h: fr.h || 0, data: "" };
+          if(!nfr.timeLabel && nfr.time) nfr.timeLabel = fmtDate(nfr.time);
+          if(fr.data && String(fr.data).indexOf("data:") === 0) nfr.data = fr.data;
+          else if(fr.url || fr.data) stripJobs.push(resolveTeacherFileUrl(fr.url || fr.data).then(function(d){ nfr.data = d; }));
+          ns.frames.push(nfr);
+        });
+        strips.push(ns);
+      });
+    }
+    /* Snaps arrive as one flat list in the submit payload: flag snaps keep
+       the flag type as kind; evidence frames end in "camera" or "screen". */
+    (rec.snaps || []).forEach(function(sn){
+      var kind = String(sn.kind || "Snap");
+      var at = sn.at || sn.time || "";
+      if(/\s(camera|screen)$/.test(kind)){
+        var stype = kind.replace(/\s(camera|screen)$/, "");
+        var src = /screen$/.test(kind) ? "screen" : "camera";
+        var strip = strips.find(function(x){ return x.type === stype; });
+        if(!strip){ strip = { id: "hostev_" + strips.length, type: stype, startedAt: at, timeLabel: at ? fmtDate(at) : "", question: 0, endedAt: "", verdict: "", frames: [] }; strips.push(strip); }
+        var fr2 = { source: src, time: at, timeLabel: at ? fmtDate(at) : "", w: 0, h: 0, data: "" };
+        if(sn.dataUrl && String(sn.dataUrl).indexOf("data:") === 0) fr2.data = sn.dataUrl;
+        else if(sn.url || sn.dataUrl) stripJobs.push(resolveTeacherFileUrl(sn.url || sn.dataUrl).then(function(d){ fr2.data = d; }));
+        strip.frames.push(fr2);
+      } else if(!rec.flags || !rec.flags.length){
+        var nf2 = { type: kind, detail: sn.detail || "", time: at, timeLabel: at ? fmtDate(at) : "", question: 0, snapshot: "", verdict: "" };
+        if(sn.dataUrl && String(sn.dataUrl).indexOf("data:") === 0) nf2.snapshot = sn.dataUrl;
+        else if(sn.url || sn.dataUrl) flagJobs.push(resolveTeacherFileUrl(sn.url || sn.dataUrl).then(function(d){ nf2.snapshot = d; }));
+        flags.push(nf2);
+      }
+    });
+    return Promise.all(flagJobs.concat(stripJobs)).then(function(){
+      var events = (rec.log || rec.events || []).map(function(e){
+        return { time: e.time || e.at || "", timeLabel: e.timeLabel || (e.time ? fmtDate(e.time) : (e.at ? fmtDate(e.at) : "")), question: e.question || 0, type: e.type || "", detail: e.detail || "", evidenceStripId: e.evidenceStripId || "" };
+      });
+      var totalMarks = (typeof rec.totalMarks === "number") ? rec.totalMarks
+        : answers.reduce(function(s, a){ return s + ((a && a.maxMarks) || 0); }, 0);
+      return {
+        id: "host_" + rid, hostId: rid, host: true,
+        name: rec.name || summary.name || "", roll: rec.roll || summary.roll || "", code: code,
+        examTitle: rec.examTitle || rec.title || summary.examTitle || (localDef && localDef.title) || code,
+        examId: rec.examId || (localDef && localDef.id) || code, kind: rec.kind || (localDef && localDef.kind) || "Exam",
+        questions: questions, totalMarks: totalMarks,
+        manualTotalMarks: null, manualTotal: (typeof rec.manualTotal === "number") ? rec.manualTotal : null,
+        materialsMeta: rec.materialsMeta || [], paperFileMeta: rec.paperFileMeta || null,
+        startedAt: rec.startedAt || rec.createdAt || "", finishedAt: rec.finishedAt || "",
+        status: hostSummaryStatus(rec), answers: answers, events: events, flags: flags, evidence: strips,
+        workspace: { v: 2, blocks: blocks }, teacherMarks: rec.teacherMarks || {},
+        codePassed: rec.codePassed || 0, codeTotal: rec.codeTotal || 0, durationMin: rec.durationMin || 0, quitAt: rec.quitAt || ""
+      };
+    });
+  });
+}
+/* Verdicts and marks on a host attempt stay in this browser (in-memory
+   record), exactly like local review. getAttempt/updateAttempt check the
+   host record map first. */
+var _hostOrigGetAttempt = getAttempt;
+getAttempt = function(id){ if(hostRecords[id]) return hostRecords[id]; return _hostOrigGetAttempt(id); };
+var _hostOrigUpdateAttempt = updateAttempt;
+updateAttempt = function(id, fn){
+  if(hostRecords[id]){ fn(hostRecords[id]); if(currentAttempt && currentAttempt.id === id) currentAttempt = hostRecords[id]; return; }
+  return _hostOrigUpdateAttempt(id, fn);
+};
+
+/* ---------- Student side: host join ---------- */
+function hostFetchFileMeta(url, name){
+  return hostFetch(url, { method:"GET" }, 20000)
+    .then(function(r){ if(!r.ok) throw new Error("file " + r.status); return r.blob(); })
+    .then(function(blob){
+      var bid = newBlobId("host");
+      return idbPut(bid, blob).then(function(){
+        return { blobId: bid, name: name, mime: blob.type || mimeForName(name), size: blob.size, label: name };
+      });
+    });
+}
+function hostGetStudentAssessment(code){
+  return hostFetch("/api/student/assessment?code=" + encodeURIComponent(code), { method:"GET", headers:{ "Accept":"application/json" } }, 10000)
+    .then(function(r){
+      if(r.status === 404) return { notFound: true };
+      if(!r.ok) throw new Error("assessment " + r.status);
+      return r.json().then(function(raw){ return { raw: raw }; });
+    });
+}
+function hostBuildLocalDef(raw){
+  var jobs = [];
+  var materials = [];
+  (raw.materials || []).forEach(function(m){
+    if(m && m.url && m.name) jobs.push(hostFetchFileMeta(m.url, m.name).then(function(meta){ materials.push(meta); }).catch(function(){}));
+  });
+  var paperMeta = null;
+  var paperJob = (raw.paperFile && raw.paperFile.url && raw.paperFile.name)
+    ? hostFetchFileMeta(raw.paperFile.url, raw.paperFile.name).then(function(meta){ paperMeta = meta; }).catch(function(){})
+    : Promise.resolve();
+  return Promise.all(jobs.concat([paperJob])).then(function(){
+    var questions = (raw.questions || []).map(function(q){
+      var c = JSON.parse(JSON.stringify(q));
+      if(!c.type) c.type = "short";
+      if(typeof c.marks !== "number") c.marks = parseFloat(c.marks) || 0;
+      if((c.type === "mcq" || c.type === "tf") && !c.options) c.options = [];
+      return c;
+    });
+    return {
+      id: "host_" + String(raw.code || "").toUpperCase(), host: true,
+      code: String(raw.code || "").toUpperCase(),
+      title: raw.title || "Host exam", kind: raw.type || raw.kind || "Exam",
+      totalMinutes: raw.minutes || raw.totalMinutes || 30,
+      manualTotalMarks: questions.length ? "" : (raw.totalMarks || ""),
+      instructions: raw.instructions || "", allowMaterials: raw.allowMaterials !== false,
+      materials: materials, paperFile: paperMeta, questions: questions
+    };
+  });
+}
+document.addEventListener("submit", function(ev){
+  var form = ev.target;
+  if(!form || form.id !== "joinForm") return;
+  if(hostJoinBypass || !hostMode) return;   /* local mode: untouched */
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  var name = document.getElementById("stuName").value.trim();
+  var roll = document.getElementById("stuRoll").value.trim();
+  var code = document.getElementById("stuCode").value.trim().toUpperCase();
+  var err = document.getElementById("joinError");
+  function fail(msg){ err.textContent = msg; err.style.display = "block"; }
+  err.style.display = "none";
+  hostGetStudentAssessment(code).then(function(res){
+    if(res.notFound){
+      /* Not a host exam: fall back to the local assessments, exactly as today. */
+      hostJoinBypass = true;
+      form.requestSubmit();
+      setTimeout(function(){ hostJoinBypass = false; }, 50);
+      return;
+    }
+    return hostBuildLocalDef(res.raw).then(function(def){
+      var sameRoll = loadAttempts().filter(function(a){
+        return a.code === code && String(a.roll).trim().toLowerCase() === roll.toLowerCase();
+      });
+      var closed = sameRoll.find(function(a){ return a.status === "Finished" || a.status === "Quit"; });
+      if(closed){ fail("This roll number has already submitted this exam. It cannot be joined again."); return; }
+      var inProg = sameRoll.find(function(a){ return a.status === "In progress"; });
+      setActiveExam(def);
+      pendingStudent = { name: name, roll: roll, code: code };
+      pendingResumeId = inProg ? inProg.id : null;
+      pendingHostJoin = true;
+      hostStartDone = false; hostSession = null;
+      /* Same tab, same exam still running on the host: resume, do not POST again. */
+      try{
+        var saved = JSON.parse(sessionStorage.getItem(HOST_SESSION_KEY) || "null");
+        if(saved && saved.code === code && String(saved.roll).toLowerCase() === roll.toLowerCase() && inProg){
+          hostSession = saved; hostStartDone = true;
+        }
+      }catch(e){}
+      showView("check");
+      document.getElementById("modelStatus").textContent = modelLabel();
+    });
+  }).catch(function(){
+    fail("Could not reach the teacher computer. Check the link or Wi-Fi and try again.");
+  });
+}, true);
+
+/* ---------- Student side: host exam start (POST /api/attempts) ---------- */
+document.addEventListener("click", function(ev){
+  var t = ev.target;
+  var btn = t && t.closest ? t.closest("#startExamBtn") : null;
+  if(!btn) return;
+  if(!hostMode || !pendingHostJoin || hostStartDone) return;   /* local flow untouched */
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  if(!gateReady()){ updateStartGate(); return; }
+  var hint = document.getElementById("gateHint");
+  function say(m){
+    if(hint) hint.textContent = m;
+    /* The gate hint is refreshed by a timer, so a refusal also goes in the
+       gate box above the button, where it stays until the student acts. */
+    var gb = document.getElementById("gateBox");
+    if(gb && m.indexOf("Checking") !== 0) gb.textContent = m;
+  }
+  say("Checking with the teacher computer...");
+  hostFetch("/api/attempts", { method:"POST", headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ code: pendingStudent.code, name: pendingStudent.name, roll: pendingStudent.roll }) }, 10000)
+    .then(function(r){
+      if(r.status === 409){ say("This roll number already has an exam running. If that is you on another device, finish there first."); return null; }
+      if(r.status === 403){ say("This roll number has already submitted this exam. It cannot be joined again."); return null; }
+      if(!r.ok){ say("Could not reach the teacher computer. Check the link or Wi-Fi and try again."); return null; }
+      return r.json();
+    })
+    .then(function(j){
+      if(!j) return;
+      hostSession = { attemptId: j.attemptId, token: j.token, code: pendingStudent.code, roll: pendingStudent.roll };
+      try{ sessionStorage.setItem(HOST_SESSION_KEY, JSON.stringify(hostSession)); }catch(e){}
+      hostStartDone = true;
+      btn.click();
+    })
+    .catch(function(){ say("Could not reach the teacher computer. Check the link or Wi-Fi and try again."); });
+}, true);
+
+/* ---------- Student side: autosave to host every 20s and after a lock screen return ---------- */
+var hostLastSave = 0, hostWasLocked = false;
+function hostSaveNow(){
+  if(!hostMode || !hostSession || !currentAttempt) return Promise.resolve(false);
+  try{ savePaperNow(); }catch(e){}
+  var payload = {
+    token: hostSession.token,
+    answers: currentAttempt.answers || [],
+    blocks: (typeof paperState !== "undefined" && paperState && paperState.blocks) ? paperState.blocks : ((currentAttempt.workspace && currentAttempt.workspace.blocks) || []),
+    log: currentAttempt.events || []
+  };
+  return hostFetch("/api/attempts/" + encodeURIComponent(hostSession.attemptId) + "/save", {
+    method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(payload)
+  }, 10000).then(function(r){ return r.ok; }).catch(function(){ return false; });
+}
+setInterval(function(){
+  if(!hostMode || !hostSession) return;
+  var ov = document.getElementById("leaveOverlay");
+  var locked = !!(ov && !ov.hidden);
+  if(hostWasLocked && !locked){ hostWasLocked = false; hostLastSave = Date.now(); hostSaveNow(); return; }
+  hostWasLocked = locked;
+  if(typeof examActive !== "undefined" && examActive && currentAttempt && (Date.now() - hostLastSave) >= 20000){
+    hostLastSave = Date.now(); hostSaveNow();
+  }
+}, 1000);
+
+/* ---------- Student side: finish / quit submits to the host ---------- */
+function hostCollectSubmitPayload(status){
+  var snaps = [];
+  (currentAttempt.flags || []).forEach(function(f){
+    if(f.snapshot) snaps.push({ kind: f.type, at: f.time || "", dataUrl: f.snapshot });
+  });
+  var jobs = [];
+  (currentAttempt.evidence || []).forEach(function(strip){
+    (strip.frames || []).forEach(function(fr){
+      if(fr.data) snaps.push({ kind: (strip.type || "Evidence") + " " + (fr.source || "camera"), at: fr.time || "", dataUrl: fr.data });
+      else if(fr.blobId){
+        jobs.push(idbGet(fr.blobId).then(function(b){ return blobToDataUrl(b); }).then(function(d){
+          if(d) snaps.push({ kind: (strip.type || "Evidence") + " " + (fr.source || "camera"), at: fr.time || "", dataUrl: d });
+        }).catch(function(){}));
+      }
+    });
+  });
+  var files = [];
+  var seenFiles = {};
+  function addFile(blobId, fname){
+    if(!blobId || seenFiles[blobId]) return;
+    seenFiles[blobId] = 1;
+    jobs.push(idbGet(blobId).then(function(b){ return blobToDataUrl(b); }).then(function(d){
+      if(d) files.push({ name: fname || "file", dataUrl: d });
+    }).catch(function(){}));
+  }
+  (currentAttempt.answers || []).forEach(function(a){ if(a && a.fileBlobId) addFile(a.fileBlobId, a.fileName); });
+  var blocks = (currentAttempt.workspace && currentAttempt.workspace.blocks) || [];
+  blocks.forEach(function(b){ if(b && b.fileBlobId) addFile(b.fileBlobId, b.fileName); });
+  return Promise.all(jobs).then(function(){
+    return {
+      token: hostSession.token,
+      status: status === "Quit" ? "quit" : "finished",
+      answers: currentAttempt.answers || [],
+      blocks: blocks,
+      log: currentAttempt.events || [],
+      snaps: snaps, files: files
+    };
+  });
+}
+var _hostOrigSubmitExam = submitExam;
+submitExam = async function(status, reason){
+  await _hostOrigSubmitExam(status, reason);
+  if(!hostMode || !hostSession || !currentAttempt) return;
+  if(currentAttempt.status !== "Finished" && currentAttempt.status !== "Quit") return;
+  var session = hostSession;
+  var line = document.getElementById("finHostLine");
+  function showLine(txt, good){
+    if(!line) return;
+    line.textContent = txt;
+    line.className = "msg " + (good ? "good" : "warn");
+    line.style.display = "block";
+  }
+  try{
+    var payload = await hostCollectSubmitPayload(status);
+    var r = await hostFetch("/api/attempts/" + encodeURIComponent(session.attemptId) + "/submit", {
+      method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(payload)
+    }, 20000);
+    if(!r.ok) throw new Error("submit " + r.status);
+    currentAttempt.hostSubmitted = true;
+    persistAttempt(currentAttempt);
+    try{ sessionStorage.removeItem(HOST_SESSION_KEY); }catch(e){}
+    hostSession = null; pendingHostJoin = false;
+    showLine("Your answers reached the teacher computer.", true);
+  }catch(e){
+    currentAttempt.hostPending = true;
+    persistAttempt(currentAttempt);
+    try{
+      var payload2 = await hostCollectSubmitPayload(status);
+      localStorage.setItem(HOST_PENDING_KEY, JSON.stringify({ session: session, localAttemptId: currentAttempt.id, payload: payload2 }));
+    }catch(e2){ /* local copy is still saved on this device */ }
+    try{ sessionStorage.removeItem(HOST_SESSION_KEY); }catch(e3){}
+    hostSession = null; pendingHostJoin = false;
+    showLine("Saved on this device only, the teacher computer could not be reached. Keep this tab's browser as it is: the portal will try to send it again next time this page opens.", false);
+  }
+};
+
+/* ---------- Boot: restore a running host session (same tab refresh), then detect ---------- */
+try{
+  var savedSession = JSON.parse(sessionStorage.getItem(HOST_SESSION_KEY) || "null");
+  if(savedSession && savedSession.attemptId && savedSession.token){ hostSession = savedSession; pendingHostJoin = true; hostStartDone = true; }
+}catch(e){}
+detectHost();
+
+/* Test hooks for build verification (no effect on normal use) */
+if(window.__SEP_TEST__){
+  Object.assign(window.__SEP_TEST__, {
+    hostIsOn: function(){ return hostMode; },
+    hostDetect: detectHost,
+    hostLoadClassrooms: hostLoadClassrooms,
+    hostClassrooms: function(){ return hostClassrooms; },
+    hostPublishState: function(code){ return loadPublishMap()[String(code || "").toUpperCase()] || null; },
+    hostOpenAttempt: openHostAttempt,
+    hostRecords: function(){ return hostRecords; },
+    hostSession: function(){ return hostSession; },
+    hostSaveNow: hostSaveNow,
+    hostSetPin: function(p){ teacherPinValue = String(p); },
+    hostNormalize: normalizeHostAttempt
+  });
+}
+window.__SEP_HOST__ = { isOn: function(){ return hostMode; }, detect: detectHost };
+</script>
 </script>
 </body>
 </html>
