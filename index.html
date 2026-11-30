@@ -524,7 +524,7 @@
         <li>One total countdown timer for the whole exam. At zero, the exam submits as it is</li>
         <li>Start needs four things live at once: camera with a real picture, the <strong>entire screen</strong> shared (checked from the share track: a window or a tab does not count), full screen, and consent ticked</li>
         <li>Tab switch, window switch, Back button, leaving full screen, or stopping camera or screen sharing: the event is logged with its time, and a calm full page screen asks the student to go back to the exam or to quit by typing <strong>I quit</strong>. Resuming needs full screen back, camera live, and the entire screen shared again. No question is skipped or marked zero for leaving</li>
-        <li>Video leave clips: during the exam, camera and screen video is recorded in short chunks kept only in memory, last 30 seconds or so, deleted continuously. Nothing is stored in normal behaviour. When the student leaves the exam view in any way (full screen exit, tab switch, app switch, Back, camera or screen share stopping), the chunks from the moment they left until 3 seconds after they are back are saved as one video clip per source for the teacher</li>
+        <li>Video leave clips: during the exam, camera and screen video is recorded in short complete segments (about 5 seconds each) kept only in memory, last 30 seconds or so, deleted continuously. Nothing is stored in normal behaviour. When the student leaves the exam view in any way (full screen exit, tab switch, app switch, Back, camera or screen share stopping), the segments from the moment they left until 3 seconds after they are back are saved as one video clip per source for the teacher, played back in the review screen with a download option for every part</li>
         <li>Quitting is final: answers are submitted as they are, the attempt is marked Quit, and that roll number cannot join the same exam again. A finished exam also cannot be opened again. An exam still in progress in the same browser can be resumed</li>
         <li><strong>System errors never punish:</strong> if the code runner fails to load or the camera drops mid exam, the event is logged and the question is marked for teacher review. It is never zeroed by the system alone</li>
         <li>Camera flags and events are logged quietly in the background, and the student sees the summary only on the finish screen</li>
@@ -1772,7 +1772,7 @@ function onBehaviourSignal(sig){
     strength: verdict.strength, rank: verdict.strength === "strong" ? 0 : 1,
     startedAt: new Date(sig.at - 10000).toISOString(), endedAt: "", durationMs: 20000,
     timeLabel: nowTime(), question: (examActive ? currentQ + 1 : 0), verdict: "",
-    camBlobId: "", scrBlobId: "", camMime: "", scrMime: "", snap: takeSnapshot(),
+    camBlobId: "", scrBlobId: "", camMime: "", scrMime: "", camParts: [], scrParts: [], snap: takeSnapshot(),
     onDeviceOnly: false, hostUploaded: false, mergedCount: 1,
     _finalizeAt: sig.at + 10000, _fromMs: sig.at - 10000, _toMs: sig.at + 10000 };
   currentAttempt.clips = currentAttempt.clips || [];
@@ -1786,7 +1786,11 @@ function finalizeBehaviourEp(force){
   if(!pendingBehaviourEp || !currentAttempt){ pendingBehaviourEp = null; return Promise.resolve(); }
   var ep = pendingBehaviourEp; pendingBehaviourEp = null;
   var toMs = Math.min(ep._toMs, Date.now());
-  return storeClipBlobs(ep, ep._fromMs, toMs).then(function(){
+  clipKeepFrom = Math.min(clipKeepFrom, ep._fromMs - CLIP_SEG_MS);
+  return flushClipRecorders().then(function(){
+    return storeClipBlobs(ep, ep._fromMs, toMs);
+  }).then(function(){
+    clipKeepFrom = Infinity;
     ep.endedAt = new Date(toMs).toISOString();
     ep.durationMs = Math.max(0, toMs - ep._fromMs);
     delete ep._finalizeAt; delete ep._fromMs; delete ep._toMs;
@@ -2957,25 +2961,40 @@ function startTotalTimer(){
   totalTimerId = setInterval(tick, 500);
 }
 
-/* ---------- Video evidence clips (MediaRecorder rolling chunk buffer) ----------
-   Both live streams are recorded in ~2 s chunks into an in-memory ring that
-   holds only the last ~30 s; older chunks are discarded continuously and
-   NOTHING is stored during normal behaviour. A leave episode keeps chunks
-   from the moment the student leaves until 3 s after they are back, then
-   assembles ONE webm per source. A behaviour episode keeps the chunks from
-   10 s before to 10 s after its trigger. Finished clips live in IndexedDB
-   next to the attempt; the attempt record keeps only blob references. */
-var CLIP_CHUNK_MS = 2000, CLIP_RING_MS = 32000;
-var clipRings = { camera: [], screen: [] };    /* {t (chunk end, ms), blob, gen} */
-var clipRecs = { camera: null, screen: null }; /* {rec, stream, gen} */
+/* ---------- Video evidence clips (MediaRecorder rolling segment buffer) ----------
+   Both live streams are recorded as short, SELF-CONTAINED segments (the
+   recorder is stopped and restarted every ~5 s, so every segment is a
+   complete video file with its own header). Segments sit in an in-memory
+   ring that holds only the last ~32 s; older segments are discarded
+   continuously and NOTHING is stored during normal behaviour. A leave
+   episode keeps the segments from the moment the student leaves until 3 s
+   after they are back. A behaviour episode keeps the segments from 10 s
+   before to 10 s after its trigger. A saved clip is the ordered list of
+   its segment files per source; the teacher player plays them back to
+   back as one clip. Finished segments live in IndexedDB next to the
+   attempt; the attempt record keeps only blob references.
+   Why segments, not one long recording sliced by timeslice chunks: only
+   the FIRST timeslice chunk of a MediaRecorder session carries the file
+   header, so any clip assembled from later chunks alone is a headerless
+   fragment that no player can open. That was the "video will not play"
+   bug: the header chunk aged out of the old 32 s chunk ring, so almost
+   every saved clip was unplayable. */
+var CLIP_SEG_MS = 5000, CLIP_RING_MS = 32000;
+var clipRings = { camera: [], screen: [] };    /* {t0 (seg start, ms), t1 (seg end, ms), blob} */
+var clipRecs = { camera: null, screen: null }; /* {rec, stream, startedAt} */
 var clipGen = 0, clipTimer = null, clipMime = "";
+var clipKeepFrom = Infinity;                   /* oldest ms protected from pruning while a finished episode is still being stored */
 var leaveEp = null;                            /* {startedMs, trigger, backSince} */
 function pickClipMime(){
   if(typeof MediaRecorder === "undefined") return "";
-  var opts = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  /* MP4 first: Safari records MP4 and every browser (Safari included) can
+     play H.264 MP4 in a <video> element, while Safari cannot play the
+     VP9 WebM that Chrome prefers. VP8 WebM is the next most compatible. */
+  var opts = ["video/mp4", "video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"];
   for(var i = 0; i < opts.length; i++){ try{ if(MediaRecorder.isTypeSupported(opts[i])) return opts[i]; }catch(e){} }
   return "";
 }
+function clipExt(mime){ return String(mime || "").indexOf("mp4") >= 0 ? "mp4" : "webm"; }
 function examCameraLive(){
   if(!camOn || !camStream) return false;
   var t = camStream.getVideoTracks && camStream.getVideoTracks()[0];
@@ -2986,10 +3005,20 @@ function isBackToNormal(){
   var overlayHidden = !ov || ov.hidden;
   return !!(overlayHidden && document.fullscreenElement && !document.hidden && (typeof screenLive !== "function" || screenLive()) && examCameraLive());
 }
+function clipProtectFrom(){
+  /* Oldest moment an open (or just-finished, still-storing) episode still
+     needs segments from. Segments that overlap a protected window are
+     never pruned, however long a leave lasts. */
+  var p = clipKeepFrom;
+  if(leaveEp) p = Math.min(p, leaveEp.startedMs - CLIP_SEG_MS);
+  if(typeof pendingBehaviourEp !== "undefined" && pendingBehaviourEp && pendingBehaviourEp._fromMs) p = Math.min(p, pendingBehaviourEp._fromMs - CLIP_SEG_MS);
+  return p;
+}
 function pruneClipRing(source){
   var cut = Date.now() - CLIP_RING_MS;
+  var protect = clipProtectFrom();
   var ring = clipRings[source];
-  while(ring.length && ring[0].t < cut) ring.shift();
+  while(ring.length && ring[0].t1 < cut && ring[0].t1 < protect) ring.shift();
 }
 function stopOneRecorder(source){
   var cur = clipRecs[source];
@@ -3004,44 +3033,76 @@ function startOneRecorder(source, stream){
   try{
     var rec = clipMime ? new MediaRecorder(stream, { mimeType: clipMime }) : new MediaRecorder(stream);
     var gen = ++clipGen;
+    var segStart = Date.now();
+    /* No timeslice: the one data event fires when this segment's recorder
+       is stopped (rotation, stream end, exam end), and its blob is a
+       complete, independently playable video file. */
     rec.ondataavailable = function(ev){
       if(ev.data && ev.data.size){
-        clipRings[source].push({ t: Date.now(), blob: ev.data, gen: gen });
+        clipRings[source].push({ t0: segStart, t1: Date.now(), blob: ev.data, gen: gen });
+        clipRings[source].sort(function(a, b){ return a.t0 - b.t0; });
         pruneClipRing(source);
       }
     };
-    rec.start(CLIP_CHUNK_MS);
-    clipRecs[source] = { rec: rec, stream: stream, gen: gen };
+    rec.start();
+    clipRecs[source] = { rec: rec, stream: stream, gen: gen, startedAt: segStart };
   }catch(e){ clipRecs[source] = null; }
+}
+function rotateOneRecorder(source, stream){
+  /* Stop the current segment (its file lands in the ring) and immediately
+     start the next one on the same stream. */
+  var cur = clipRecs[source];
+  if(cur && cur.rec && cur.rec.state !== "inactive"){ try{ cur.rec.stop(); }catch(e){} }
+  clipRecs[source] = null;
+  startOneRecorder(source, stream);
 }
 function ensureClipRecorders(){
   if(!examActive) return;
-  var camOk = clipRecs.camera && clipRecs.camera.stream === camStream && clipRecs.camera.rec.state === "recording";
-  if(!camOk && camStream) startOneRecorder("camera", camStream);
-  var scrOk = clipRecs.screen && clipRecs.screen.stream === screenStream && clipRecs.screen.rec.state === "recording";
-  if(!scrOk && screenStream) startOneRecorder("screen", screenStream);
+  [["camera", camStream], ["screen", screenStream]].forEach(function(cfg){
+    var source = cfg[0], stream = cfg[1];
+    if(!stream) return;
+    var cur = clipRecs[source];
+    var ok = cur && cur.stream === stream && cur.rec.state === "recording";
+    if(!ok) startOneRecorder(source, stream);
+    else if(Date.now() - cur.startedAt >= CLIP_SEG_MS) rotateOneRecorder(source, stream);
+  });
+}
+function clipSegments(source, fromMs, toMs){
+  return clipRings[source].filter(function(s){ return s.t1 > fromMs && s.t0 < toMs; })
+    .sort(function(a, b){ return a.t0 - b.t0; });
 }
 function assembleClipBlob(source, fromMs, toMs){
-  var chunks = clipRings[source].filter(function(c){ return c.t > fromMs - CLIP_CHUNK_MS && c.t <= toMs + CLIP_CHUNK_MS; });
-  if(!chunks.length) return null;
-  var byGen = {};
-  chunks.forEach(function(c){ byGen[c.gen] = (byGen[c.gen] || 0) + 1; });
-  var bestGen = null, bestN = -1;
-  Object.keys(byGen).forEach(function(g){ if(byGen[g] > bestN){ bestN = byGen[g]; bestGen = g; } });
-  var use = chunks.filter(function(c){ return String(c.gen) === String(bestGen); });
-  if(!use.length) return null;
-  var type = (use[0].blob && use[0].blob.type) || clipMime || "video/webm";
-  return new Blob(use.map(function(c){ return c.blob; }), { type: type });
+  /* Kept for older callers and test hooks: returns the first complete
+     segment overlapping the window (each segment is a whole file). */
+  var segs = clipSegments(source, fromMs, toMs);
+  return segs.length ? segs[0].blob : null;
+}
+function flushClipRecorders(){
+  /* Stop both recorders so the segment still being recorded lands in the
+     ring, wait for that delivery, then (while the exam loop is running)
+     start fresh segments. Without this, a clip saved at the moment an
+     episode ends would miss its last seconds, and a leave shorter than
+     one segment could save no video at all. */
+  stopOneRecorder("camera"); stopOneRecorder("screen");
+  return new Promise(function(res){ setTimeout(res, 350); }).then(function(){
+    if(examActive && clipTimer) ensureClipRecorders();
+  });
 }
 function storeClipBlobs(ep, fromMs, toMs){
   var jobs = [];
-  [["camera", "camBlobId", "camMime"], ["screen", "scrBlobId", "scrMime"]].forEach(function(cfg){
-    var blob = assembleClipBlob(cfg[0], fromMs, toMs);
-    if(blob && blob.size){
-      ep[cfg[2]] = blob.type || "video/webm";
+  [["camera", "camBlobId", "camMime", "camParts"], ["screen", "scrBlobId", "scrMime", "scrParts"]].forEach(function(cfg){
+    var segs = clipSegments(cfg[0], fromMs, toMs);
+    if(!segs.length) return;
+    var parts = [];
+    segs.forEach(function(s){
       var bid = newBlobId("clip");
-      jobs.push(idbPut(bid, blob).then(function(){ ep[cfg[1]] = bid; }).catch(function(){}));
-    }
+      var mime = (s.blob && s.blob.type) || clipMime || "video/webm";
+      parts.push({ blobId: bid, mime: mime });
+      jobs.push(idbPut(bid, s.blob).catch(function(){}));
+    });
+    ep[cfg[3]] = parts;
+    ep[cfg[1]] = parts[0].blobId;   /* first part, for older readers */
+    ep[cfg[2]] = parts[0].mime;
   });
   return Promise.all(jobs);
 }
@@ -3054,6 +3115,7 @@ function startLeaveEpisode(trigger){
 function finishLeaveEpisode(){
   if(!leaveEp || !currentAttempt){ leaveEp = null; return Promise.resolve(null); }
   var ep0 = leaveEp; leaveEp = null;
+  clipKeepFrom = Math.min(clipKeepFrom, ep0.startedMs - CLIP_SEG_MS);
   var endMs = Date.now();
   var clip = { id: "clip_" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
     kind: "leave", typeLabel: "Left the exam", trigger: ep0.trigger, reason: ep0.trigger,
@@ -3061,14 +3123,17 @@ function finishLeaveEpisode(){
     startedAt: new Date(ep0.startedMs).toISOString(), endedAt: new Date(endMs).toISOString(),
     durationMs: endMs - ep0.startedMs, timeLabel: nowTime(),
     question: (examActive ? currentQ + 1 : 0), verdict: "",
-    camBlobId: "", scrBlobId: "", camMime: "", scrMime: "", snap: "",
+    camBlobId: "", scrBlobId: "", camMime: "", scrMime: "", camParts: [], scrParts: [], snap: "",
     onDeviceOnly: false, hostUploaded: false, mergedCount: 1 };
   currentAttempt.clips = currentAttempt.clips || [];
   currentAttempt.clips.push(clip);
   logEvent(currentAttempt, "Leave clip saved", ep0.trigger + ". Away for " + Math.round(clip.durationMs / 1000) + " seconds. One camera clip and one screen clip were saved for this leave; everything else was discarded.");
   var evs = currentAttempt.events; if(evs && evs.length) evs[evs.length - 1].clipId = clip.id;
   persistAttempt(currentAttempt);
-  return storeClipBlobs(clip, ep0.startedMs, endMs).then(function(){
+  return flushClipRecorders().then(function(){
+    return storeClipBlobs(clip, ep0.startedMs, endMs);
+  }).then(function(){
+    clipKeepFrom = Infinity;
     try{ persistAttempt(currentAttempt); }catch(e){}
     return clip;
   });
@@ -3102,10 +3167,15 @@ function startEvidenceLoop(){
 function stopEvidenceLoop(){
   if(clipTimer){ clearInterval(clipTimer); clipTimer = null; }
   stopOneRecorder("camera"); stopOneRecorder("screen");
-  var jobs = [];
-  if(leaveEp) jobs.push(finishLeaveEpisode());
-  if(pendingBehaviourEp) jobs.push(finalizeBehaviourEp(true));
-  return Promise.all(jobs).then(function(){ clipRings = { camera: [], screen: [] }; });
+  /* Stopping a recorder delivers its final segment asynchronously. Wait
+     briefly so that last segment lands in the ring before any open
+     episode is finalised from it. */
+  return new Promise(function(res){ setTimeout(res, 450); }).then(function(){
+    var jobs = [];
+    if(leaveEp) jobs.push(finishLeaveEpisode());
+    if(pendingBehaviourEp) jobs.push(finalizeBehaviourEp(true));
+    return Promise.all(jobs);
+  }).then(function(){ clipRings = { camera: [], screen: [] }; });
 }
 function updateExamPills(){
   var cd = document.getElementById("examCamDot"), cs = document.getElementById("examCamStatus");
@@ -3917,15 +3987,62 @@ function makeClipCard(att, entry, attId){
     ((clip.mergedCount || 1) > 1 ? " · " + clip.mergedCount + " patterns merged into this one clip" : "") +
     (clip.hostUploaded ? " · On the teacher computer" : clip.onDeviceOnly ? " · On this device only (host upload did not go through)" : "");
   card.appendChild(meta);
-  [["camBlobId", "Camera clip"], ["scrBlobId", "Screen clip"]].forEach(function(cfg){
-    if(!clip[cfg[0]]) return;
-    var lab = document.createElement("p"); lab.className = "small muted"; lab.style.margin = "10px 0 0"; lab.textContent = cfg[1] + ":";
-    var vid = document.createElement("video"); vid.className = "ev-video"; vid.controls = true; vid.preload = "metadata";
-    vid.setAttribute("aria-label", cfg[1] + " for: " + (clip.reason || clip.trigger || ""));
-    blobObjectUrl(clip[cfg[0]]).then(function(u){ if(u) vid.src = u; else lab.textContent = cfg[1] + ": file not found on this device"; });
-    card.appendChild(lab); card.appendChild(vid);
+  [["camBlobId", "camParts", "Camera clip", "camera"], ["scrBlobId", "scrParts", "Screen clip", "screen"]].forEach(function(cfg){
+    /* Parts: clips are stored as a list of short, complete video files.
+       Older clips hold a single file under camBlobId / scrBlobId. */
+    var parts = [];
+    var legacy = !clip[cfg[1]];
+    if(clip[cfg[1]] && clip[cfg[1]].length) parts = clip[cfg[1]].filter(function(p){ return p && p.blobId; });
+    else if(clip[cfg[0]]) parts = [{ blobId: clip[cfg[0]], mime: cfg[0] === "camBlobId" ? clip.camMime : clip.scrMime }];
+    if(!parts.length) return;
+    var lab = document.createElement("p"); lab.className = "small muted"; lab.style.margin = "10px 0 0";
+    lab.textContent = cfg[2] + (parts.length > 1 ? " · part 1 of " + parts.length + " (plays through on its own)" : "") + ":";
+    var vid = document.createElement("video"); vid.className = "ev-video"; vid.controls = true; vid.preload = "metadata"; vid.playsInline = true;
+    vid.setAttribute("aria-label", cfg[2] + " for: " + (clip.reason || clip.trigger || ""));
+    var note = document.createElement("p"); note.className = "small"; note.style.margin = "6px 0 0"; note.style.display = "none";
+    var urls = new Array(parts.length).fill(null);
+    var cur = 0;
+    function loadPart(i, autoplay){
+      cur = i;
+      lab.textContent = cfg[2] + (parts.length > 1 ? " · part " + (i + 1) + " of " + parts.length + (i === 0 ? " (plays through on its own)" : "") : "") + ":";
+      note.style.display = "none";
+      var u = urls[i];
+      if(u){ vid.src = u; if(autoplay) vid.play().catch(function(){}); return; }
+      blobObjectUrl(parts[i].blobId).then(function(u2){
+        if(!u2){ note.textContent = cfg[2] + ": file not found on this device."; note.style.display = "block"; return; }
+        urls[i] = u2; vid.src = u2; if(autoplay) vid.play().catch(function(){});
+      });
+    }
+    vid.addEventListener("ended", function(){ if(cur < parts.length - 1) loadPart(cur + 1, true); });
+    vid.addEventListener("error", function(){
+      if(vid.error && cur === 0 && parts.length === 1){
+        note.textContent = "This clip would not play in this browser. Use Download below to save it and open it in a video player app.";
+      } else if(vid.error){
+        note.textContent = "Part " + (cur + 1) + " would not play in this browser. Use the Download links below to save the parts and open them in a video player app.";
+      }
+      if(vid.error) note.style.display = "block";
+    });
+    card.appendChild(lab); card.appendChild(vid); card.appendChild(note);
+    var drow = document.createElement("div"); drow.style.marginTop = "6px";
+    parts.forEach(function(p, i){
+      var a = document.createElement("a"); a.className = "small"; a.style.marginRight = "14px";
+      a.textContent = "Download " + cfg[3] + " clip" + (parts.length > 1 ? " part " + (i + 1) : "");
+      a.setAttribute("aria-label", "Download " + cfg[2] + (parts.length > 1 ? " part " + (i + 1) : ""));
+      blobObjectUrl(p.blobId).then(function(u){
+        if(u){ urls[i] = urls[i] || u; a.href = u; a.download = cfg[3] + "-clip" + (parts.length > 1 ? "-part-" + (i + 1) : "") + "." + clipExt(p.mime); }
+        else a.style.display = "none";
+      });
+      drow.appendChild(a);
+    });
+    card.appendChild(drow);
+    if(legacy){
+      var oldNote = document.createElement("p"); oldNote.className = "small muted"; oldNote.style.margin = "6px 0 0";
+      oldNote.textContent = "This clip was saved by the older recorder, which stored clips incompletely, so it may not play, and a clip stored that way cannot be repaired. Clips from exams taken after the fix are saved in the new format and play here.";
+      card.appendChild(oldNote);
+    }
+    loadPart(0, false);
   });
-  if(!clip.camBlobId && !clip.scrBlobId){
+  if(!clip.camBlobId && !clip.scrBlobId && !(clip.camParts && clip.camParts.length) && !(clip.scrParts && clip.scrParts.length)){
     var none = document.createElement("p"); none.className = "muted small"; none.style.margin = "8px 0 0";
     none.textContent = "No video file was captured for this episode (no live camera or screen frame was available at that moment). The reason and times above are the record.";
     card.appendChild(none);
@@ -5569,14 +5686,23 @@ function normalizeHostAttempt(rec, summary){
         var meta = [];
         try{ meta = JSON.parse(txt || "[]"); }catch(e){ meta = []; }
         (meta || []).forEach(function(cm){
+          function partsFor(files, single){
+            var names = (files && files.length) ? files : (single ? [single] : []);
+            return names.filter(function(n){ return fileMap[n]; }).map(function(n){
+              return { blobId: fileMap[n].blobId, mime: fileMap[n].mime || "" };
+            });
+          }
+          var camParts = partsFor(cm.camFiles, cm.camFile);
+          var scrParts = partsFor(cm.scrFiles, cm.scrFile);
           clipsArr.push({ id: cm.id || ("hostclip_" + clipsArr.length), kind: cm.kind || "leave",
             typeLabel: cm.typeLabel || "", trigger: cm.trigger || "", reason: cm.reason || "",
             strength: cm.strength || "", rank: typeof cm.rank === "number" ? cm.rank : 2,
             startedAt: cm.startedAt || "", endedAt: cm.endedAt || "", durationMs: cm.durationMs || 0,
             timeLabel: cm.timeLabel || "", question: cm.question || 0, verdict: cm.verdict || "",
-            camBlobId: (cm.camFile && fileMap[cm.camFile]) ? fileMap[cm.camFile].blobId : "",
-            scrBlobId: (cm.scrFile && fileMap[cm.scrFile]) ? fileMap[cm.scrFile].blobId : "",
-            camMime: "video/webm", scrMime: "video/webm", snap: "",
+            camBlobId: camParts.length ? camParts[0].blobId : "",
+            scrBlobId: scrParts.length ? scrParts[0].blobId : "",
+            camParts: camParts, scrParts: scrParts,
+            camMime: camParts.length ? camParts[0].mime : "", scrMime: scrParts.length ? scrParts[0].mime : "", snap: "",
             onDeviceOnly: false, hostUploaded: true, mergedCount: cm.mergedCount || 1 });
         });
       }).catch(function(){}));
@@ -5838,14 +5964,19 @@ function hostCollectSubmitPayload(status){
   var files = [];
   (currentAttempt.clips || []).forEach(function(clip, ci){
     var base = "evidence-" + (clip.kind === "behaviour" ? "behaviour" : "leave") + "-" + String(ci + 1).padStart(3, "0");
-    clip._hostCam = ""; clip._hostScr = "";
-    [["camBlobId", "camera", "_hostCam"], ["scrBlobId", "screen", "_hostScr"]].forEach(function(cfg){
-      var bid = clip[cfg[0]]; if(!bid) return;
-      var fname = base + "-" + cfg[1] + ".webm";
-      clip[cfg[2]] = fname;
-      jobs.push(idbGet(bid).then(function(b){ return b ? blobToDataUrl(b) : ""; }).then(function(d){
-        if(d) files.push({ name: fname, dataUrl: d });
-      }).catch(function(){}));
+    clip._hostCam = ""; clip._hostScr = ""; clip._hostCamFiles = []; clip._hostScrFiles = [];
+    [["camBlobId", "camParts", "camMime", "camera", "_hostCam", "_hostCamFiles"], ["scrBlobId", "scrParts", "scrMime", "screen", "_hostScr", "_hostScrFiles"]].forEach(function(cfg){
+      var parts = [];
+      if(clip[cfg[1]] && clip[cfg[1]].length) parts = clip[cfg[1]].filter(function(p){ return p && p.blobId; });
+      else if(clip[cfg[0]]) parts = [{ blobId: clip[cfg[0]], mime: clip[cfg[2]] }];
+      parts.forEach(function(p, pi){
+        var fname = base + "-" + cfg[3] + (parts.length > 1 ? "-part-" + (pi + 1) : "") + "." + clipExt(p.mime || clip[cfg[2]]);
+        clip[cfg[5]].push(fname);
+        if(pi === 0) clip[cfg[4]] = fname;
+        jobs.push(idbGet(p.blobId).then(function(b){ return b ? blobToDataUrl(b) : ""; }).then(function(d){
+          if(d) files.push({ name: fname, dataUrl: d });
+        }).catch(function(){}));
+      });
     });
   });
   var seenFiles = {};
@@ -5866,14 +5997,15 @@ function hostCollectSubmitPayload(status){
         startedAt: clip.startedAt, endedAt: clip.endedAt, durationMs: clip.durationMs,
         timeLabel: clip.timeLabel, question: clip.question, verdict: clip.verdict || "",
         mergedCount: clip.mergedCount || 1,
-        camFile: clip._hostCam || "", scrFile: clip._hostScr || "" };
+        camFile: clip._hostCam || "", scrFile: clip._hostScr || "",
+        camFiles: clip._hostCamFiles || [], scrFiles: clip._hostScrFiles || [] };
     });
     if(clipsMeta.length){
       var metaJson = JSON.stringify(clipsMeta);
       var metaUrl = "data:application/json;base64," + btoa(unescape(encodeURIComponent(metaJson)));
       files.push({ name: "evidence-clips.json", dataUrl: metaUrl });
     }
-    (currentAttempt.clips || []).forEach(function(clip){ delete clip._hostCam; delete clip._hostScr; });
+    (currentAttempt.clips || []).forEach(function(clip){ delete clip._hostCam; delete clip._hostScr; delete clip._hostCamFiles; delete clip._hostScrFiles; });
     return {
       token: hostSession.token,
       status: status === "Quit" ? "quit" : "finished",
