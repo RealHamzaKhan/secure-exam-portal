@@ -399,9 +399,28 @@
   .ev-video{width:100%;max-height:320px;background:#111;border-radius:9px;display:block;margin-top:8px}
   .ev-snap{max-width:340px;width:100%;border-radius:9px;display:block;margin-top:8px;border:1px solid var(--line)}
   .ev-reason{font-weight:650;font-size:15px;color:var(--ink-strong);margin-top:4px;line-height:1.5}
+
+  /* ============ Student-only link mode ============ */
+  html.student-only [data-nav="teacher"]{display:none !important}
+  html.student-only #teacherEntryCard{display:none !important}
+  html.student-only #teacherEntryHome{display:none !important}
   </style>
 </head>
 <body>
+<script>
+/* Student-only link: ?student=1, ?view=student, or window.__STUDENT_ONLY
+   injected by the host /student route. Hides every teacher entry point for
+   this page load (CSS above) and boots straight to the student join screen. */
+try{
+  var _sq = new URLSearchParams(window.location.search);
+  if(window.__STUDENT_ONLY === true || _sq.get("student") === "1" || _sq.get("view") === "student"){
+    window.__SEP_STUDENT_ONLY__ = true;
+    document.documentElement.classList.add("student-only");
+  }
+  var _qc = _sq.get("code");
+  if(_qc) window.__SEP_PRESET_CODE__ = String(_qc).trim().toUpperCase();
+}catch(e){}
+</script>
 
   <aside class="sidebar">
     <div class="ws">
@@ -447,7 +466,7 @@
         <p>Full system demo <span class="code-chip">FULLTEST</span> · uploaded PDF paper, dataset and image materials, every question type, workspace blocks</p>
         <button class="btn linklike" data-nav="join">Open student entry <span aria-hidden="true">&rarr;</span></button>
       </div>
-      <div class="entry">
+      <div class="entry" id="teacherEntryCard">
         <div class="entry-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
         <p class="seclabel" style="margin:0 0 4px">For the teacher</p>
         <h2>Review attempts</h2>
@@ -561,9 +580,9 @@
         <input type="text" id="stuName" autocomplete="name" required placeholder="e.g. Ali Ahmad" />
         <label class="f" for="stuRoll">Roll number</label>
         <input type="text" id="stuRoll" required placeholder="e.g. 23P-0123" />
-        <label class="f" for="stuCode">Exam code</label>
+        <label class="f" for="stuCode" id="stuCodeLabel">Exam code</label>
         <input type="text" id="stuCode" required value="DEMO01" style="text-transform:uppercase;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;letter-spacing:.08em" />
-        <p class="hint">Your teacher gives you the code for your assessment. The demo exam code is DEMO01.</p>
+        <p class="hint" id="stuCodeHint">Your teacher gives you the code for your assessment. The demo exam code is DEMO01.</p>
         <div class="msg err" id="joinError" style="display:none"></div>
         <button class="btn primary" type="submit" style="margin-top:18px;width:100%">Continue to system check</button>
       </form>
@@ -653,6 +672,7 @@
         </div>
       </div>
 
+      <p id="extraTimeNote" class="msg good" hidden style="margin:12px 0 0"></p>
       <div class="paper-head">
         <h1 style="font-size:24px;margin:0 0 6px" id="paperTitle">Your exam paper</h1>
         <p class="muted" id="paperMeta" style="margin:0"></p>
@@ -844,8 +864,9 @@
     <div class="narrow" style="max-width:420px">
       <h1>Teacher login</h1>
       <p id="hostLineLogin" class="msg good" hidden>Host mode: connected to the teacher computer</p>
-      <p class="lede">For this test version the PIN is printed here on purpose, so you can test fast.</p>
-      <p>Test PIN: <span class="code-chip">1234</span> <span class="pill warn">Test only</span></p>
+      <p class="lede" id="pinLede">For this test version the PIN is printed here on purpose, so you can test fast.</p>
+      <p id="localPinHint">Test PIN: <span class="code-chip">1234</span> <span class="pill warn">Test only</span></p>
+      <p class="hint" id="hostPinHint" hidden>Use the PIN the host was started with (the TEACHER_PIN on the teacher computer). The host itself checks the PIN: a PIN the host does not accept will not open this side.</p>
       <form id="pinForm">
         <label class="f" for="pinInput">Enter PIN</label>
         <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" required />
@@ -866,6 +887,7 @@
       <div class="dash-actions">
         <button class="btn primary" id="csvBtn" type="button">Download results CSV</button>
         <button class="btn" id="clearBtn" type="button">Clear all attempts</button>
+        <button class="btn" id="lockTeacherBtn" type="button">Lock teacher side</button>
       </div>
     </div>
     <div class="statrow">
@@ -890,6 +912,18 @@
         </div>
         <p class="inline-note" id="hostClassMsg" style="display:none"></p>
         <div id="hostClassList" style="margin-top:10px"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3 style="margin:0 0 6px">Student link</h3>
+        <p class="small muted" style="margin:0 0 10px;line-height:1.55">Share this link with students. It never shows the teacher side.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <label for="studentLinkSel" style="font-weight:600;font-size:14px">Assessment</label>
+          <select id="studentLinkSel" style="width:auto;min-width:200px;padding:8px 10px"></select>
+          <button class="btn primary" id="copyStudentLinkBtn" type="button">Copy student link</button>
+          <span class="small" id="copyStudentLinkMsg" style="font-weight:600"></span>
+        </div>
+        <p class="hint" style="margin:8px 0 0">Pick an assessment and the link opens the student entry with that exam code already filled in. Pick "No assessment picked" for a plain student link.</p>
       </div>
 
       <div class="card" style="margin-top:16px">
@@ -974,6 +1008,34 @@
       <span><strong>Allow reference materials.</strong> On means students can open the attached materials during the assessment. Off hides them from students.</span>
     </label>
 
+    <h2 style="margin-top:26px">Timing</h2>
+    <p class="small muted" style="max-width:66ch">Pick one. <strong>Fixed time</strong> gives every student the minutes set above, counted from when that student starts. <strong>Deadline</strong> ends the exam for everyone at one date and time: a student who joins late only gets the time that is left, and nobody can join after the deadline.</p>
+    <label class="checkline" for="bTimingFixed">
+      <input type="radio" name="bTimingMode" id="bTimingFixed" checked />
+      <span><strong>Fixed time (minutes).</strong> Uses the Total time (minutes) set at the top of this page.</span>
+    </label>
+    <label class="checkline" for="bTimingDeadline">
+      <input type="radio" name="bTimingMode" id="bTimingDeadline" />
+      <span><strong>Deadline (date and time).</strong> At the deadline the exam finishes for everyone, exactly like the timer reaching zero.</span>
+    </label>
+    <div id="bDeadlineWrap" hidden>
+      <label class="f" for="bDeadline">Deadline (date and time)</label>
+      <input type="datetime-local" id="bDeadline" style="max-width:300px" />
+      <p class="hint">Example: pick today and 3:00 PM, and at 3:00 PM the exam is finished for everyone.</p>
+    </div>
+
+    <h2 style="margin-top:26px">Who can join</h2>
+    <p class="small muted" style="max-width:66ch">List the roll numbers allowed to join this exam. Only those students can enter. You can type or paste them, or load a CSV file: the portal finds the roll number column by itself, whatever the file layout is.</p>
+    <label class="f" for="bRoster">Roll numbers allowed (one per line, or comma separated)</label>
+    <textarea id="bRoster" rows="6" placeholder="e.g.&#10;23P-0123&#10;23P-0124" style="font-family:'JetBrains Mono',monospace;font-size:13.5px"></textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+      <label class="btn" for="bRosterCsv">Load roll numbers from a CSV file</label>
+      <input type="file" id="bRosterCsv" accept=".csv,.txt,text/csv,text/plain" hidden />
+      <span class="hint" id="bRosterMsg" style="margin:0"></span>
+    </div>
+    <p class="hint" id="bRosterPreview" style="margin-top:8px"></p>
+    <p class="hint">Leave the list empty to let everyone join with the code (how it works today).</p>
+
     <h2 style="margin-top:26px">Paper file (optional)</h2>
     <p class="small muted" style="max-width:66ch">Upload the paper itself as a PDF, a Word DOCX, a plain text TXT, or an image. Any format is accepted and stored. Students read it inside the page, with zoom, at the top of their paper. There is no download button for it. An old Word .doc cannot be shown in a browser page, so use PDF, DOCX, TXT or an image. You can then add built questions below it, or mix both ways: paper file plus built questions.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1037,6 +1099,12 @@
     <button class="btn linklike" id="backDashBtn" type="button"><span aria-hidden="true">&larr;</span> Back to dashboard</button>
     <h1 id="attTitle" style="margin-top:10px">Attempt</h1>
     <p class="lede" id="attMeta"></p>
+    <div id="attExtendRow" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:2px 0 6px">
+      <span class="small" style="font-weight:600;color:var(--ink-strong)">Extra time for this student:</span>
+      <button class="btn small" id="attExt10" type="button">+10 min</button>
+      <button class="btn small" id="attExt30" type="button">+30 min</button>
+      <span class="small muted" id="attExtInfo"></span>
+    </div>
     <div class="statrow" style="margin-top:0">
       <div class="stat"><b id="attScore">0</b><span>Total score</span></div>
       <div class="stat"><b id="attIntegrity">100</b><span>Integrity score</span></div>
@@ -1882,6 +1950,16 @@ document.getElementById("joinForm").addEventListener("submit", function(ev){
     err.textContent = "That code is not right. Check the code your teacher gave you. The demo code is DEMO01.";
     err.style.display = "block"; return;
   }
+  /* Roster: when this exam has an allowed roll list, only those rolls join. */
+  if(typeof rosterAllows === "function" && !rosterAllows(found.roster, roll)){
+    err.textContent = "Your roll number is not on the list for this exam. Check your roll number, or ask your teacher.";
+    err.style.display = "block"; return;
+  }
+  /* Deadline: nobody joins after the deadline. */
+  if(found.timingMode === "deadline" && found.deadline && Date.now() > new Date(found.deadline).getTime()){
+    err.textContent = "This exam's deadline has passed.";
+    err.style.display = "block"; return;
+  }
   setActiveExam(found);
   var sameRoll = loadAttempts().filter(function(a){
     return a.code === code && String(a.roll).trim().toLowerCase() === roll.toLowerCase();
@@ -2621,7 +2699,11 @@ function buildPaper(){
   document.getElementById("examTitleHeader").textContent = EXAM.title;
   document.getElementById("examWho").textContent = currentAttempt.name + " · Roll " + currentAttempt.roll;
   document.getElementById("paperMeta").textContent =
-    (EXAM.kind || "Exam") + (EXAM.questions.length ? " · " + EXAM.questions.length + " questions" : " · Uploaded paper, no built questions") + " · Total marks: " + TOTAL_MARKS + " · Total time: " + examDurationMin + " minutes · Answer in any order. Everything saves as you type.";
+    (EXAM.kind || "Exam") + (EXAM.questions.length ? " · " + EXAM.questions.length + " questions" : " · Uploaded paper, no built questions") + " · Total marks: " + TOTAL_MARKS +
+    ((EXAM.timingMode === "deadline" && EXAM.deadline)
+      ? " · This exam ends for everyone at the deadline: " + fmtDate(EXAM.deadline) + " · Time left: " + examDurationMin + " minutes"
+      : " · Total time: " + examDurationMin + " minutes") +
+    " · Answer in any order. Everything saves as you type.";
   renderPaperTopInto(document.getElementById("paperTop"), EXAM);
   var host = document.getElementById("paperQuestions");
   host.innerHTML = "";
@@ -3543,6 +3625,7 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
       examTitle: EXAM.title, startedAt: new Date().toISOString(), finishedAt: "",
       status: "In progress", answers: [], events: [], flags: pendingFlags.slice(), evidence: [], clips: [],
       teacherMarks: {}, codePassed: 0, codeTotal: 0, durationMin: examDurationMin, quitAt: "",
+      extraMinutes: 0, timingMode: EXAM.timingMode || "fixed", deadline: EXAM.deadline || "",
       screenShared: (typeof screenLive === "function" ? screenLive() : false),
       screenSurface: (typeof screenSurface !== "undefined" ? screenSurface : null),
       screenUnverified: (typeof screenUnverified !== "undefined" ? !!screenUnverified : false)
@@ -3561,11 +3644,21 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
   if(typeof setScreenUI === "function") setScreenUI(screenUnverified ? "on-unverified" : "on");
   showView("exam");
   var startedMs = new Date(currentAttempt.startedAt).getTime();
-  /* Timer integrity: the deadline is always the stored start time plus the
-     total minutes, computed from the wall clock. Refreshing, reopening or
-     resuming can never add time. If the time is already over on resume, the
-     first timer tick submits the exam as it is. */
-  examEndsAt = startedMs + examDurationMin * 60000;
+  /* Timer integrity: the end is always computed from the wall clock.
+     Fixed mode: stored start time plus the total minutes. Deadline mode:
+     the assessment deadline itself, so a late joiner only gets the time
+     left, and the exam ends for everyone at the deadline. Teacher-added
+     extra minutes (stored on the attempt) extend either end. Refreshing,
+     reopening or resuming can never add time by itself. If the time is
+     already over on resume, the first timer tick submits as it is. */
+  examEndsAt = computeExamEndMs({ startedMs: startedMs, durationMin: examDurationMin,
+    timingMode: EXAM.timingMode || currentAttempt.timingMode || "fixed",
+    deadline: EXAM.deadline || currentAttempt.deadline || "",
+    extraMinutes: currentAttempt.extraMinutes || 0 });
+  if((EXAM.timingMode || currentAttempt.timingMode) === "deadline"){
+    examDurationMin = Math.max(0, Math.ceil((examEndsAt - startedMs) / 60000));
+    currentAttempt.durationMin = examDurationMin;
+  }
   hideLeaveOverlay();
   var fc = document.getElementById("finishConfirm"); if(fc) fc.hidden = true;
   try{ history.pushState({ examLock: true }, ""); }catch(e){}
@@ -4075,12 +4168,32 @@ var teacherAuthed = false, openAttemptId = null;
 document.getElementById("pinForm").addEventListener("submit", function(ev){
   ev.preventDefault();
   var pin = document.getElementById("pinInput").value.trim();
+  var errEl = document.getElementById("pinError");
+  function fail(msg){ errEl.textContent = msg; errEl.style.display = "block"; }
+  /* Host mode: the PIN is verified against the host itself (a PIN-checked
+     endpoint). A locally guessed PIN is never enough when a host answers,
+     so a TEACHER_PIN set on the host is the only PIN that opens this side. */
+  if(typeof hostMode !== "undefined" && hostMode && typeof hostVerifyPin === "function"){
+    errEl.style.display = "none";
+    hostVerifyPin(pin).then(function(ok){
+      if(ok){
+        teacherPinValue = pin;
+        teacherAuthed = true;
+        errEl.style.display = "none";
+        renderDashboard(); showView("teacher");
+      } else {
+        fail("That PIN was not accepted by the host. Check the PIN the host was started with.");
+      }
+    });
+    return;
+  }
+  /* Local mode (no host, e.g. GitHub Pages): the local test PIN applies. */
   if(pin === "1234"){
     teacherAuthed = true;
-    document.getElementById("pinError").style.display = "none";
+    errEl.style.display = "none";
     renderDashboard(); showView("teacher");
   } else {
-    document.getElementById("pinError").style.display = "block";
+    fail("Wrong PIN. Try again.");
   }
 });
 function leftScreenCount(att){
@@ -5088,7 +5201,8 @@ function freshQuestion(type){
 }
 function freshAssessment(){
   return { id: newBlobId("as"), kind: "Exam", title: "", code: "", totalMinutes: 60, manualTotalMarks: "", instructions: "",
-    allowMaterials: true, materials: [], paperFile: null, questions: [freshQuestion("mcq")] };
+    allowMaterials: true, materials: [], paperFile: null, questions: [freshQuestion("mcq")],
+    roster: [], timingMode: "fixed", deadline: "" };
 }
 function builderTotalMarks(){ return (builderDraft.questions || []).reduce(function(s, q){ return s + (parseFloat(q.marks) || 0); }, 0); }
 function syncBuilderHead(){
@@ -5100,6 +5214,12 @@ function syncBuilderHead(){
   builderDraft.totalMinutes = (mins >= 1 && mins <= 600) ? mins : 60;
   builderDraft.instructions = document.getElementById("bInstructions").value;
   builderDraft.allowMaterials = document.getElementById("bAllowMat").checked;
+  var bTd = document.getElementById("bTimingDeadline");
+  builderDraft.timingMode = (bTd && bTd.checked) ? "deadline" : "fixed";
+  var bDl = document.getElementById("bDeadline");
+  builderDraft.deadline = bDl ? (bDl.value || "") : "";
+  var bRo = document.getElementById("bRoster");
+  builderDraft.roster = (bRo && typeof parseRosterText === "function") ? parseRosterText(bRo.value) : (builderDraft.roster || []);
   var mtm = parseFloat(document.getElementById("bTotalMarksManual").value);
   builderDraft.manualTotalMarks = (mtm > 0) ? mtm : "";
 }
@@ -5113,6 +5233,12 @@ function openBuilder(def){
   document.getElementById("bTotalMarksManual").value = builderDraft.manualTotalMarks || "";
   document.getElementById("bInstructions").value = builderDraft.instructions || "";
   document.getElementById("bAllowMat").checked = builderDraft.allowMaterials !== false;
+  var oTd = document.getElementById("bTimingDeadline"), oTf = document.getElementById("bTimingFixed");
+  if(oTd && oTf){ var isDl = builderDraft.timingMode === "deadline"; oTd.checked = isDl; oTf.checked = !isDl; }
+  var oDw = document.getElementById("bDeadlineWrap"); if(oDw) oDw.hidden = builderDraft.timingMode !== "deadline";
+  var oDl = document.getElementById("bDeadline"); if(oDl) oDl.value = builderDraft.deadline || "";
+  var oRo = document.getElementById("bRoster"); if(oRo) oRo.value = (builderDraft.roster || []).join("\n");
+  if(typeof updateRosterPreview === "function") updateRosterPreview("");
   document.getElementById("bError").style.display = "none";
   document.getElementById("bSaveMsg").textContent = "";
   renderBuilderPaperInfo(); renderBuilderMaterials(); renderBuilderQuestions();
@@ -5338,6 +5464,7 @@ function saveBuilder(){
   function fail(msg){ err.textContent = msg; err.style.display = "block"; err.scrollIntoView({ block: "center" }); }
   if(!builderDraft.title) return fail("Give the assessment a title first.");
   if(!builderDraft.code) return fail("Give the assessment a code. Students type this code to join.");
+  if(builderDraft.timingMode === "deadline" && !builderDraft.deadline) return fail("You picked Deadline timing. Pick the deadline date and time, or choose Fixed time.");
   var clash = getAllAssessments().find(function(a){ return a.id !== builderDraft.id && String(a.code || "").toUpperCase() === builderDraft.code; });
   if(clash) return fail("The code " + builderDraft.code + " is already used by \"" + (clash.title || clash.code) + "\". Pick a different code.");
   if(!(builderDraft.questions || []).length && !builderDraft.paperFile) return fail("Add at least one question, or upload a paper file.");
@@ -5357,7 +5484,11 @@ function renderPreview(def){
   document.getElementById("previewHead").innerHTML =
     "<h1 style='font-size:24px;margin:0 0 6px'>" + esc(d.title || "(no title)") + "</h1>" +
     "<p class='muted' style='margin:0'>" + esc(d.kind || "Exam") + " · " + (d.questions || []).length + " questions · Total marks: " + total +
-    " · Total time: " + (d.totalMinutes || "-") + " minutes · Code: <span class='code-chip'>" + esc(d.code || "") + "</span></p>" +
+    (d.timingMode === "deadline" && d.deadline
+      ? " · Deadline: " + esc(fmtDate(d.deadline)) + " (the exam ends for everyone then)"
+      : " · Total time: " + (d.totalMinutes || "-") + " minutes") +
+    ((d.roster || []).length ? " · Only the " + d.roster.length + " roll number(s) on the list can join" : "") +
+    " · Code: <span class='code-chip'>" + esc(d.code || "") + "</span></p>" +
     "<p class='small muted' style='margin:8px 0 0'>You can attempt the questions in any order. Everything saves as you type.</p>";
   renderPaperTopInto(document.getElementById("previewTop"), d);
   var host = document.getElementById("previewQuestions"); host.innerHTML = "";
@@ -5419,6 +5550,8 @@ function renderAssessments(){
     left.innerHTML = '<div class="who">' + esc(def.title || "(no title)") + ' <span class="pill">' + esc(def.kind || "Exam") + "</span>" +
       (def.builtin ? ' <span class="pill good">Built in demo</span>' : "") + "</div>" +
       '<div class="meta">Code <strong>' + esc(def.code) + "</strong> · " + (def.questions || []).length + " question(s) · " + total + " marks" +
+      (def.timingMode === "deadline" && def.deadline ? " · Deadline " + esc(fmtDate(def.deadline)) : " · " + (def.totalMinutes || "-") + " minutes") +
+      ((def.roster || []).length ? " · " + def.roster.length + " roll number(s) allowed" : " · open to everyone with the code") +
       (def.materials && def.materials.length ? " · " + def.materials.length + " material file(s)" : "") +
       (def.paperFile ? " · paper file attached" : "") + "</div>";
     var btns = document.createElement("div"); btns.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
@@ -5613,6 +5746,9 @@ function detectHost(){
       hostMode = true;
       var h1 = document.getElementById("hostLineHome"); if(h1) h1.hidden = false;
       var h2 = document.getElementById("hostLineLogin"); if(h2) h2.hidden = false;
+      var lp = document.getElementById("localPinHint"); if(lp) lp.hidden = true;
+      var hp = document.getElementById("hostPinHint"); if(hp) hp.hidden = false;
+      var pl = document.getElementById("pinLede"); if(pl) pl.textContent = "Enter the PIN for the teacher host. The host checks it: only the PIN the host was started with opens this side.";
       retryPendingHostSubmit();
       if(teacherAuthed && typeof renderDashboard === "function") renderDashboard();
       return true;
@@ -5750,7 +5886,11 @@ if(pubBtn) pubBtn.addEventListener("click", function(){
         title: builderDraft.title, type: builderDraft.kind || "Exam",
         minutes: builderDraft.totalMinutes || 60, totalMarks: total, mode: mode,
         questions: JSON.parse(JSON.stringify(builderDraft.questions || [])),
-        materials: materials, paperFile: paperFile
+        materials: materials, paperFile: paperFile,
+        roster: (typeof parseRosterText === "function" && document.getElementById("bRoster"))
+          ? parseRosterText(document.getElementById("bRoster").value) : (builderDraft.roster || []),
+        timingMode: builderDraft.timingMode || "fixed",
+        deadline: builderDraft.deadline || ""
       };
       return hostFetch("/api/assessments", { method:"POST", headers: hostPinHeaders({ "Content-Type":"application/json" }), body: JSON.stringify(payload) }, 20000)
         .then(function(r){ if(!r.ok) throw new Error("publish " + r.status); return r.json(); })
@@ -6050,6 +6190,7 @@ function normalizeHostAttempt(rec, summary){
         startedAt: rec.startedAt || rec.createdAt || "", finishedAt: rec.finishedAt || "",
         status: hostSummaryStatus(rec), answers: answers, events: events, flags: flags, evidence: strips, clips: clipsArr,
         workspace: { v: 2, blocks: blocks }, teacherMarks: rec.teacherMarks || {},
+        extraMinutes: (typeof rec.extraMinutes === "number") ? rec.extraMinutes : 0,
         codePassed: rec.codePassed || 0, codeTotal: rec.codeTotal || 0, durationMin: rec.durationMin || 0, quitAt: rec.quitAt || ""
       };
     });
@@ -6110,7 +6251,10 @@ function hostBuildLocalDef(raw){
       totalMinutes: raw.minutes || raw.totalMinutes || 30,
       manualTotalMarks: questions.length ? "" : (raw.totalMarks || ""),
       instructions: raw.instructions || "", allowMaterials: raw.allowMaterials !== false,
-      materials: materials, paperFile: paperMeta, questions: questions
+      materials: materials, paperFile: paperMeta, questions: questions,
+      roster: Array.isArray(raw.roster) ? raw.roster : [],
+      timingMode: raw.timingMode || (raw.deadline ? "deadline" : "fixed"),
+      deadline: raw.deadline || ""
     };
   });
 }
@@ -6134,6 +6278,17 @@ document.addEventListener("submit", function(ev){
       return;
     }
     return hostBuildLocalDef(res.raw).then(function(def){
+      /* Roster + deadline, checked on the student def the host sent. The
+         host enforces both again when the attempt starts; its refusal
+         message is shown word for word at that step. */
+      if(typeof rosterAllows === "function" && !rosterAllows(def.roster, roll)){
+        fail("Your roll number is not on the list for this exam. Check your roll number, or ask your teacher.");
+        return;
+      }
+      if(def.timingMode === "deadline" && def.deadline && Date.now() > new Date(def.deadline).getTime()){
+        fail("This exam's deadline has passed.");
+        return;
+      }
       var sameRoll = loadAttempts().filter(function(a){
         return a.code === code && String(a.roll).trim().toLowerCase() === roll.toLowerCase();
       });
@@ -6180,10 +6335,17 @@ document.addEventListener("click", function(ev){
   hostFetch("/api/attempts", { method:"POST", headers:{ "Content-Type":"application/json" },
     body: JSON.stringify({ code: pendingStudent.code, name: pendingStudent.name, roll: pendingStudent.roll }) }, 10000)
     .then(function(r){
-      if(r.status === 409){ say("This roll number already has an exam running. If that is you on another device, finish there first."); return null; }
-      if(r.status === 403){ say("This roll number has already submitted this exam. It cannot be joined again."); return null; }
-      if(!r.ok){ say("Could not reach the teacher computer. Check the link or Wi-Fi and try again."); return null; }
-      return r.json();
+      return r.json().catch(function(){ return null; }).then(function(j){
+        if(r.ok) return j;
+        /* Surface the host's own refusal message word for word when it
+           sends one (roster refusal, deadline passed, duplicate roll). */
+        var hostMsg = j && (j.message || j.error);
+        if(hostMsg){ say(String(hostMsg)); return null; }
+        if(r.status === 409){ say("This roll number already has an exam running. If that is you on another device, finish there first."); return null; }
+        if(r.status === 403){ say("This roll number has already submitted this exam. It cannot be joined again."); return null; }
+        say("Could not reach the teacher computer. Check the link or Wi-Fi and try again.");
+        return null;
+      });
     })
     .then(function(j){
       if(!j) return;
@@ -6360,6 +6522,727 @@ if(window.__SEP_TEST__){
 }
 window.__SEP_HOST__ = { isOn: function(){ return hostMode; }, detect: detectHost };
 </script>
+<script>
+"use strict";
+/* ================= V19: PIN verify, student-only link, roster, timing,
+   extra time, submissions ZIP =================
+   Pure helpers between the V19-PURE markers are also exercised by the
+   build-time Node checks. Everything else wires the page UI. */
+
+/* === V19-PURE-START === */
+function normalizeRoll(v){
+  return String(v == null ? "" : v).replace(/\s+/g, "").toUpperCase();
+}
+function parseRosterText(text){
+  var seen = {}, out = [];
+  String(text == null ? "" : text).split(/[\n,;]+/).forEach(function(part){
+    var r = normalizeRoll(part);
+    if(r && !seen[r]){ seen[r] = 1; out.push(r); }
+  });
+  return out;
+}
+function rosterAllows(roster, roll){
+  var list = Array.isArray(roster) ? roster.map(normalizeRoll).filter(Boolean) : [];
+  if(!list.length) return true; /* empty roster = open to everyone */
+  return list.indexOf(normalizeRoll(roll)) >= 0;
+}
+/* Minimal CSV parser: quotes, escaped quotes, commas and newlines inside
+   quoted fields, LF or CRLF rows. Returns an array of rows of strings. */
+function parseCsvRows(text){
+  var rows = [], row = [], field = "", inQ = false, i, c;
+  var s = String(text == null ? "" : text);
+  if(s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
+  for(i = 0; i < s.length; i++){
+    c = s[i];
+    if(inQ){
+      if(c === '"'){ if(s[i + 1] === '"'){ field += '"'; i++; } else inQ = false; }
+      else field += c;
+    } else if(c === '"'){ inQ = true; }
+    else if(c === ","){ row.push(field); field = ""; }
+    else if(c === "\n"){ row.push(field); field = ""; rows.push(row); row = []; }
+    else if(c === "\r"){ /* handled by the \n branch or end of input */ }
+    else field += c;
+  }
+  row.push(field); rows.push(row);
+  return rows.filter(function(r){ return r.some(function(x){ return String(x).trim() !== ""; }); });
+}
+var ROSTER_HEADERS = ["roll","rollno","rollnumber","reg","regno","registration","registrationno","registrationnumber","id","studentid","seat","seatno","seatnumber"];
+function normHeaderCell(v){
+  return String(v == null ? "" : v).toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+function looksLikeRoll(v){
+  var s = normalizeRoll(v);
+  if(s.length < 3 || s.length > 24) return false;
+  if(!/^[A-Z0-9][A-Z0-9\-]*$/.test(s)) return false;
+  if(!/\d/.test(s)) return false;
+  return true;
+}
+function columnRollScore(rows, col, skipFirst){
+  var total = 0, like = 0, letterDigit = 0, seen = {}, dup = 0;
+  for(var i = skipFirst ? 1 : 0; i < rows.length; i++){
+    var v = rows[i][col]; if(v == null || String(v).trim() === "") continue;
+    total++;
+    var n = normalizeRoll(v);
+    if(seen[n]) dup++; seen[n] = 1;
+    if(looksLikeRoll(v)){ like++; if(/[A-Z]/.test(n) && /\d/.test(n)) letterDigit++; }
+  }
+  if(!total) return -1;
+  return (like / total) * 2 + (letterDigit / total) + (dup ? -0.5 : 0);
+}
+/* Detect the roster from ANY csv layout. Returns {rolls, column, how}. */
+function rosterFromCsvText(text){
+  var rows = parseCsvRows(text);
+  if(!rows.length) return { rolls: [], column: -1, how: "empty" };
+  var ncols = 0;
+  rows.forEach(function(r){ ncols = Math.max(ncols, r.length); });
+  function collect(col, skipFirst){
+    var seen = {}, out = [];
+    for(var i = skipFirst ? 1 : 0; i < rows.length; i++){
+      var r = normalizeRoll(rows[i][col]);
+      if(r && !seen[r]){ seen[r] = 1; out.push(r); }
+    }
+    return out;
+  }
+  if(ncols === 1){
+    var firstIsHeader = ROSTER_HEADERS.indexOf(normHeaderCell(rows[0][0])) >= 0;
+    return { rolls: collect(0, firstIsHeader), column: 0, how: firstIsHeader ? "single-column-header" : "single-column" };
+  }
+  /* 1) header row names the roll column */
+  var headerCol = -1;
+  for(var c = 0; c < ncols; c++){
+    if(ROSTER_HEADERS.indexOf(normHeaderCell(rows[0][c])) >= 0){ headerCol = c; break; }
+  }
+  if(headerCol >= 0) return { rolls: collect(headerCol, true), column: headerCol, how: "header" };
+  /* 2) no matching header: pick the column whose values most look like
+        roll numbers (scored with the first row treated as a header) */
+  var best = -1, bestScore = 0.5;
+  for(var c2 = 0; c2 < ncols; c2++){
+    var sc = columnRollScore(rows, c2, true);
+    if(sc > bestScore){ bestScore = sc; best = c2; }
+  }
+  if(best >= 0){
+    /* If the first row's value in that column itself looks like a roll
+       number, there is no header row: keep that first value too. */
+    if(looksLikeRoll(rows[0][best])) return { rolls: collect(best, false), column: best, how: "auto-no-header" };
+    return { rolls: collect(best, true), column: best, how: "auto-header-row" };
+  }
+  /* 3) no header row at all: score every row as data */
+  best = -1; bestScore = 0.5;
+  for(var c3 = 0; c3 < ncols; c3++){
+    var sc3 = columnRollScore(rows, c3, false);
+    if(sc3 > bestScore){ bestScore = sc3; best = c3; }
+  }
+  if(best >= 0) return { rolls: collect(best, false), column: best, how: "auto-no-header" };
+  return { rolls: [], column: -1, how: "none" };
+}
+/* The exam end, from the wall clock. Fixed: start + duration. Deadline:
+   the deadline itself (a late joiner gets only what is left). Extra
+   minutes extend either end for that one student. */
+function computeExamEndMs(opts){
+  var extraMs = (parseFloat(opts.extraMinutes) || 0) * 60000;
+  if(opts.timingMode === "deadline" && opts.deadline){
+    var dl = new Date(opts.deadline).getTime();
+    if(!isNaN(dl)) return dl + extraMs;
+  }
+  return opts.startedMs + (parseFloat(opts.durationMin) || 0) * 60000 + extraMs;
+}
+/* --- Small ZIP writer (STORE method, CRC32, no library) --- */
+var ZIP_CRC_TABLE = (function(){
+  var t = [];
+  for(var n = 0; n < 256; n++){
+    var c = n;
+    for(var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function zipCrc32(bytes){
+  var crc = 0xFFFFFFFF;
+  for(var i = 0; i < bytes.length; i++) crc = ZIP_CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function zipDosDateTime(d){
+  d = d || new Date();
+  var time = ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | ((d.getSeconds() >> 1) & 31);
+  var date = (((Math.max(1980, d.getFullYear()) - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31);
+  return { time: time, date: date };
+}
+/* entries: [{name, data:Uint8Array}] -> Uint8Array holding a valid zip. */
+function zipBuildBytes(entries, when){
+  var enc = new TextEncoder();
+  var dt = zipDosDateTime(when);
+  var chunks = [], central = [], offset = 0;
+  function u16(v){ return [v & 0xFF, (v >>> 8) & 0xFF]; }
+  function u32(v){ return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
+  function push(arr, bytes){ for(var i = 0; i < bytes.length; i++) arr.push(bytes[i]); }
+  entries.forEach(function(e){
+    var nameBytes = enc.encode(e.name);
+    var data = e.data || new Uint8Array(0);
+    var crc = zipCrc32(data);
+    var local = [];
+    push(local, u32(0x04034b50)); push(local, u16(20)); push(local, u16(0x0800));
+    push(local, u16(0)); push(local, u16(dt.time)); push(local, u16(dt.date));
+    push(local, u32(crc)); push(local, u32(data.length)); push(local, u32(data.length));
+    push(local, u16(nameBytes.length)); push(local, u16(0));
+    push(local, nameBytes);
+    chunks.push(new Uint8Array(local)); chunks.push(data);
+    var cen = [];
+    push(cen, u32(0x02014b50)); push(cen, u16(20)); push(cen, u16(20)); push(cen, u16(0x0800));
+    push(cen, u16(0)); push(cen, u16(dt.time)); push(cen, u16(dt.date));
+    push(cen, u32(crc)); push(cen, u32(data.length)); push(cen, u32(data.length));
+    push(cen, u16(nameBytes.length)); push(cen, u16(0)); push(cen, u16(0)); push(cen, u16(0)); push(cen, u16(0));
+    push(cen, u32(0)); push(cen, u32(offset));
+    push(cen, nameBytes);
+    central.push(new Uint8Array(cen));
+    offset += local.length + data.length;
+  });
+  var cenSize = central.reduce(function(s, c){ return s + c.length; }, 0);
+  var end = [];
+  push(end, u32(0x06054b50)); push(end, u16(0)); push(end, u16(0));
+  push(end, u16(entries.length)); push(end, u16(entries.length));
+  push(end, u32(cenSize)); push(end, u32(offset)); push(end, u16(0));
+  var total = offset + cenSize + end.length;
+  var out = new Uint8Array(total), pos = 0;
+  chunks.concat(central).forEach(function(ch){ out.set(ch, pos); pos += ch.length; });
+  out.set(new Uint8Array(end), pos);
+  return out;
+}
+/* === V19-PURE-END === */
+
+/* ---------- Teacher PIN verification against the host ---------- */
+function hostVerifyPin(pin){
+  if(typeof hostFetch !== "function") return Promise.resolve(false);
+  return hostFetch("/api/classrooms", { method: "GET",
+    headers: { "X-Teacher-Pin": String(pin), "Accept": "application/json" } }, 8000)
+    .then(function(r){ return !!r.ok; })
+    .catch(function(){ return false; });
+}
+
+/* ---------- Lock teacher side ---------- */
+function lockTeacherSide(){
+  teacherAuthed = false;
+  teacherPinValue = "";
+  var inp = document.getElementById("pinInput"); if(inp) inp.value = "";
+  showView("tlogin");
+}
+var lockBtn = document.getElementById("lockTeacherBtn");
+if(lockBtn) lockBtn.addEventListener("click", lockTeacherSide);
+
+/* ---------- Student-only mode: boot to join, prefill the code ---------- */
+var STUDENT_ONLY = !!window.__SEP_STUDENT_ONLY__;
+if(STUDENT_ONLY){
+  var preset = window.__SEP_PRESET_CODE__ || "";
+  if(preset){
+    var sc = document.getElementById("stuCode");
+    if(sc) sc.value = preset;
+    ["stuCodeLabel", "stuCodeHint"].forEach(function(id){
+      var el = document.getElementById(id); if(el) el.style.display = "none";
+    });
+    if(sc) sc.style.display = "none";
+  }
+  showView("join");
+} else if(window.__SEP_PRESET_CODE__){
+  var sc2 = document.getElementById("stuCode");
+  if(sc2) sc2.value = window.__SEP_PRESET_CODE__;
+}
+
+/* ---------- Copy student link ---------- */
+function studentLinkFor(code){
+  var base = window.location.origin + "/student";
+  return code ? base + "?code=" + encodeURIComponent(code) : base;
+}
+function copyTextToClipboard(text, done){
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try{ ok = document.execCommand("copy"); }catch(e){}
+    ta.remove(); done(ok);
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ done(true); }, fallback);
+  } else fallback();
+}
+function populateStudentLinkSel(){
+  var sel = document.getElementById("studentLinkSel"); if(!sel) return;
+  var cur = sel.value;
+  sel.innerHTML = "";
+  var none = document.createElement("option"); none.value = ""; none.textContent = "No assessment picked";
+  sel.appendChild(none);
+  getAllAssessments().forEach(function(a){
+    if(!a.code) return;
+    var o = document.createElement("option"); o.value = a.code;
+    o.textContent = (a.title || a.code) + " (" + a.code + ")";
+    sel.appendChild(o);
+  });
+  if(cur) sel.value = cur;
+}
+var copyLinkBtn = document.getElementById("copyStudentLinkBtn");
+if(copyLinkBtn) copyLinkBtn.addEventListener("click", function(){
+  var sel = document.getElementById("studentLinkSel");
+  var msg = document.getElementById("copyStudentLinkMsg");
+  var link = studentLinkFor(sel ? sel.value : "");
+  copyTextToClipboard(link, function(ok){
+    if(msg) msg.textContent = ok ? "Student link copied." : ("Copy failed. The link is: " + link);
+  });
+});
+
+/* ---------- Builder: timing toggle + roster CSV ---------- */
+function syncDeadlineWrap(){
+  var d = document.getElementById("bTimingDeadline");
+  var w = document.getElementById("bDeadlineWrap");
+  if(w && d) w.hidden = !d.checked;
+}
+["bTimingFixed", "bTimingDeadline"].forEach(function(id){
+  var el = document.getElementById(id);
+  if(el) el.addEventListener("change", syncDeadlineWrap);
+});
+function updateRosterPreview(msg){
+  var ta = document.getElementById("bRoster");
+  var pv = document.getElementById("bRosterPreview");
+  var mg = document.getElementById("bRosterMsg");
+  if(mg && msg != null) mg.textContent = msg;
+  if(!ta || !pv) return;
+  var rolls = parseRosterText(ta.value);
+  if(!rolls.length){
+    pv.textContent = "No roll list: everyone with the code can join.";
+    return;
+  }
+  pv.textContent = rolls.length + " roll numbers found: " + rolls.slice(0, 8).join(", ") + (rolls.length > 8 ? ", ..." : "");
+}
+var rosterTa = document.getElementById("bRoster");
+if(rosterTa) rosterTa.addEventListener("input", function(){ updateRosterPreview(null); });
+var rosterCsv = document.getElementById("bRosterCsv");
+if(rosterCsv) rosterCsv.addEventListener("change", function(){
+  var file = rosterCsv.files && rosterCsv.files[0];
+  rosterCsv.value = "";
+  if(!file) return;
+  file.text().then(function(text){
+    var res = rosterFromCsvText(text);
+    if(!res.rolls.length){
+      updateRosterPreview("No roll numbers were found in that file. Check the file, or paste the roll numbers in the box.");
+      return;
+    }
+    var ta = document.getElementById("bRoster");
+    if(ta) ta.value = res.rolls.join("\n");
+    updateRosterPreview(res.rolls.length + " roll numbers found in " + file.name + " and put in the list below. You can edit the list before saving.");
+  }).catch(function(){
+    updateRosterPreview("That file could not be read. Paste the roll numbers in the box instead.");
+  });
+});
+
+/* ---------- Extra time ---------- */
+function showExtraTimeNote(minutes){
+  var el = document.getElementById("extraTimeNote");
+  if(!el) return;
+  el.textContent = "Your teacher added " + minutes + " minutes.";
+  el.hidden = false;
+}
+function refreshExtInfo(){
+  var info = document.getElementById("attExtInfo");
+  if(!info || !openAttemptId) return;
+  var att = null;
+  try{ att = getAttempt(openAttemptId); }catch(e){}
+  var n = att ? (att.extraMinutes || 0) : 0;
+  info.textContent = n ? ("This student has +" + n + " extra minutes so far.") : "No extra time given yet.";
+}
+function extendAttempt(att, minutes, statusEl){
+  if(!att) return Promise.resolve(false);
+  function say(t){ if(statusEl) statusEl.textContent = t; }
+  if(att.host){
+    var hid = att.hostId || String(att.id || "").replace(/^host_/, "");
+    return hostFetch("/api/teacher/attempts/extend", { method: "POST",
+      headers: hostPinHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ attemptId: hid, minutes: minutes }) }, 10000)
+      .then(function(r){
+        if(!r.ok) throw new Error("extend " + r.status);
+        updateAttempt(att.id, function(x){ x.extraMinutes = (x.extraMinutes || 0) + minutes; });
+        say("+" + minutes + " min sent to the teacher computer.");
+        return true;
+      })
+      .catch(function(){ say("Could not reach the teacher computer, so the extra time was not sent."); return false; });
+  }
+  updateAttempt(att.id, function(x){ x.extraMinutes = (x.extraMinutes || 0) + minutes; });
+  if(typeof currentAttempt !== "undefined" && currentAttempt && currentAttempt.id === att.id &&
+     typeof examActive !== "undefined" && examActive){
+    examEndsAt += minutes * 60000;
+    if(currentAttempt.extraMinutes == null) currentAttempt.extraMinutes = minutes;
+    showExtraTimeNote(minutes);
+  }
+  say("+" + minutes + " min added.");
+  return Promise.resolve(true);
+}
+function wireExtendButtons(){
+  [["attExt10", 10], ["attExt30", 30]].forEach(function(cfg){
+    var b = document.getElementById(cfg[0]);
+    if(!b || b._wired) return;
+    b._wired = true;
+    b.addEventListener("click", function(){
+      if(!openAttemptId) return;
+      var att = null;
+      try{ att = getAttempt(openAttemptId); }catch(e){}
+      extendAttempt(att, cfg[1], document.getElementById("attExtInfo")).then(function(){ refreshExtInfo(); });
+    });
+  });
+}
+wireExtendButtons();
+
+/* Student side: pick up teacher-added extra time.
+   Host mode polls the attempt state about every 30 seconds. Local mode
+   reads the stored attempt (the teacher may be in another tab here). */
+var lastExtraPoll = 0;
+setInterval(function(){
+  if(typeof examActive === "undefined" || !examActive) return;
+  if(typeof currentAttempt === "undefined" || !currentAttempt) return;
+  var known = currentAttempt.extraMinutes || 0;
+  function applyExtra(now){
+    if(typeof now !== "number" || now <= known) return;
+    var delta = now - known;
+    currentAttempt.extraMinutes = now;
+    examEndsAt += delta * 60000;
+    try{ persistAttempt(currentAttempt); }catch(e){}
+    showExtraTimeNote(delta);
+  }
+  if(typeof hostMode !== "undefined" && hostMode && typeof hostSession !== "undefined" && hostSession){
+    if(Date.now() - lastExtraPoll < 28000) return;
+    lastExtraPoll = Date.now();
+    hostFetch("/api/student/attempt-state?attemptId=" + encodeURIComponent(hostSession.attemptId) +
+      "&token=" + encodeURIComponent(hostSession.token), { method: "GET", headers: { "Accept": "application/json" } }, 8000)
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ if(j && typeof j.extraMinutes === "number") applyExtra(j.extraMinutes); })
+      .catch(function(){});
+  } else {
+    var stored = null;
+    try{ stored = loadAttempts().find(function(a){ return a.id === currentAttempt.id; }); }catch(e){}
+    if(stored && typeof stored.extraMinutes === "number") applyExtra(stored.extraMinutes);
+  }
+}, 5000);
+
+/* ---------- Submissions ZIP export ---------- */
+function safeZipName(s){
+  return String(s == null ? "" : s).replace(/[\\/:*?"<>|\x00-\x1f]+/g, "_").replace(/\s+/g, " ").trim() || "file";
+}
+function dataUrlToBytes(d){
+  var m = String(d || "").match(/^data:([^;,]+)?(;base64)?,(.*)$/);
+  if(!m) return null;
+  try{
+    if(m[2]){
+      var bin = atob(m[3]);
+      var out = new Uint8Array(bin.length);
+      for(var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return { bytes: out, mime: m[1] || "" };
+    }
+    return { bytes: new TextEncoder().encode(decodeURIComponent(m[3])), mime: m[1] || "" };
+  }catch(e){ return null; }
+}
+function extForMime(mime){
+  return { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp",
+    "video/webm": "webm", "video/mp4": "mp4" }[mime] || "bin";
+}
+function buildAnswersTxt(att, def){
+  var L = [];
+  L.push("Student: " + (att.name || "") + " (" + (att.roll || "") + ")");
+  L.push("Exam: " + (att.examTitle || "") + " · Code: " + (att.code || ""));
+  L.push("Status: " + (att.status || "") + " · Started: " + (att.startedAt || "") + " · Finished: " + (att.finishedAt || ""));
+  if(att.extraMinutes) L.push("Extra time given by the teacher: +" + att.extraMinutes + " minutes");
+  var tot = (typeof attemptTotal === "function") ? attemptTotal(att) : "";
+  var mx = (typeof attTotalMarks === "function") ? attTotalMarks(att) : (att.totalMarks || "");
+  L.push("Marks so far: " + tot + " / " + mx);
+  L.push("");
+  var questions = (att.questions && att.questions.length) ? att.questions
+    : (def && def.questions) || [];
+  (att.answers || []).forEach(function(a, i){
+    if(!a) return;
+    var q = questions[i] || {};
+    L.push("Q" + a.q + " (" + a.type + ", " + a.maxMarks + " marks): " + String(q.text || "").split("\n")[0]);
+    if(a.type === "mcq" || a.type === "tf"){
+      L.push("Your answer: " + (a.given == null ? "" : a.given));
+      L.push("Correct answer: " + (a.correctAnswer || "") + " · " + (a.status || "") +
+        (typeof a.autoMarks === "number" ? " · Marks: " + a.autoMarks + " / " + a.maxMarks : ""));
+    } else if(a.type === "code"){
+      L.push("Language: " + (a.lang || "") + " · " + (a.status || "") +
+        (a.testNote ? " · " + a.testNote : "") +
+        (typeof a.autoMarks === "number" ? " · Marks: " + a.autoMarks + " / " + a.maxMarks : ""));
+      L.push("Code: see the Q" + a.q + "_code file in this folder.");
+    } else if(a.type === "file"){
+      L.push("Uploaded file: " + (a.fileName || "(none)") + " · " + (a.status || ""));
+    } else {
+      L.push("Answer:");
+      L.push(a.given == null ? "" : String(a.given));
+      var tm = att.teacherMarks && att.teacherMarks[i];
+      L.push("Status: " + (a.status || "") + (typeof tm === "number" ? " · Teacher marks: " + tm + " / " + a.maxMarks : ""));
+    }
+    L.push("");
+  });
+  var blocks = (att.workspace && att.workspace.blocks) || [];
+  if(blocks.length){
+    L.push("Workspace blocks (in the student's own order):");
+    blocks.forEach(function(b, bi){
+      var kindLbl = { text: "Text box", python: "Python code", cpp: "C++ code", file: "File answer" }[b.kind] || b.kind;
+      L.push("");
+      L.push("Block " + (bi + 1) + " · " + kindLbl + (b.label ? " · Labelled " + b.label : " · Scratch (no label)"));
+      if(b.kind === "text") L.push(b.text || "(empty)");
+      else if(b.kind === "python" || b.kind === "cpp") L.push("Code: see the block_" + (bi + 1) + "_" + b.kind + " file in this folder." + (b.testLine ? " " + b.testLine : ""));
+      else if(b.kind === "file") L.push("Uploaded file: " + (b.fileName || "(none)"));
+    });
+    L.push("");
+  }
+  return L.join("\n");
+}
+function buildLogTxt(att){
+  return (att.events || []).map(function(e){
+    return (e.timeLabel || e.time || "") + " · " + (e.type || "") + (e.detail ? ": " + e.detail : "") +
+      (e.question ? " (question " + e.question + ")" : "");
+  }).join("\n");
+}
+async function collectAttemptEntries(att, def){
+  var folder = safeZipName(att.roll) + "_" + safeZipName(att.name) + "/";
+  var entries = [];
+  var enc = new TextEncoder();
+  entries.push({ name: folder + "answers.txt", data: enc.encode(buildAnswersTxt(att, def)) });
+  entries.push({ name: folder + "log.txt", data: enc.encode(buildLogTxt(att)) });
+  var usedNames = {};
+  function uniq(name){
+    if(!usedNames[name]){ usedNames[name] = 1; return name; }
+    var dot = name.lastIndexOf(".");
+    var base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : "";
+    var n = 2;
+    while(usedNames[base + "_" + n + ext]) n++;
+    usedNames[base + "_" + n + ext] = 1;
+    return base + "_" + n + ext;
+  }
+  (att.answers || []).forEach(function(a){
+    if(!a) return;
+    if(a.type === "code" && a.given && a.given !== "(no answer)"){
+      var ext = a.lang === "cpp" ? "cpp" : "py";
+      entries.push({ name: folder + uniq("Q" + a.q + "_code." + ext), data: enc.encode(a.given) });
+    }
+  });
+  var fileJobs = [];
+  function addBlobFile(blobId, fileName){
+    if(!blobId) return;
+    fileJobs.push(idbGet(blobId).then(function(b){
+      if(b) return b.arrayBuffer().then(function(buf){
+        entries.push({ name: folder + uniq(safeZipName(fileName || "uploaded-file")), data: new Uint8Array(buf) });
+      });
+    }).catch(function(){}));
+  }
+  (att.answers || []).forEach(function(a){ if(a && a.fileBlobId) addBlobFile(a.fileBlobId, a.fileName); });
+  var blocks = (att.workspace && att.workspace.blocks) || [];
+  blocks.forEach(function(b, bi){
+    if(!b) return;
+    if(b.kind === "python" || b.kind === "cpp"){
+      var ext = b.kind === "cpp" ? "cpp" : "py";
+      entries.push({ name: folder + "block_" + (bi + 1) + "_" + b.kind + "." + ext, data: enc.encode(b.code || "") });
+    } else if(b.kind === "file"){
+      addBlobFile(b.fileBlobId, b.fileName);
+    }
+  });
+  /* Evidence: clips and snaps, only when their bytes are on this device. */
+  var evJobs = [];
+  (att.clips || []).forEach(function(clip, ci){
+    [["camParts", "camBlobId", "camera"], ["scrParts", "scrBlobId", "screen"]].forEach(function(cfg){
+      var parts = [];
+      if(clip[cfg[0]] && clip[cfg[0]].length) parts = clip[cfg[0]].filter(function(p){ return p && p.blobId; });
+      else if(clip[cfg[1]]) parts = [{ blobId: clip[cfg[1]], mime: clip.camMime || clip.scrMime || "" }];
+      parts.forEach(function(p, pi){
+        evJobs.push(idbGet(p.blobId).then(function(b){
+          if(b) return b.arrayBuffer().then(function(buf){
+            entries.push({ name: folder + "evidence/clip" + (ci + 1) + "_" + cfg[2] + (parts.length > 1 ? "_part" + (pi + 1) : "") + "." + extForMime(p.mime || b.type || ""), data: new Uint8Array(buf) });
+          });
+        }).catch(function(){}));
+      });
+    });
+    if(clip.snap){
+      var sd = dataUrlToBytes(clip.snap);
+      if(sd) entries.push({ name: folder + "evidence/clip" + (ci + 1) + "_snap." + extForMime(sd.mime), data: sd.bytes });
+    }
+  });
+  (att.flags || []).forEach(function(f, fi){
+    if(f && f.snapshot){
+      var fd = dataUrlToBytes(f.snapshot);
+      if(fd) entries.push({ name: folder + "evidence/flag" + (fi + 1) + "_snap." + extForMime(fd.mime), data: fd.bytes });
+    }
+  });
+  await Promise.all(fileJobs.concat(evJobs));
+  return entries;
+}
+function downloadBytesAsFile(bytes, filename){
+  var blob = new Blob([bytes], { type: "application/zip" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+async function exportAssessmentZip(code, statusEl){
+  function say(t){ if(statusEl) statusEl.textContent = t; }
+  code = String(code || "").toUpperCase();
+  say("Building zip...");
+  /* Host mode: prefer the host export endpoint; fall back to a local zip. */
+  if(typeof hostMode !== "undefined" && hostMode){
+    try{
+      var r = await hostFetch("/api/teacher/export?code=" + encodeURIComponent(code),
+        { method: "GET", headers: hostPinHeaders({}) }, 30000);
+      if(r.ok){
+        var hb = await r.blob();
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(hb); a.download = code + "_submissions.zip";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+        say("Zip ready (from the teacher computer).");
+        return;
+      }
+    }catch(e){ /* fall through to the client-side zip */ }
+  }
+  var def = (typeof findAssessmentByCode === "function") ? findAssessmentByCode(code) : null;
+  var atts = loadAttempts().filter(function(a){ return String(a.code || "").toUpperCase() === code; });
+  if(typeof hostMode !== "undefined" && hostMode && typeof hostSummaries !== "undefined"){
+    var haveIds = {};
+    atts.forEach(function(a){ haveIds[a.id] = 1; });
+    var extra = [];
+    Object.keys(hostRecords || {}).forEach(function(k){
+      var rec = hostRecords[k];
+      if(rec && String(rec.code || "").toUpperCase() === code && !haveIds[rec.id]){ haveIds[rec.id] = 1; extra.push(rec); }
+    });
+    var missing = Object.keys(hostSummaries).filter(function(sid){
+      var s = hostSummaries[sid];
+      return s && String(s._code || s.code || "").toUpperCase() === code && !haveIds["host_" + sid];
+    });
+    for(var mi = 0; mi < missing.length; mi++){
+      try{
+        var sid2 = missing[mi];
+        var rr = await hostFetch("/api/teacher/attempts/" + encodeURIComponent(sid2),
+          { method: "GET", headers: hostPinHeaders({ "Accept": "application/json" }) }, 20000);
+        if(rr.ok){
+          var rec2 = await rr.json();
+          var norm = await normalizeHostAttempt(rec2, hostSummaries[sid2]);
+          hostRecords[norm.id] = norm;
+          extra.push(norm);
+        }
+      }catch(e){}
+    }
+    atts = atts.concat(extra);
+  }
+  if(!atts.length){ say("No submissions for this assessment yet."); return; }
+  var entries = [];
+  for(var ai = 0; ai < atts.length; ai++){
+    var part = await collectAttemptEntries(atts[ai], def);
+    entries = entries.concat(part);
+  }
+  var bytes = zipBuildBytes(entries);
+  downloadBytesAsFile(bytes, code + "_submissions.zip");
+  say("Zip ready: " + atts.length + " students");
+}
+
+/* ---------- Dashboard wraps: extend buttons, export buttons, links ---------- */
+var _v19PrevRenderDashboard = renderDashboard;
+renderDashboard = function(){
+  _v19PrevRenderDashboard();
+  populateStudentLinkSel();
+  /* Per-attempt +10/+30 buttons on the local attempt cards (they are the
+     only cards present synchronously; host cards arrive after). */
+  var box = document.getElementById("attemptList"); if(!box) return;
+  var sorted = loadAttempts().slice().sort(function(a, b){ return (b.startedAt || "").localeCompare(a.startedAt || ""); });
+  var cards = Array.prototype.slice.call(box.children).filter(function(c){ return !c.id; });
+  cards.forEach(function(card, i){
+    var att = sorted[i]; if(!att) return;
+    if(card.querySelector(".extrow")) return;
+    var row = document.createElement("div"); row.className = "extrow";
+    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;width:100%";
+    var lab = document.createElement("span"); lab.className = "small"; lab.style.fontWeight = "600";
+    lab.textContent = "Extra time:" + (att.extraMinutes ? " +" + att.extraMinutes + " min given" : "");
+    row.appendChild(lab);
+    [10, 30].forEach(function(mins){
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn small";
+      b.textContent = "+" + mins + " min";
+      b.addEventListener("click", function(){
+        extendAttempt(att, mins, lab).then(function(){ renderDashboard(); });
+      });
+      row.appendChild(b);
+    });
+    card.appendChild(row);
+  });
+};
+/* Host attempt cards arrive asynchronously: give them extend buttons too. */
+var attListBox = document.getElementById("attemptList");
+if(attListBox && typeof MutationObserver !== "undefined"){
+  new MutationObserver(function(){
+    Array.prototype.slice.call(attListBox.children).forEach(function(card){
+      if(!card.id || card.id.indexOf("hostatt_") !== 0) return;
+      if(card.querySelector(".extrow")) return;
+      var sid = card.id.slice("hostatt_".length);
+      var row = document.createElement("div"); row.className = "extrow";
+      row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;width:100%";
+      var lab = document.createElement("span"); lab.className = "small"; lab.style.fontWeight = "600";
+      lab.textContent = "Extra time:";
+      row.appendChild(lab);
+      [10, 30].forEach(function(mins){
+        var b = document.createElement("button"); b.type = "button"; b.className = "btn small";
+        b.textContent = "+" + mins + " min";
+        b.addEventListener("click", function(){
+          hostFetch("/api/teacher/attempts/extend", { method: "POST",
+            headers: hostPinHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ attemptId: sid, minutes: mins }) }, 10000)
+            .then(function(r){
+              if(!r.ok) throw new Error("extend " + r.status);
+              lab.textContent = "Extra time: +" + mins + " min sent.";
+              var rec = hostRecords["host_" + sid];
+              if(rec) rec.extraMinutes = (rec.extraMinutes || 0) + mins;
+            })
+            .catch(function(){ lab.textContent = "Extra time: could not reach the teacher computer."; });
+        });
+        row.appendChild(b);
+      });
+      card.appendChild(row);
+    });
+  }).observe(attListBox, { childList: true });
+}
+var _v19PrevRenderAttemptDetail = renderAttemptDetail;
+renderAttemptDetail = function(id){
+  _v19PrevRenderAttemptDetail(id);
+  refreshExtInfo();
+};
+var _v19PrevRenderAssessments = renderAssessments;
+renderAssessments = function(){
+  _v19PrevRenderAssessments();
+  var box = document.getElementById("assessList"); if(!box) return;
+  var defs = getAllAssessments();
+  Array.prototype.slice.call(box.children).forEach(function(card, i){
+    var def = defs[i]; if(!def || !def.code) return;
+    var btns = card.lastElementChild; if(!btns) return;
+    if(btns.querySelector(".copylinkbtn")) return;
+    var cp = document.createElement("button"); cp.type = "button"; cp.className = "btn copylinkbtn";
+    cp.textContent = "Copy student link";
+    cp.addEventListener("click", function(){
+      copyTextToClipboard(studentLinkFor(def.code), function(ok){
+        cp.textContent = ok ? "Student link copied" : "Copy failed";
+        setTimeout(function(){ cp.textContent = "Copy student link"; }, 2500);
+      });
+    });
+    btns.appendChild(cp);
+    var ex = document.createElement("button"); ex.type = "button"; ex.className = "btn";
+    ex.textContent = "Download all submissions (.zip)";
+    var st = document.createElement("span"); st.className = "small"; st.style.fontWeight = "600";
+    ex.addEventListener("click", function(){ exportAssessmentZip(def.code, st); });
+    btns.appendChild(ex); btns.appendChild(st);
+  });
+};
+
+/* Extra test hooks for build verification (no effect on normal use) */
+if(window.__SEP_TEST__){
+  Object.assign(window.__SEP_TEST__, {
+    normalizeRoll: normalizeRoll, parseRosterText: parseRosterText,
+    rosterFromCsvText: rosterFromCsvText, rosterAllows: rosterAllows,
+    computeExamEndMs: computeExamEndMs,
+    zipBuildBytes: zipBuildBytes, zipCrc32: zipCrc32,
+    hostVerifyPin: hostVerifyPin, studentLinkFor: studentLinkFor,
+    buildAnswersTxt: buildAnswersTxt, collectAttemptEntries: collectAttemptEntries,
+    exportAssessmentZip: exportAssessmentZip, extendAttempt: extendAttempt,
+    lockTeacherSide: lockTeacherSide,
+    studentOnly: function(){ return STUDENT_ONLY; }
+  });
+}
 </script>
 </body>
 </html>

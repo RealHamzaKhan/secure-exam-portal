@@ -301,12 +301,79 @@ function studentSafeAssessment(a) {
     title: a.title,
     type: a.type,
     minutes: a.minutes,
+    timingMode: a.timingMode || 'duration',
+    deadline: a.deadline || null,
+    hasRoster: Array.isArray(a.roster) && a.roster.length > 0,
     totalMarks: a.totalMarks,
     mode: a.mode,
     questions: Array.isArray(a.questions) ? a.questions.map(studentSafeQuestion) : [],
     materials: (Array.isArray(a.materials) ? a.materials : []).map((m) => studentFileRef(a.code, m)),
     paperFile: a.paperFile ? studentFileRef(a.code, a.paperFile) : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Minimal ZIP writer (STORE method, no compression, no dependencies)
+// ---------------------------------------------------------------------------
+
+const CRC_TABLE = (() => {
+  const table = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function buildZip(entries) {
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  for (const e of entries) {
+    const nameBuf = Buffer.from(e.name, 'utf8');
+    const crc = crc32(e.data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6); // UTF-8 names
+    local.writeUInt16LE(0, 8); // STORE
+    local.writeUInt32LE(0, 10); // time/date unused
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(e.data.length, 18);
+    local.writeUInt32LE(e.data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    chunks.push(local, nameBuf, e.data);
+    const cen = Buffer.alloc(46);
+    cen.writeUInt32LE(0x02014b50, 0);
+    cen.writeUInt16LE(20, 4);
+    cen.writeUInt16LE(20, 6);
+    cen.writeUInt16LE(0x0800, 8);
+    cen.writeUInt16LE(0, 10);
+    cen.writeUInt32LE(0, 12);
+    cen.writeUInt32LE(crc, 16);
+    cen.writeUInt32LE(e.data.length, 20);
+    cen.writeUInt32LE(e.data.length, 24);
+    cen.writeUInt16LE(nameBuf.length, 28);
+    cen.writeUInt32LE(offset, 42);
+    central.push(cen, nameBuf);
+    offset += 30 + nameBuf.length + e.data.length;
+  }
+  const centralBuf = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralBuf.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...chunks, centralBuf, end]);
 }
 
 // ---------------------------------------------------------------------------
@@ -388,6 +455,11 @@ async function handleApi(req, res, url) {
       title: body.title || '',
       type: body.type || 'Exam',
       minutes: body.minutes || null,
+      timingMode: body.timingMode === 'deadline' ? 'deadline' : 'duration',
+      deadline: typeof body.deadline === 'string' && body.deadline ? body.deadline : null,
+      roster: Array.isArray(body.roster)
+        ? [...new Set(body.roster.map((r) => String(r).trim().toUpperCase()).filter(Boolean))]
+        : [],
       totalMarks: body.totalMarks || null,
       mode: body.mode || 'built',
       questions: Array.isArray(body.questions) ? body.questions : [],
@@ -433,6 +505,18 @@ async function handleApi(req, res, url) {
     const a = loadAssessment(code);
     if (!a) return sendError(res, 404, 'not found');
 
+    if (Array.isArray(a.roster) && a.roster.length > 0) {
+      const rollNorm = roll.trim().toUpperCase();
+      if (!a.roster.includes(rollNorm)) {
+        return sendError(res, 403, 'Your roll number is not on the list for this exam. Check your roll number, or ask your teacher.');
+      }
+    }
+    if (a.timingMode === 'deadline' && a.deadline) {
+      if (Date.now() > new Date(a.deadline).getTime()) {
+        return sendError(res, 403, "This exam's deadline has passed.");
+      }
+    }
+
     for (const rec of attempts.values()) {
       if (rec.code === code && rec.roll === roll) {
         if (rec.status === 'active') {
@@ -449,6 +533,7 @@ async function handleApi(req, res, url) {
       name,
       roll,
       status: 'active',
+      extraMinutes: 0,
       startedAt: new Date().toISOString(),
       submittedAt: null,
       answers: null,
@@ -549,6 +634,82 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, list);
   }
 
+  // Teacher: give one student extra time
+  if (p === '/api/teacher/attempts/extend' && method === 'POST') {
+    if (!checkPin(req, res)) return;
+    const body = await readJsonBody(req);
+    const rec = attempts.get(String(body.attemptId || ''));
+    if (!rec) return sendError(res, 404, 'not found');
+    const mins = Math.max(0, Math.min(600, parseInt(body.minutes, 10) || 0));
+    if (!mins) return sendError(res, 400, 'Please send minutes to add.');
+    rec.extraMinutes = (rec.extraMinutes || 0) + mins;
+    saveAttempt(rec);
+    return sendJson(res, 200, { ok: true, extraMinutes: rec.extraMinutes });
+  }
+
+  // Student: poll own attempt state (extra time, status)
+  if (p === '/api/student/attempt-state' && method === 'GET') {
+    const rec = attempts.get(url.searchParams.get('attemptId') || '');
+    if (!rec) return sendError(res, 404, 'not found');
+    if ((url.searchParams.get('token') || '') !== rec.token) {
+      return sendError(res, 403, 'This attempt token is wrong.');
+    }
+    return sendJson(res, 200, { status: rec.status, extraMinutes: rec.extraMinutes || 0 });
+  }
+
+  // Teacher: download all submissions for one assessment as a zip
+  if (p === '/api/teacher/export' && method === 'GET') {
+    if (!checkPin(req, res)) return;
+    const code = (url.searchParams.get('code') || '').toUpperCase();
+    const a = loadAssessment(code);
+    if (!a) return sendError(res, 404, 'not found');
+    const entries = [];
+    const safePart = (s) => String(s || '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'student';
+    for (const rec of attempts.values()) {
+      if (rec.code !== code) continue;
+      const folder = safePart(rec.roll) + '_' + safePart(rec.name) + '/';
+      entries.push({ name: folder + 'answers.json', data: Buffer.from(JSON.stringify({
+        name: rec.name, roll: rec.roll, status: rec.status,
+        startedAt: rec.startedAt, submittedAt: rec.submittedAt,
+        extraMinutes: rec.extraMinutes || 0,
+        answers: rec.answers, blocks: rec.blocks,
+      }, null, 2)) });
+      if (Array.isArray(rec.blocks)) {
+        rec.blocks.forEach((b, i) => {
+          if (!b || typeof b !== 'object') return;
+          const codeText = [b.code, b.text, b.content, b.value].find((v) => typeof v === 'string' && v.trim());
+          if (!codeText) return;
+          const lang = String(b.lang || b.language || b.type || '').toLowerCase();
+          const ext = lang.includes('c++') || lang.includes('cpp') ? 'cpp'
+            : lang.includes('python') || lang.includes('py') ? 'py' : 'txt';
+          const label = safePart(b.label || b.questionLabel || b.forQuestion || ('block_' + (i + 1)));
+          entries.push({ name: folder + label + '_code.' + ext, data: Buffer.from(codeText) });
+        });
+      }
+      const logLines = Array.isArray(rec.log) ? rec.log.map((l) => typeof l === 'string' ? l : JSON.stringify(l)) : [];
+      entries.push({ name: folder + 'log.txt', data: Buffer.from(logLines.join('\n')) });
+      const attemptDir = path.join(ATTEMPTS_DIR, rec.attemptId);
+      for (const sub of ['files', 'snaps']) {
+        const dir = path.join(attemptDir, sub);
+        if (!fs.existsSync(dir)) continue;
+        for (const f of fs.readdirSync(dir)) {
+          const fp = path.join(dir, f);
+          if (fs.statSync(fp).isFile()) {
+            entries.push({ name: folder + (sub === 'files' ? 'uploaded/' : 'evidence/') + f, data: fs.readFileSync(fp) });
+          }
+        }
+      }
+    }
+    if (!entries.length) return sendError(res, 404, 'No submissions yet for this assessment.');
+    const zip = buildZip(entries);
+    res.writeHead(200, {
+      'Content-Type': 'application/zip',
+      'Content-Length': zip.length,
+      'Content-Disposition': 'attachment; filename="' + code + '_submissions.zip"',
+    });
+    return res.end(zip);
+  }
+
   // Teacher: one full attempt record
   const teacherAttemptMatch = p.match(/^\/api\/teacher\/attempts\/([a-f0-9]+)$/);
   if (teacherAttemptMatch && method === 'GET') {
@@ -630,7 +791,17 @@ const server = http.createServer(async (req, res) => {
           'Please place the host folder next to index.html, inside the secure-exam-portal folder, then start again.\n'
         );
       }
-      const data = fs.readFileSync(PAGE_FILE);
+      let data = fs.readFileSync(PAGE_FILE);
+      if (url.pathname === '/student') {
+        // Student-only link: hide every teacher entry point for this load.
+        const inject = '<script>window.__STUDENT_ONLY=true;</script>';
+        let html = data.toString('utf8');
+        const headEnd = html.indexOf('</head>');
+        html = headEnd >= 0
+          ? html.slice(0, headEnd) + inject + html.slice(headEnd)
+          : inject + html;
+        data = Buffer.from(html, 'utf8');
+      }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': data.length });
       return res.end(req.method === 'HEAD' ? undefined : data);
     }
@@ -655,10 +826,11 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  Secure Exam Portal - Teacher Host is running.');
   console.log('');
   console.log('  Teacher link (on this laptop):  http://localhost:' + PORT);
-  console.log('  Student link (on this laptop):  http://localhost:' + PORT);
+  console.log('  Student link (on this laptop):  http://localhost:' + PORT + '/student');
   if (ip) {
-    console.log('  Student link (same Wi-Fi):      http://' + ip + ':' + PORT);
+    console.log('  Student link (same Wi-Fi):      http://' + ip + ':' + PORT + '/student');
   }
+  console.log('  For a tunnel, share the tunnel link + /student with students.');
   console.log('');
   console.log('  Teacher PIN: ' + (process.env.TEACHER_PIN ? '(the TEACHER_PIN you set)' : '1234 (default)'));
   console.log('  Data folder: ' + DATA_DIR);

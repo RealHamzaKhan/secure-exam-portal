@@ -100,6 +100,28 @@ the camera / screen-share / fullscreen checks, and takes the exam. When the
 student finishes or quits, the attempt, the answers, the files and the
 evidence snaps arrive on your laptop automatically.
 
+## Student link, roster, deadline, extra time, export
+
+- **Student link:** share the link ending in `/student` (the host prints
+  it, and the teacher page has a "Copy student link" button). That link
+  never shows the teacher side. Use the normal link only for yourself.
+- **Teacher PIN:** the page checks the PIN against the host every time in
+  host mode, and asks again on each fresh load. If you start the host
+  with a new `TEACHER_PIN`, first stop the old host fully (Ctrl+C) or the
+  old one keeps serving on the same port with the old PIN.
+- **Roster:** in the assessment editor, "Who can join" takes roll numbers
+  typed by hand or from any CSV file (the roll number column is found
+  automatically). Only listed roll numbers can join that exam. Empty list
+  means open to everyone.
+- **Timing:** choose fixed minutes, or a deadline (date and time). With a
+  deadline, the exam ends for everyone at that time, and late joiners get
+  only the time left.
+- **Extra time:** in the attempts view, "+10 min" / "+30 min" next to a
+  student adds time to that student only, even during the exam.
+- **Export:** "Download all submissions (.zip)" in the attempts view gives
+  one folder per student: answers, code files, uploaded files, evidence
+  and the log.
+
 ## Rules to remember
 
 - **The laptop must stay on and awake for the whole exam.**
