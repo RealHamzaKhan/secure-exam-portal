@@ -111,19 +111,35 @@ evidence snaps arrive on your laptop automatically.
 
 ## Where your data lives
 
-Everything is in the `host/data` folder:
+Your data lives OUTSIDE the code folder, in its own folder on your
+computer: `SecureExamData` in your home folder (for example
+`/Users/yourname/SecureExamData` on a Mac, `C:\Users\yourname\SecureExamData`
+on Windows). The host prints the exact path when it starts.
+
+This is on purpose: **updating the system never touches your data.**
+When a new version comes out, just update the code (`git pull`, or clone
+again into a new folder) and start the host. It reads the same
+`SecureExamData` folder, so your classrooms, assessments, attempts and
+evidence are all still there. To use a different data folder, set
+`EXAM_DATA_DIR` before starting the host.
+
+Inside the data folder:
 
 | Folder / file | What is inside |
 | --- | --- |
-| `data/classrooms.json` | Your classrooms and their codes |
-| `data/assessments/<CODE>.json` | One published assessment per file |
-| `data/files/<CODE>/` | Material files and paper files of that assessment, with their real names |
-| `data/attempts/<id>.json` | One student's attempt: answers, blocks, log, status |
-| `data/attempts/<id>/snaps/` | Evidence snaps saved around flagged moments |
-| `data/attempts/<id>/files/` | Files that student uploaded as answers |
+| `classrooms.json` | Your classrooms and their codes |
+| `assessments/<CODE>.json` | One published assessment per file |
+| `files/<CODE>/` | Material files and paper files of that assessment, with their real names |
+| `attempts/<id>.json` | One student's attempt: answers, blocks, log, status |
+| `attempts/<id>/snaps/` | Evidence clips saved around flagged moments |
+| `attempts/<id>/files/` | Files that student uploaded as answers |
 
-**Backup:** copy the whole `data` folder anywhere (USB, drive). That is the
-full backup. Copy it back to restore.
+Old versions kept data in `host/data` inside the code folder. On first
+start, the new host copies that data into `SecureExamData` automatically
+(it never overwrites and never deletes the old copy).
+
+**Backup:** copy the whole `SecureExamData` folder anywhere (USB, drive).
+That is the full backup. Copy it back to restore.
 
 ## Privacy
 

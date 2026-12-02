@@ -3,11 +3,14 @@
  * Secure Exam Portal - Teacher Host
  * Zero-dependency Node server. The teacher's own laptop is the host.
  * Serves the portal page (../index.html) and a small JSON API.
- * All data lives in ./data next to this file. Nothing leaves this machine
+ * All data lives OUTSIDE this code folder, in ~/SecureExamData by default,
+ * so updating the code (git pull or a fresh clone) never touches the data.
+ * Set EXAM_DATA_DIR to use a different folder. Nothing leaves this machine
  * except through the link the teacher chooses to share.
  *
  * Run:  node server.js
- * Env:  PORT (default 8080), TEACHER_PIN (default 1234)
+ * Env:  PORT (default 8080), TEACHER_PIN (default 1234),
+ *       EXAM_DATA_DIR (default ~/SecureExamData)
  */
 'use strict';
 
@@ -24,7 +27,10 @@ const VERSION = 1;
 const BODY_LIMIT = 80 * 1024 * 1024; // 80 MB
 
 const HOST_DIR = __dirname;
-const DATA_DIR = path.join(HOST_DIR, 'data');
+const DATA_DIR = process.env.EXAM_DATA_DIR
+  ? path.resolve(process.env.EXAM_DATA_DIR)
+  : path.join(os.homedir(), 'SecureExamData');
+const LEGACY_DATA_DIR = path.join(HOST_DIR, 'data');
 const CLASSROOMS_FILE = path.join(DATA_DIR, 'classrooms.json');
 const ASSESSMENTS_DIR = path.join(DATA_DIR, 'assessments');
 const FILES_DIR = path.join(DATA_DIR, 'files');
@@ -35,10 +41,42 @@ const PAGE_FILE = path.join(HOST_DIR, '..', 'index.html');
 // Small helpers
 // ---------------------------------------------------------------------------
 
+function copyDirRecursive(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, entry.name);
+    const d = path.join(dst, entry.name);
+    if (entry.isDirectory()) copyDirRecursive(s, d);
+    else if (entry.isFile() && !fs.existsSync(d)) fs.copyFileSync(s, d);
+  }
+}
+
+// One-time move: if an old version kept data in host/data inside the code
+// folder and the new data folder is still empty, copy it over (never
+// overwrite, never delete the old copy).
+function migrateLegacyData() {
+  try {
+    if (path.resolve(LEGACY_DATA_DIR) === path.resolve(DATA_DIR)) return;
+    const legacyClassrooms = path.join(LEGACY_DATA_DIR, 'classrooms.json');
+    if (!fs.existsSync(legacyClassrooms)) return;
+    const newClassrooms = path.join(DATA_DIR, 'classrooms.json');
+    let newIsEmpty = true;
+    if (fs.existsSync(newClassrooms)) {
+      try { newIsEmpty = JSON.parse(fs.readFileSync(newClassrooms, 'utf8')).length === 0; } catch (e) { newIsEmpty = true; }
+    }
+    if (!newIsEmpty) return;
+    copyDirRecursive(LEGACY_DATA_DIR, DATA_DIR);
+    console.log('Copied existing data from the old in-code folder to ' + DATA_DIR);
+  } catch (e) {
+    console.log('Data migration skipped: ' + e.message);
+  }
+}
+
 function ensureDirs() {
   for (const d of [DATA_DIR, ASSESSMENTS_DIR, FILES_DIR, ATTEMPTS_DIR]) {
     fs.mkdirSync(d, { recursive: true });
   }
+  migrateLegacyData();
   if (!fs.existsSync(CLASSROOMS_FILE)) {
     writeJsonAtomic(CLASSROOMS_FILE, []);
   }

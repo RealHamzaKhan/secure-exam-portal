@@ -2969,9 +2969,12 @@ function startTotalTimer(){
    continuously and NOTHING is stored during normal behaviour. A leave
    episode keeps the segments from the moment the student leaves until 3 s
    after they are back. A behaviour episode keeps the segments from 10 s
-   before to 10 s after its trigger. A saved clip is the ordered list of
-   its segment files per source; the teacher player plays them back to
-   back as one clip. Finished segments live in IndexedDB next to the
+   before to 10 s after its trigger. When an episode is saved, its WebM
+   segments are joined into ONE proper file per source (real Duration in
+   the header, continuous timecodes: see joinWebmParts), so the teacher
+   plays and downloads a single clip; MP4 segments are already complete
+   standalone files and are kept as an ordered list the player runs back
+   to back. Finished segments live in IndexedDB next to the
    attempt; the attempt record keeps only blob references.
    Why segments, not one long recording sliced by timeslice chunks: only
    the FIRST timeslice chunk of a MediaRecorder session carries the file
@@ -3088,23 +3091,258 @@ function flushClipRecorders(){
     if(examActive && clipTimer) ensureClipRecorders();
   });
 }
+/* ---------- WebM clip joiner: one proper file per clip ----------
+   MediaRecorder WebM files carry no Duration in their header and no seek
+   index, so a downloaded segment "does not play well": players show a
+   zero or wrong length and cannot seek, even though the picture bytes are
+   fine. A clip kept as several segment files is worse still: the teacher
+   gets a pile of little files instead of one clip. joinWebmParts() remuxes
+   the segment files of one source into ONE standard WebM file: the first
+   segment's header, a Duration written from the real clip length, then
+   every segment's clusters in order with their timecodes shifted so the
+   file runs continuously from 0. Only container bytes are rebuilt; the
+   recorded picture data is copied untouched. If anything about a segment
+   is not understood it returns null and the caller keeps the original
+   segment files, so a clip is never lost to the join. */
+function isWebmMime(m){ return String(m || "").indexOf("webm") >= 0; }
+function blobToU8(blob){
+  if(blob.arrayBuffer) return blob.arrayBuffer().then(function(ab){ return new Uint8Array(ab); });
+  return new Promise(function(res, rej){
+    var r = new FileReader();
+    r.onload = function(){ res(new Uint8Array(r.result)); };
+    r.onerror = function(){ rej(r.error || new Error("read failed")); };
+    r.readAsArrayBuffer(blob);
+  });
+}
+function ebmlVintLen(u8, p){
+  var f = u8[p]; if(!f) return 0;
+  var m = 0x80, len = 1;
+  while(len <= 8 && !(f & m)){ m >>= 1; len++; }
+  return len <= 8 ? len : 0;
+}
+function ebmlElemAt(u8, p, limit){
+  if(p >= limit) return null;
+  var idLen = ebmlVintLen(u8, p); if(!idLen || p + idLen > limit) return null;
+  var id = 0; for(var i = 0; i < idLen; i++) id = id * 256 + u8[p + i];
+  var sPos = p + idLen;
+  var sLen = ebmlVintLen(u8, sPos); if(!sLen || sPos + sLen > limit) return null;
+  var val = u8[sPos] & (0xFF >> sLen), unknown = val === (0xFF >> sLen);
+  for(var j = 1; j < sLen; j++){ val = val * 256 + u8[sPos + j]; if(u8[sPos + j] !== 0xFF) unknown = false; }
+  var cStart = sPos + sLen;
+  var end = unknown ? limit : Math.min(limit, cStart + val);
+  return { id: id, start: p, hLen: idLen + sLen, cStart: cStart, size: unknown ? -1 : val, unknown: unknown, end: end, next: end };
+}
+function ebmlReadUint(u8, el){
+  var v = 0; for(var i = 0; i < el.size && i < 8; i++) v = v * 256 + u8[el.cStart + i];
+  return v;
+}
+function ebmlReadFloat(u8, el){
+  var dv = new DataView(u8.buffer, u8.byteOffset + el.cStart, el.size);
+  return el.size === 4 ? dv.getFloat32(0) : dv.getFloat64(0);
+}
+function ebmlEncodeSize(n){
+  var w = 1;
+  while(w < 8 && n >= Math.pow(2, 7 * w) - 1) w++;
+  var out = new Uint8Array(w), v = n;
+  for(var i = w - 1; i >= 0; i--){ out[i] = v % 256; v = Math.floor(v / 256); }
+  out[0] |= (0x80 >> (w - 1));
+  return out;
+}
+function ebmlUintEl(idByte, val, minW){
+  var need = 1, t = Math.floor(val);
+  while(t >= 256){ t = Math.floor(t / 256); need++; }
+  var w = Math.max(minW || 1, need), body = new Uint8Array(w);
+  t = Math.floor(val);
+  for(var i = w - 1; i >= 0; i--){ body[i] = t % 256; t = Math.floor(t / 256); }
+  var out = new Uint8Array(1 + 1 + w);
+  out[0] = idByte; out[1] = 0x80 | w; out.set(body, 2);
+  return out;
+}
+function concatU8(list){
+  var n = 0; list.forEach(function(a){ n += a.length; });
+  var out = new Uint8Array(n), p = 0;
+  list.forEach(function(a){ out.set(a, p); p += a.length; });
+  return out;
+}
+function blockRelTc(u8, el){
+  var tl = ebmlVintLen(u8, el.cStart);
+  if(!tl || el.cStart + tl + 2 > el.end) return 0;
+  var v = (u8[el.cStart + tl] << 8) | u8[el.cStart + tl + 1];
+  if(v >= 32768) v -= 65536;
+  return v;
+}
+function webmParse(u8){
+  var out = { ok: false, scale: 1000000, hasDuration: false, durationUnits: 0, clusters: [] };
+  if(!u8 || u8.length < 8) return out;
+  var head = ebmlElemAt(u8, 0, u8.length);
+  if(!head || head.id !== 0x1A45DFA3) return out;
+  out.ebmlStart = 0; out.ebmlEnd = head.end;
+  var seg = ebmlElemAt(u8, head.end, u8.length);
+  if(!seg || seg.id !== 0x18538067) return out;
+  var segEnd = seg.end, p = seg.cStart;
+  while(p < segEnd){
+    var e = ebmlElemAt(u8, p, segEnd);
+    if(!e || e.end <= p) break;
+    if(e.id === 0x1549A966){                    /* Info */
+      out.info = e; out.infoChildren = [];
+      var q = e.cStart;
+      while(q < e.end){
+        var c = ebmlElemAt(u8, q, e.end);
+        if(!c || c.end <= q) break;
+        out.infoChildren.push(c);
+        if(c.id === 0x2AD7B1){ var sc = ebmlReadUint(u8, c); if(sc > 0) out.scale = sc; }
+        if(c.id === 0x4489 && (c.size === 4 || c.size === 8)){ out.hasDuration = true; out.durationUnits = ebmlReadFloat(u8, c); }
+        q = c.next;
+      }
+    } else if(e.id === 0x1654AE6B){             /* Tracks */
+      out.tracks = e;
+    } else if(e.id === 0x1F43B675){             /* Cluster */
+      if(e.unknown) return out;                 /* sized clusters only */
+      var cl = { el: e, tcVal: null, children: [] };
+      var r = e.cStart;
+      while(r < e.end){
+        var ch = ebmlElemAt(u8, r, e.end);
+        if(!ch || ch.end <= r) break;
+        cl.children.push(ch);
+        if(ch.id === 0xE7) cl.tcVal = ebmlReadUint(u8, ch);
+        r = ch.next;
+      }
+      if(cl.tcVal == null) return out;
+      out.clusters.push(cl);
+    }
+    p = e.next;
+  }
+  if(!out.info || !out.tracks || !out.clusters.length) return out;
+  out.firstTc = out.clusters[0].tcVal;
+  var last = out.clusters[out.clusters.length - 1];
+  out.lastTc = last.tcVal;
+  /* How far past the last cluster's start its pictures run, from the block
+     timecodes inside it (they are relative to the cluster start). */
+  var msPerUnit = out.scale / 1000000, maxRel = 0;
+  last.children.forEach(function(ch){
+    if(ch.id === 0xA3) maxRel = Math.max(maxRel, blockRelTc(u8, ch));
+    else if(ch.id === 0xA0){
+      var r2 = ch.cStart;
+      while(r2 < ch.end){
+        var b = ebmlElemAt(u8, r2, ch.end);
+        if(!b || b.end <= r2) break;
+        if(b.id === 0xA1) maxRel = Math.max(maxRel, blockRelTc(u8, b));
+        r2 = b.next;
+      }
+    }
+  });
+  out.tailUnits = maxRel + Math.round(40 / msPerUnit);
+  out.ok = true;
+  return out;
+}
+function joinWebmU8(arrs, spansMs){
+  var parsed = [];
+  for(var i = 0; i < arrs.length; i++){
+    var pp = webmParse(arrs[i]);
+    if(!pp.ok) return null;
+    parsed.push(pp);
+  }
+  var p0 = parsed[0];
+  var msPerUnit = p0.scale / 1000000;
+  var offsets = [], off = 0;
+  parsed.forEach(function(pp, i){
+    offsets.push(off);
+    var spanU = (spansMs && spansMs[i] > 0) ? spansMs[i] / msPerUnit : (pp.lastTc - pp.firstTc) + pp.tailUnits;
+    off += spanU;
+  });
+  var totalUnits = off;
+  if(!(totalUnits > 0)) return null;
+  var pieces = [];
+  pieces.push(arrs[0].subarray(p0.ebmlStart, p0.ebmlEnd));
+  /* Segment with unknown size (streaming style), so no size bookkeeping. */
+  pieces.push(new Uint8Array([0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]));
+  /* Info rebuilt with a true Duration. The old SeekHead is dropped: its
+     stored positions would be wrong after the rebuild, and players read
+     a short file sequentially without one. */
+  var infoParts = [], infoLen = 0;
+  p0.infoChildren.forEach(function(c){
+    if(c.id === 0x4489) return;
+    var sub = arrs[0].subarray(c.start, c.end);
+    infoParts.push(sub); infoLen += sub.length;
+  });
+  var durBytes = new Uint8Array(8);
+  new DataView(durBytes.buffer).setFloat64(0, totalUnits);
+  var durEl = concatU8([new Uint8Array([0x44, 0x89, 0x88]), durBytes]);
+  infoParts.push(durEl); infoLen += durEl.length;
+  pieces.push(concatU8([new Uint8Array([0x15, 0x49, 0xA9, 0x66]), ebmlEncodeSize(infoLen)].concat(infoParts)));
+  pieces.push(arrs[0].subarray(p0.tracks.start, p0.tracks.end));
+  var made = 0;
+  parsed.forEach(function(pp, i){
+    var u8 = arrs[i];
+    pp.clusters.forEach(function(cl){
+      var newTc = Math.max(0, Math.round(cl.tcVal - pp.firstTc + offsets[i]));
+      var childPieces = [], contentLen = 0;
+      cl.children.forEach(function(ch){
+        if(ch.id === 0xE7){
+          var tb = ebmlUintEl(0xE7, newTc, ch.size);
+          childPieces.push(tb); contentLen += tb.length;
+        } else {
+          var sub = u8.subarray(ch.start, ch.end);
+          childPieces.push(sub); contentLen += sub.length;
+        }
+      });
+      pieces.push(concatU8([new Uint8Array([0x1F, 0x43, 0xB6, 0x75]), ebmlEncodeSize(contentLen)]));
+      childPieces.forEach(function(cp){ pieces.push(cp); });
+      made++;
+    });
+  });
+  if(!made) return null;
+  return new Blob(pieces, { type: "video/webm" });
+}
+function joinWebmParts(blobs, spansMs){
+  if(!blobs || !blobs.length) return Promise.resolve(null);
+  return Promise.all(blobs.map(blobToU8)).then(function(arrs){
+    try{ return joinWebmU8(arrs, spansMs); }catch(e){ return null; }
+  }).catch(function(){ return null; });
+}
+function webmInfo(blob){
+  return blobToU8(blob).then(function(u8){
+    var pp = webmParse(u8);
+    if(!pp.ok) return { ok: false };
+    var msPerUnit = pp.scale / 1000000;
+    var est = ((pp.lastTc - pp.firstTc) + pp.tailUnits) * msPerUnit;
+    return { ok: true, hasDuration: pp.hasDuration,
+      durationMs: Math.round(pp.hasDuration && pp.durationUnits > 0 ? pp.durationUnits * msPerUnit : est),
+      clusters: pp.clusters.length, scale: pp.scale };
+  }).catch(function(){ return { ok: false }; });
+}
 function storeClipBlobs(ep, fromMs, toMs){
   var jobs = [];
+  var chain = Promise.resolve();
   [["camera", "camBlobId", "camMime", "camParts"], ["screen", "scrBlobId", "scrMime", "scrParts"]].forEach(function(cfg){
     var segs = clipSegments(cfg[0], fromMs, toMs);
     if(!segs.length) return;
-    var parts = [];
-    segs.forEach(function(s){
-      var bid = newBlobId("clip");
-      var mime = (s.blob && s.blob.type) || clipMime || "video/webm";
-      parts.push({ blobId: bid, mime: mime });
-      jobs.push(idbPut(bid, s.blob).catch(function(){}));
+    chain = chain.then(function(){
+      function saveParts(list){
+        var parts = [];
+        list.forEach(function(it){
+          var bid = newBlobId("clip");
+          parts.push({ blobId: bid, mime: it.mime });
+          jobs.push(idbPut(bid, it.blob).catch(function(){}));
+        });
+        ep[cfg[3]] = parts;
+        ep[cfg[1]] = parts[0].blobId;   /* first part, for older readers */
+        ep[cfg[2]] = parts[0].mime;
+      }
+      var rawParts = segs.map(function(s){ return { blob: s.blob, mime: (s.blob && s.blob.type) || clipMime || "video/webm" }; });
+      if(!isWebmMime(rawParts[0].mime)){ saveParts(rawParts); return null; }
+      /* WebM: join the segments into ONE proper file before storing, so
+         the saved clip plays as a single clip with a real duration and
+         downloads as one file. If the join is not possible for these
+         segments, the segment files are stored as they are. */
+      var spans = segs.map(function(s){ return Math.max(0, s.t1 - s.t0); });
+      return joinWebmParts(segs.map(function(s){ return s.blob; }), spans).then(function(joined){
+        if(joined && joined.size) saveParts([{ blob: joined, mime: "video/webm" }]);
+        else saveParts(rawParts);
+      }).catch(function(){ saveParts(rawParts); });
     });
-    ep[cfg[3]] = parts;
-    ep[cfg[1]] = parts[0].blobId;   /* first part, for older readers */
-    ep[cfg[2]] = parts[0].mime;
   });
-  return Promise.all(jobs);
+  return chain.then(function(){ return Promise.all(jobs); });
 }
 function startLeaveEpisode(trigger){
   if(!currentAttempt || !examActive || submittingExam) return null;
@@ -3988,59 +4226,100 @@ function makeClipCard(att, entry, attId){
     (clip.hostUploaded ? " · On the teacher computer" : clip.onDeviceOnly ? " · On this device only (host upload did not go through)" : "");
   card.appendChild(meta);
   [["camBlobId", "camParts", "Camera clip", "camera"], ["scrBlobId", "scrParts", "Screen clip", "screen"]].forEach(function(cfg){
-    /* Parts: clips are stored as a list of short, complete video files.
-       Older clips hold a single file under camBlobId / scrBlobId. */
+    /* Parts: a clip source is stored as a list of video files. New WebM
+       clips are ONE joined file (see joinWebmParts); MP4 clips and older
+       WebM clips can hold several segment files, each a complete file.
+       Older clips may hold a single file under camBlobId / scrBlobId. */
     var parts = [];
     var legacy = !clip[cfg[1]];
     if(clip[cfg[1]] && clip[cfg[1]].length) parts = clip[cfg[1]].filter(function(p){ return p && p.blobId; });
     else if(clip[cfg[0]]) parts = [{ blobId: clip[cfg[0]], mime: cfg[0] === "camBlobId" ? clip.camMime : clip.scrMime }];
     if(!parts.length) return;
     var lab = document.createElement("p"); lab.className = "small muted"; lab.style.margin = "10px 0 0";
-    lab.textContent = cfg[2] + (parts.length > 1 ? " · part 1 of " + parts.length + " (plays through on its own)" : "") + ":";
+    lab.textContent = cfg[2] + ":";
     var vid = document.createElement("video"); vid.className = "ev-video"; vid.controls = true; vid.preload = "metadata"; vid.playsInline = true;
     vid.setAttribute("aria-label", cfg[2] + " for: " + (clip.reason || clip.trigger || ""));
     var note = document.createElement("p"); note.className = "small"; note.style.margin = "6px 0 0"; note.style.display = "none";
+    var drow = document.createElement("div"); drow.style.marginTop = "6px";
+    card.appendChild(lab); card.appendChild(vid); card.appendChild(note); card.appendChild(drow);
     var urls = new Array(parts.length).fill(null);
     var cur = 0;
-    function loadPart(i, autoplay){
-      cur = i;
-      lab.textContent = cfg[2] + (parts.length > 1 ? " · part " + (i + 1) + " of " + parts.length + (i === 0 ? " (plays through on its own)" : "") : "") + ":";
-      note.style.display = "none";
-      var u = urls[i];
-      if(u){ vid.src = u; if(autoplay) vid.play().catch(function(){}); return; }
-      blobObjectUrl(parts[i].blobId).then(function(u2){
-        if(!u2){ note.textContent = cfg[2] + ": file not found on this device."; note.style.display = "block"; return; }
-        urls[i] = u2; vid.src = u2; if(autoplay) vid.play().catch(function(){});
-      });
-    }
-    vid.addEventListener("ended", function(){ if(cur < parts.length - 1) loadPart(cur + 1, true); });
-    vid.addEventListener("error", function(){
-      if(vid.error && cur === 0 && parts.length === 1){
-        note.textContent = "This clip would not play in this browser. Use Download below to save it and open it in a video player app.";
-      } else if(vid.error){
-        note.textContent = "Part " + (cur + 1) + " would not play in this browser. Use the Download links below to save the parts and open them in a video player app.";
-      }
-      if(vid.error) note.style.display = "block";
-    });
-    card.appendChild(lab); card.appendChild(vid); card.appendChild(note);
-    var drow = document.createElement("div"); drow.style.marginTop = "6px";
-    parts.forEach(function(p, i){
-      var a = document.createElement("a"); a.className = "small"; a.style.marginRight = "14px";
-      a.textContent = "Download " + cfg[3] + " clip" + (parts.length > 1 ? " part " + (i + 1) : "");
-      a.setAttribute("aria-label", "Download " + cfg[2] + (parts.length > 1 ? " part " + (i + 1) : ""));
-      blobObjectUrl(p.blobId).then(function(u){
-        if(u){ urls[i] = urls[i] || u; a.href = u; a.download = cfg[3] + "-clip" + (parts.length > 1 ? "-part-" + (i + 1) : "") + "." + clipExt(p.mime); }
-        else a.style.display = "none";
-      });
-      drow.appendChild(a);
-    });
-    card.appendChild(drow);
-    if(legacy){
+    function showLegacyNote(){
+      if(!legacy) return;
       var oldNote = document.createElement("p"); oldNote.className = "small muted"; oldNote.style.margin = "6px 0 0";
       oldNote.textContent = "This clip was saved by the older recorder, which stored clips incompletely, so it may not play, and a clip stored that way cannot be repaired. Clips from exams taken after the fix are saved in the new format and play here.";
       card.appendChild(oldNote);
     }
-    loadPart(0, false);
+    function addDownload(urlPromise, filename, label){
+      var a = document.createElement("a"); a.className = "small"; a.style.marginRight = "14px";
+      a.textContent = label;
+      a.setAttribute("aria-label", label);
+      urlPromise.then(function(u){ if(u){ a.href = u; a.download = filename; } else a.style.display = "none"; });
+      drow.appendChild(a);
+      return a;
+    }
+    function playParts(){
+      function loadPart(i, autoplay){
+        cur = i;
+        lab.textContent = cfg[2] + (parts.length > 1 ? " · part " + (i + 1) + " of " + parts.length + (i === 0 ? " (plays through on its own)" : "") : "") + ":";
+        note.style.display = "none";
+        var u = urls[i];
+        if(u){ vid.src = u; if(autoplay) vid.play().catch(function(){}); return; }
+        blobObjectUrl(parts[i].blobId).then(function(u2){
+          if(!u2){ note.textContent = cfg[2] + ": file not found on this device."; note.style.display = "block"; return; }
+          urls[i] = u2; vid.src = u2; if(autoplay) vid.play().catch(function(){});
+        });
+      }
+      vid.addEventListener("ended", function(){ if(cur < parts.length - 1) loadPart(cur + 1, true); });
+      vid.addEventListener("error", function(){
+        if(!vid.error) return;
+        note.textContent = parts.length === 1
+          ? "This clip would not play in this browser. Use Download below to save it and open it in a video player app."
+          : "Part " + (cur + 1) + " would not play in this browser. Use the Download links below to save the parts and open them in a video player app.";
+        note.style.display = "block";
+      });
+      parts.forEach(function(p, i){
+        addDownload(blobObjectUrl(p.blobId).then(function(u){ if(u) urls[i] = urls[i] || u; return u; }),
+          cfg[3] + "-clip" + (parts.length > 1 ? "-part-" + (i + 1) : "") + "." + clipExt(p.mime),
+          "Download " + cfg[3] + " clip" + (parts.length > 1 ? " part " + (i + 1) : ""));
+      });
+      showLegacyNote();
+      loadPart(0, false);
+    }
+    function playJoined(blob){
+      var u = URL.createObjectURL(blob);
+      vid.src = u;
+      lab.textContent = cfg[2] + ":";
+      vid.addEventListener("error", function(){
+        if(!vid.error) return;
+        note.textContent = "This clip would not play in this browser. Use Download below to save it and open it in a video player app.";
+        note.style.display = "block";
+        showLegacyNote();
+      });
+      addDownload(Promise.resolve(u), cfg[3] + "-clip.webm", "Download " + cfg[3] + " clip");
+    }
+    var firstMime = parts[0].mime || (cfg[0] === "camBlobId" ? clip.camMime : clip.scrMime) || "";
+    if(isWebmMime(firstMime)){
+      /* WebM: play and download ONE joined file with a real duration, so
+         it plays start to end in one go here and in any player app. A
+         single file that already carries a Duration (saved by the new
+         recorder) is used as it is; anything else is joined or fixed
+         here, which also repairs multi-part WebM clips saved by the
+         previous build. If the join fails, fall back to the parts. */
+      lab.textContent = cfg[2] + " · preparing one file...";
+      Promise.all(parts.map(function(p){ return idbGet(p.blobId); })).then(function(blobs){
+        if(blobs.some(function(b){ return !b; })) throw new Error("missing part");
+        if(blobs.length === 1){
+          return webmInfo(blobs[0]).then(function(info){
+            if(info.ok && info.hasDuration){ playJoined(blobs[0]); return null; }
+            return joinWebmParts(blobs, null).then(function(j){ if(j) playJoined(j); else playParts(); });
+          });
+        }
+        return joinWebmParts(blobs, null).then(function(j){ if(j) playJoined(j); else playParts(); });
+      }).catch(function(){ playParts(); });
+    } else {
+      playParts();
+    }
   });
   if(!clip.camBlobId && !clip.scrBlobId && !(clip.camParts && clip.camParts.length) && !(clip.scrParts && clip.scrParts.length)){
     var none = document.createElement("p"); none.className = "muted small"; none.style.margin = "8px 0 0";
@@ -5252,6 +5531,7 @@ if(window.__SEP_TEST__){
     examInfo: function(){ return { code: EXAM.code, title: EXAM.title, kind: EXAM.kind, total: TOTAL_MARKS, auto: AUTO_MAX, nq: EXAM.questions.length, types: EXAM.questions.map(function(q){ return q.type; }) }; },
     idbStats: idbStats, idbPut: idbPut, idbGet: idbGet, idbDelete: idbDelete,
     assembleClipBlob: assembleClipBlob, storeClipBlobs: storeClipBlobs,
+    joinWebmParts: joinWebmParts, webmInfo: webmInfo,
     startLeaveEpisode: startLeaveEpisode,
     openBuilder: openBuilder, saveBuilder: saveBuilder,
     ensureFulltestSeed: ensureFulltestSeed, fulltestSeedPromise: function(){ return fulltestSeedPromise; },
