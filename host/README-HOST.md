@@ -4,8 +4,11 @@
 
 Your own laptop is the host.
 
-- The teacher side runs on your laptop.
-- Students open **one single link** in their browser and join with a code.
+- The teacher side runs on your laptop, on port 8080, bound to this
+  machine only. Nothing from the network or a tunnel can reach it.
+- Students get a **separate student page** on port 8081. It is a different
+  file with no teacher code in it at all: no PIN, no dashboard, nothing to
+  find. Students open **one single link** and join with a code.
 - Every paper, every student answer, every file and every evidence snap is
   saved **on your machine**, in the `SecureExamData` folder in your home
   folder (outside the code, so updates never touch it).
@@ -24,7 +27,8 @@ Your own laptop is the host.
 ## Start the host
 
 Keep the `host` folder where it is: inside the `secure-exam-portal` folder,
-next to `index.html`. Do not move `server.js` out of the `host` folder.
+next to `index.html` and `student.html`. Do not move `server.js` out of the
+`host` folder.
 
 ### Mac
 
@@ -48,8 +52,8 @@ next to `index.html`. Do not move `server.js` out of the `host` folder.
 When it starts, it prints the links, for example:
 
 ```
-Teacher link (on this laptop):  http://localhost:8080
-Student link (same Wi-Fi):      http://192.168.1.20:8080
+TEACHER app (this laptop only):  http://localhost:8080
+STUDENT page (same Wi-Fi):       http://192.168.1.20:8081
 ```
 
 ## Teacher flow
@@ -75,8 +79,9 @@ Students need only two things: the link and the code.
 
 ### Students on the same Wi-Fi (for example, one lab or one classroom)
 
-Share the **same Wi-Fi link** printed at startup, for example
-`http://192.168.1.20:8080`, plus the assessment code.
+Share the **same Wi-Fi student link** printed at startup, for example
+`http://192.168.1.20:8081`, plus the assessment code. The teacher app has a
+"Copy student link" button that builds the full link with the code in it.
 
 ### Students on the internet
 
@@ -88,10 +93,13 @@ tunnel:
 2. While the host is running, open a second terminal and run:
 
    ```
-   cloudflared tunnel --url http://localhost:8080
+   cloudflared tunnel --url http://localhost:8081
    ```
 
-3. It prints an `https://...` link. Share **that** link plus the code.
+   Always tunnel port **8081** (the student page), never 8080.
+3. It prints an `https://...` link. Paste it once into the **Student link
+   base** box in the teacher app's Admin section, then use the "Copy
+   student link" buttons: they copy the tunnel link with the code in it.
    The link changes every time you start the tunnel, so share the new one
    for each exam.
 
@@ -102,9 +110,12 @@ evidence snaps arrive on your laptop automatically.
 
 ## Student link, roster, deadline, extra time, export
 
-- **Student link:** share the link ending in `/student` (the host prints
-  it, and the teacher page has a "Copy student link" button). That link
-  never shows the teacher side. Use the normal link only for yourself.
+- **Student link:** the teacher app's "Copy student link" buttons copy
+  `<student link base>/?code=<CODE>`. The base is the tunnel link you
+  pasted into Admin, or, if that box is empty, this machine's address on
+  port 8081. Students only ever reach the student page on port 8081.
+  The teacher app on port 8080 listens to this laptop only, and the
+  teacher APIs do not exist on the student port at all.
 - **Teacher PIN:** the page checks the PIN against the host every time in
   host mode, and asks again on each fresh load. If you start the host
   with a new `TEACHER_PIN`, first stop the old host fully (Ctrl+C) or the
@@ -121,16 +132,43 @@ evidence snaps arrive on your laptop automatically.
 - **Export:** "Download all submissions (.zip)" in the attempts view gives
   one folder per student: answers, code files, uploaded files, evidence
   and the log.
+- **Allow resume:** if a student's laptop dies or crashes mid-exam, press
+  "Allow resume" on their attempt. They rejoin on any machine with the
+  same link and roll number and get back the work saved on the host
+  (the page saves every 20 seconds). One approval allows one rejoin.
+  The exam clock kept running while they were gone; add extra time if
+  the break was not their fault.
+- **Import submission file:** if the host or internet was down at the
+  end, the student's page offers a "Download submission file" button.
+  The student hands you that one file, and "Import submission file" in
+  the attempts view loads it like a normal submission.
+
+## If something fails mid-exam
+
+The exam is built to survive failures after a student has started:
+
+- **Your laptop sleeps, dies, or the internet drops:** students keep
+  working. Their page holds the whole exam, saves on their own device,
+  and sends everything when the host returns. If it never returns, the
+  student downloads a submission file at the end and hands it to you
+  (see Import submission file above).
+- **A student's laptop dies:** Allow resume (above).
+- **A student's internet drops:** same as the host dropping. The work
+  waits on the student's device and sends itself on reconnect.
+- Still plug your laptop into power and turn off sleep during the exam:
+  a student who has not opened the link yet cannot start while the host
+  is down.
 
 ## Rules to remember
 
-- **The laptop must stay on and awake for the whole exam.**
-  If it sleeps, or you close the lid, the exam stops for everyone.
-  Plug it into power and turn off sleep during the exam.
 - Keep the host window (Terminal / black window) open. Closing it stops
   the host.
 - One attempt per roll number: a student who finished or quit cannot join
-  the same assessment again.
+  the same assessment again (unless you allow a resume while it is still
+  in progress).
+- Students need a laptop or desktop browser (Chrome, Edge, Brave,
+  Firefox, or Safari on Mac). iPhones and iPads cannot share their whole
+  screen with any website, so they cannot take a gated exam.
 
 ## Where your data lives
 
@@ -174,10 +212,12 @@ while you keep it running.
 ## Troubleshooting
 
 - **"Port is busy" / the host will not start:**
-  Something else is using port 8080. Use another port:
-  Mac/Linux: `PORT=8090 ./start-mac-linux.sh`
-  Windows: `set PORT=8090` then run `start-windows.bat`.
-  Then use `http://localhost:8090` as the link.
+  Something else is using port 8080 or 8081 (often an old host still
+  running; stop it with Ctrl+C first). Or use other ports:
+  Mac/Linux: `PORT=8090 STUDENT_PORT=8092 ./start-mac-linux.sh`
+  Windows: `set PORT=8090` and `set STUDENT_PORT=8092`, then run
+  `start-windows.bat`. Then use `http://localhost:8090` as the teacher
+  link and tunnel port 8092 for students.
 - **A student cannot open the link:**
   Check the student is on the same Wi-Fi as your laptop, or use the
   Cloudflare tunnel link for internet students. Also check your laptop did
@@ -187,6 +227,6 @@ while you keep it running.
 - **Forgot the PIN:**
   The PIN is the `TEACHER_PIN` you set. If you never set one, it is `1234`.
   Stop the host, start it again with a new `TEACHER_PIN`, and use that.
-- **The page says index.html was not found:**
+- **The page says a page file was not found:**
   The `host` folder must sit inside the `secure-exam-portal` folder, next
-  to `index.html`. Move it back and start again.
+  to `index.html` and `student.html`. Move it back and start again.

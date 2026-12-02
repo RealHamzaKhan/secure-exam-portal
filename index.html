@@ -408,9 +408,10 @@
 </head>
 <body>
 <script>
-/* Student-only link: ?student=1, ?view=student, or window.__STUDENT_ONLY
-   injected by the host /student route. Hides every teacher entry point for
-   this page load (CSS above) and boots straight to the student join screen. */
+/* Legacy fallback only (no longer the shared student link; students use
+   the separate student page on port 8081): ?student=1 or ?view=student
+   hides every teacher entry point for this page load (CSS above) and
+   boots straight to the student join screen. */
 try{
   var _sq = new URLSearchParams(window.location.search);
   if(window.__STUDENT_ONLY === true || _sq.get("student") === "1" || _sq.get("view") === "student"){
@@ -901,7 +902,9 @@ try{
     <div id="hostPanel" hidden style="margin-top:26px">
       <p class="seclabel" style="margin:0 0 4px">Admin &amp; host setup</p>
       <h2 style="margin:0">Host mode: connected to the teacher computer</h2>
-      <p class="small muted" style="margin:6px 0 0;max-width:70ch;line-height:1.6">The three sides stay separate. <strong>Admin</strong> is the teacher computer: it runs the host, holds every file and snap, and gives out the link. <strong>Teacher</strong> (this side, PIN protected) makes classrooms, builds and publishes assessments, and reviews attempts. <strong>Students</strong> only open the link, type a code, and give the exam. They never see this side.</p>
+      <p class="small muted" style="margin:6px 0 0;max-width:70ch;line-height:1.6">The three sides stay separate. <strong>Admin</strong> is the teacher computer: it runs the host, holds every file and snap, and gives out the link. <strong>Teacher</strong> (this side, PIN protected) makes classrooms, builds and publishes assessments, and reviews attempts. <strong>Students</strong> only open the student link, type a code, and give the exam. They never see this side.</p>
+      <p class="msg good" id="hostStatusLine" style="margin:14px 0 0">Host status: checking whether a host answers on this address...</p>
+      <p class="msg warn" id="hostResilienceLine" style="margin:10px 0 0">If this laptop sleeps or the internet drops, students keep working: their page saves on their own device and sends everything when the host returns, or gives them a submission file to hand to you.</p>
 
       <div class="card" style="margin-top:16px">
         <h3 style="margin:0 0 6px">Classrooms</h3>
@@ -916,22 +919,30 @@ try{
 
       <div class="card" style="margin-top:16px">
         <h3 style="margin:0 0 6px">Student link</h3>
-        <p class="small muted" style="margin:0 0 10px;line-height:1.55">Share this link with students. It never shows the teacher side.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <p class="small muted" style="margin:0 0 10px;line-height:1.55">Share this link with students. It opens the separate student page, which has no teacher side at all.</p>
+        <label class="f" for="studentLinkBase" style="margin-top:4px">Student link base</label>
+        <input type="text" id="studentLinkBase" placeholder="https://xxxx.trycloudflare.com" autocomplete="off" spellcheck="false" />
+        <p class="hint" style="margin:6px 0 0">Start your tunnel on port 8081, paste its https link here once, for example https://xxxx.trycloudflare.com</p>
+        <p class="hint" style="margin:6px 0 0">Leave it empty in the classroom: the link then uses this laptop's address on port 8081, for example the Wi-Fi address with :8081.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px">
           <label for="studentLinkSel" style="font-weight:600;font-size:14px">Assessment</label>
           <select id="studentLinkSel" style="width:auto;min-width:200px;padding:8px 10px"></select>
           <button class="btn primary" id="copyStudentLinkBtn" type="button">Copy student link</button>
           <span class="small" id="copyStudentLinkMsg" style="font-weight:600"></span>
         </div>
-        <p class="hint" style="margin:8px 0 0">Pick an assessment and the link opens the student entry with that exam code already filled in. Pick "No assessment picked" for a plain student link.</p>
+        <p class="hint" style="margin:8px 0 0">Pick an assessment and the link opens the student page with that exam code already filled in. Pick "No assessment picked" for a plain student link.</p>
+        <label class="f" for="studentLinkPreview" style="margin-top:12px">Link to share (select and copy by hand if the copy button fails in your browser)</label>
+        <input type="text" id="studentLinkPreview" readonly style="font-family:'JetBrains Mono',monospace;font-size:13.5px" />
+        <p class="small" style="margin:10px 0 0;line-height:1.55">Students only ever see the student page on port 8081. This teacher app stays on this laptop (port 8080, this machine only) and is never shared.</p>
       </div>
 
       <div class="card" style="margin-top:16px">
         <h3 style="margin:0 0 6px">How to use the host, step by step</h3>
         <ol class="rules" style="margin:4px 0">
-          <li><strong>Admin (teacher computer):</strong> in the project repo, run <span class="code-chip">node host/server.js</span> on the teacher laptop and keep it on. Open the address it prints. For students outside the room, share the tunnel link the host prints. The laptop must stay awake for the whole exam.</li>
+          <li><strong>Admin (teacher computer):</strong> in the project repo, run <span class="code-chip">node host/server.js</span> on the teacher laptop and keep it on. It runs two separate ports: this teacher app on <strong>port 8080, this laptop only</strong> (never shared, no tunnel), and the student page on <strong>port 8081</strong>, which is the only thing a tunnel exposes. Open the teacher address it prints (http://localhost:8080). The laptop must stay awake for the whole exam.</li>
           <li><strong>Teacher:</strong> sign in with the PIN here, create a classroom above, build the assessment, then use <strong>Publish to host</strong> in the assessment editor and pick the classroom.</li>
-          <li><strong>Students:</strong> open the same link on their own laptops, go to Student entry, and type their name, roll number and the assessment code. Their answers, snaps and files go straight to the teacher computer.</li>
+          <li><strong>Students:</strong> open the student link (Copy student link above) on their own laptops and type their name, roll number and the assessment code. The student page is a different page with no teacher code in it, so there is no way from it to this side. Their answers, snaps and files go straight to the teacher computer.</li>
+          <li><strong>If the laptop or internet fails:</strong> students keep working on their own device. Their page saves everything there and sends it when the host returns. If it cannot send, it gives the student a submission file (<span class="code-chip">submission_CODE_roll.json</span>) to hand to you, and you bring it in with <strong>Import submission file</strong> in the Attempts section below.</li>
           <li><strong>Review:</strong> host attempts appear in the Attempts list below with a <span class="pill good">Host</span> tag, next to attempts saved on this device. Open one to read answers, workspace blocks, the log, evidence and snaps, and to mark.</li>
           <li><strong>One roll, one attempt:</strong> the host refuses a second running attempt for the same roll number, and refuses joining again after a finish or a quit.</li>
           <li><strong>GitHub Pages copy:</strong> the same page on GitHub Pages has no host behind it, so it runs in local mode exactly as before: everything stays in that one browser. Host mode only turns on when the page is served by the teacher host.</li>
@@ -953,6 +964,12 @@ try{
     <p class="small" id="storageLine" style="margin:18px 0 0">Storage used on this device: checking...</p>
     <p class="hint" style="max-width:74ch">Files, materials and evidence pictures are saved in this browser's IndexedDB on this device, which has hundreds of MB to GB of room, not the small local storage limit. Honest note: in this local version that is still this device's own storage. An online database comes with the server version. Free tiers exist, for example Cloudflare R2 (10 GB free) and Supabase (1 GB free). The choice is yours later.</p>
     <p class="seclabel" style="margin:20px 0 0">Attempts</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+      <button class="btn" id="importSubBtn" type="button">Import submission file</button>
+      <input type="file" id="importSubFile" accept=".json,application/json" hidden />
+      <span class="small muted">For a student whose connection died: they hand you a file named submission_CODE_roll.json. Import it here and it joins the attempts below.</span>
+    </div>
+    <p class="inline-note" id="importSubMsg" style="display:none"></p>
     <div id="attemptList"></div>
     <div class="doc-section">
       <h2>Exam settings</h2>
@@ -1104,6 +1121,14 @@ try{
       <button class="btn small" id="attExt10" type="button">+10 min</button>
       <button class="btn small" id="attExt30" type="button">+30 min</button>
       <span class="small muted" id="attExtInfo"></span>
+    </div>
+    <div id="attResumeRow" hidden style="margin:8px 0 6px;border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:11px;padding:12px 14px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span class="small" style="font-weight:600;color:var(--ink-strong)">Student was cut off mid-exam?</span>
+        <button class="btn small" id="attResumeBtn" type="button">Allow resume</button>
+        <span class="small" id="attResumeMsg" style="font-weight:600"></span>
+      </div>
+      <p class="small muted" style="margin:8px 0 0;line-height:1.55">Use when a student's laptop died or crashed. The student rejoins with the same student link and roll number and gets back the work saved on the host. The exam clock kept running while they were gone; add extra time if the break was not their fault. One approval allows one rejoin.</p>
     </div>
     <div class="statrow" style="margin-top:0">
       <div class="stat"><b id="attScore">0</b><span>Total score</span></div>
@@ -5913,20 +5938,25 @@ if(guideBtn) guideBtn.addEventListener("click", function(){
     "## The three sides",
     "- Admin: the teacher computer. It runs the host, holds all files, snaps and attempts, and gives out the link.",
     "- Teacher: signs in with the PIN on the teacher computer link. Creates classrooms, builds assessments, publishes them, reviews attempts and marks.",
-    "- Student: opens the link, goes to Student entry, types name, roll number and the assessment code. Nothing else is needed.", "",
+    "- Student: opens the student link (the separate student page on port 8081), types name, roll number and the assessment code. The student page has no teacher side in it at all. Nothing else is needed.", "",
     "## Run the host (teacher laptop, Mac or Windows)",
     "1. Clone or download this repo.",
     "2. In the repo folder run: node host/server.js",
-    "3. Keep the laptop on and awake for the whole exam. The host prints the address to open.",
-    "4. Same room: students open the laptop address on the class Wi-Fi. From outside: share the tunnel link the host prints.", "",
+    "3. Keep the laptop on and awake for the whole exam. The host runs TWO ports: the teacher app on port 8080, bound to this laptop only (127.0.0.1), and the student page on port 8081. Never tunnel or share port 8080.",
+    "4. Teacher: open http://localhost:8080 on the laptop itself.",
+    "5. Same room: students open http://<laptop Wi-Fi address>:8081. From outside: start the tunnel on port 8081 only (for example cloudflared tunnel --url http://localhost:8081), then paste its https link once in the Student link base box in Admin. Copy student link then gives the full link with the exam code.", "",
     "## Teacher steps",
-    "1. Open the host address, go to Teacher, sign in with the PIN.",
+    "1. Open http://localhost:8080, go to Teacher, sign in with the PIN.",
     "2. Create a classroom (Admin and host setup section).",
     "3. Build the assessment (or edit one), save it, pick the classroom in the Publish to host row, and press Publish to host.",
-    "4. Give students the link and the assessment code (not the classroom code).",
+    "4. Give students the student link (Copy student link) and the assessment code (not the classroom code). Students only ever see the student page on port 8081. This teacher app stays on this laptop (port 8080, this machine only) and is never shared.",
     "5. After the exam, host attempts are in the Attempts list with a Host tag. Open one to review and mark.", "",
+    "## If the laptop or the internet fails",
+    "- If this laptop sleeps or the internet drops, students keep working: their page saves on their own device and sends everything when the host returns, or gives them a submission file to hand to you.",
+    "- The file is named submission_CODE_roll.json. Bring it in with Import submission file in the Attempts section (there is one per assessment too). If a host is running it is imported into the host; with no host it is stored on this device with an Imported file tag.",
+    "- Keep the laptop plugged in and awake for the whole exam anyway: no plan brings back a host that stays off.", "",
     "## Student steps",
-    "1. Open the link in Chrome on a laptop. Go to Student entry.",
+    "1. Open the student link in Chrome on a laptop.",
     "2. Type name, roll number and the assessment code.",
     "3. System check: camera on, share the ENTIRE screen, full screen, tick consent, then Start.",
     "4. The whole paper is on one page. Build answers in your own workspace blocks and label each block with its question (Q1, Q2...).",
@@ -6746,16 +6776,44 @@ if(STUDENT_ONLY){
   if(sc2) sc2.value = window.__SEP_PRESET_CODE__;
 }
 
-/* ---------- Copy student link ---------- */
+/* ---------- Copy student link ----------
+   The student page is a SEPARATE page served on port 8081. This teacher
+   app stays on port 8080 on this laptop only and is never the link.
+   The link is: <Student link base, set by the teacher> + "/?code=<CODE>".
+   With no base set, the fallback is this page's hostname on port 8081. */
+function normalizeStudentLinkBase(v){
+  return String(v == null ? "" : v).trim().replace(/\/+$/, "");
+}
+var STUDENT_LINK_BASE_KEY = "sep_student_link_base_v1";
+function getStudentLinkBase(){
+  try{ return normalizeStudentLinkBase(localStorage.getItem(STUDENT_LINK_BASE_KEY) || ""); }catch(e){ return ""; }
+}
+function setStudentLinkBase(v){
+  var n = normalizeStudentLinkBase(v);
+  try{ localStorage.setItem(STUDENT_LINK_BASE_KEY, n); }catch(e){}
+  return n;
+}
+function fallbackStudentLinkBase(loc){
+  loc = loc || window.location;
+  var proto = (loc && (loc.protocol === "https:" || loc.protocol === "http:")) ? loc.protocol : "http:";
+  var host = (loc && loc.hostname) ? loc.hostname : "localhost";
+  return proto + "//" + host + ":8081";
+}
+function buildStudentLink(baseRaw, code, loc){
+  var base = normalizeStudentLinkBase(baseRaw);
+  if(!base) base = fallbackStudentLinkBase(loc);
+  var c = String(code == null ? "" : code).trim().toUpperCase();
+  return c ? base + "/?code=" + encodeURIComponent(c) : base + "/";
+}
 function studentLinkFor(code){
-  var base = window.location.origin + "/student";
-  return code ? base + "?code=" + encodeURIComponent(code) : base;
+  return buildStudentLink(getStudentLinkBase(), code);
 }
 function copyTextToClipboard(text, done){
   function fallback(){
     var ta = document.createElement("textarea");
     ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
+    document.body.appendChild(ta);
+    try{ ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); }catch(e){}
     var ok = false;
     try{ ok = document.execCommand("copy"); }catch(e){}
     ta.remove(); done(ok);
@@ -6784,7 +6842,13 @@ if(copyLinkBtn) copyLinkBtn.addEventListener("click", function(){
   var msg = document.getElementById("copyStudentLinkMsg");
   var link = studentLinkFor(sel ? sel.value : "");
   copyTextToClipboard(link, function(ok){
-    if(msg) msg.textContent = ok ? "Student link copied." : ("Copy failed. The link is: " + link);
+    if(ok){ if(msg) msg.textContent = "Student link copied."; return; }
+    /* Clipboard refused (non-secure page, older browser, permissions):
+       the link stays visible in the selectable box above the button, so
+       the teacher can copy it by hand in any browser. */
+    if(msg) msg.textContent = "Copy failed in this browser, copy the link text by hand.";
+    var prev = document.getElementById("studentLinkPreview");
+    if(prev){ try{ prev.focus(); prev.select(); }catch(e){} }
   });
 });
 
@@ -7214,13 +7278,23 @@ renderAssessments = function(){
     if(btns.querySelector(".copylinkbtn")) return;
     var cp = document.createElement("button"); cp.type = "button"; cp.className = "btn copylinkbtn";
     cp.textContent = "Copy student link";
+    var cps = document.createElement("span"); cps.className = "small copylinkmsg"; cps.style.fontWeight = "600"; cps.style.wordBreak = "break-all";
     cp.addEventListener("click", function(){
-      copyTextToClipboard(studentLinkFor(def.code), function(ok){
-        cp.textContent = ok ? "Student link copied" : "Copy failed";
+      var link = studentLinkFor(def.code);
+      copyTextToClipboard(link, function(ok){
+        if(ok){
+          cp.textContent = "Student link copied";
+          cps.textContent = "";
+        } else {
+          /* Show the link text itself so it can be copied by hand in
+             any browser where the clipboard is unavailable. */
+          cp.textContent = "Copy student link";
+          cps.textContent = "Copy failed in this browser, copy the link text by hand. " + link;
+        }
         setTimeout(function(){ cp.textContent = "Copy student link"; }, 2500);
       });
     });
-    btns.appendChild(cp);
+    btns.appendChild(cp); btns.appendChild(cps);
     var ex = document.createElement("button"); ex.type = "button"; ex.className = "btn";
     ex.textContent = "Download all submissions (.zip)";
     var st = document.createElement("span"); st.className = "small"; st.style.fontWeight = "600";
@@ -7241,6 +7315,477 @@ if(window.__SEP_TEST__){
     exportAssessmentZip: exportAssessmentZip, extendAttempt: extendAttempt,
     lockTeacherSide: lockTeacherSide,
     studentOnly: function(){ return STUDENT_ONLY; }
+  });
+}
+</script>
+<script>
+"use strict";
+/* ================= V20: separate student page links (port 8081),
+   submission file import, host status line =================
+   The teacher app (this page, port 8080, this laptop only) and the
+   student page (a different file, port 8081) are fully separate.
+   studentLinkFor / buildStudentLink / getStudentLinkBase /
+   setStudentLinkBase are defined with the copy-link code above and
+   reused here for the base field, the preview and the tests. */
+
+/* === V20-PURE-START === */
+function submissionField(obj, names){
+  if(!obj) return "";
+  for(var i = 0; i < names.length; i++){
+    var v = obj[names[i]];
+    if(v != null && String(v).trim() !== "") return String(v).trim();
+  }
+  return "";
+}
+function submissionCodeOf(p){ return submissionField(p, ["code", "assessmentCode", "examCode"]).toUpperCase(); }
+function submissionNameOf(p){ return submissionField(p, ["name", "studentName", "fullName"]); }
+function submissionRollOf(p){ return submissionField(p, ["roll", "rollNumber", "rollNo"]); }
+function isSubmissionPayload(o){
+  if(!o || typeof o !== "object" || Array.isArray(o)) return false;
+  if(!submissionCodeOf(o) || !submissionNameOf(o) || !submissionRollOf(o)) return false;
+  var hasWork = Array.isArray(o.answers) || Array.isArray(o.blocks) ||
+    (o.workspace && Array.isArray(o.workspace.blocks)) ||
+    Array.isArray(o.log) || Array.isArray(o.events);
+  return !!hasWork;
+}
+function parseSubmissionText(text){
+  var o = null;
+  try{ o = JSON.parse(String(text == null ? "" : text)); }catch(e){ return null; }
+  if(isSubmissionPayload(o)) return o;
+  /* Tolerate one wrapper level, e.g. { submission: {...} } or a saved
+     host payload under { payload: {...} }. */
+  if(o && typeof o === "object"){
+    var keys = ["submission", "payload", "attempt", "data"];
+    for(var i = 0; i < keys.length; i++){
+      if(isSubmissionPayload(o[keys[i]])) return o[keys[i]];
+    }
+  }
+  return null;
+}
+function submissionStatusForSubmit(p){
+  var s = String((p && p.status) || "").toLowerCase();
+  if(s === "quit") return "quit";
+  return "finished";
+}
+/* === V20-PURE-END === */
+
+/* ---------- Host status line (Admin section) ---------- */
+function refreshHostStatusLine(){
+  var el = document.getElementById("hostStatusLine");
+  if(!el) return;
+  if(typeof hostMode !== "undefined" && hostMode){
+    el.textContent = "Host status: a host is answering on this address. This teacher app is on port 8080, this laptop only. The student page is separate, on port 8081.";
+    el.className = "msg good";
+  } else {
+    el.textContent = "Host status: no host is answering on this address right now, so this page is in local mode and everything stays in this browser. Start the host on the teacher laptop to turn host mode on.";
+    el.className = "msg warn";
+  }
+  el.style.margin = "14px 0 0";
+}
+
+/* ---------- Student link base field + preview ---------- */
+function refreshStudentLinkPreview(){
+  var prev = document.getElementById("studentLinkPreview");
+  if(!prev) return;
+  var sel = document.getElementById("studentLinkSel");
+  var link = studentLinkFor(sel ? sel.value : "");
+  if(prev.tagName === "INPUT" || prev.tagName === "TEXTAREA") prev.value = link;
+  else prev.textContent = link;
+}
+function wireStudentLinkControls(){
+  var inp = document.getElementById("studentLinkBase");
+  if(inp && !inp._v20wired){
+    inp._v20wired = true;
+    inp.value = getStudentLinkBase();
+    inp.addEventListener("input", function(){
+      setStudentLinkBase(inp.value);
+      refreshStudentLinkPreview();
+    });
+    inp.addEventListener("change", function(){
+      inp.value = getStudentLinkBase();
+      refreshStudentLinkPreview();
+    });
+  }
+  var sel = document.getElementById("studentLinkSel");
+  if(sel && !sel._v20wired){
+    sel._v20wired = true;
+    sel.addEventListener("change", refreshStudentLinkPreview);
+  }
+  var cp = document.getElementById("copyStudentLinkBtn");
+  if(cp && !cp._v20wired){
+    cp._v20wired = true;
+    cp.addEventListener("click", function(){ setTimeout(refreshStudentLinkPreview, 50); });
+  }
+  refreshStudentLinkPreview();
+}
+
+/* ---------- Submission file import ---------- */
+var importExpectedCode = "";
+var importStatusEls = [];
+function showImportMsg(text){
+  var el = document.getElementById("importSubMsg");
+  if(el){ el.textContent = text; el.style.display = "block"; }
+  (importStatusEls || []).forEach(function(s){ if(s) s.textContent = text; });
+}
+function flattenSubmissionTimes(rec){
+  var t = (rec && rec.times && typeof rec.times === "object") ? rec.times : {};
+  function pick(names, src){
+    for(var i = 0; i < names.length; i++){ if(src && src[names[i]]) return src[names[i]]; }
+    return "";
+  }
+  if(!rec.startedAt) rec.startedAt = pick(["startedAt", "startTime", "start", "createdAt"], rec) || pick(["startedAt", "startTime", "start", "createdAt"], t);
+  if(!rec.finishedAt) rec.finishedAt = pick(["finishedAt", "finishTime", "submittedAt", "end", "endTime"], rec) || pick(["finishedAt", "finishTime", "submittedAt", "end", "endTime"], t);
+  return rec;
+}
+function submissionToLocalAttempt(payload){
+  var rec = JSON.parse(JSON.stringify(payload));
+  rec.code = submissionCodeOf(rec);
+  rec.name = submissionNameOf(rec);
+  rec.roll = submissionRollOf(rec);
+  flattenSubmissionTimes(rec);
+  if(!rec.log && rec.events) rec.log = rec.events;
+  if(!rec.blocks && rec.workspace && rec.workspace.blocks) rec.blocks = rec.workspace.blocks;
+  return normalizeHostAttempt(rec, {}).then(function(att){
+    att.id = "att_imp_" + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+    att.importedFile = true;
+    att.host = false;
+    delete att.hostId;
+    att.code = rec.code; att.name = rec.name; att.roll = rec.roll;
+    att.flags = att.flags || [];
+    att.events = att.events || [];
+    att.answers = att.answers || [];
+    att.clips = att.clips || [];
+    att.evidence = att.evidence || [];
+    att.teacherMarks = att.teacherMarks || {};
+    if(!att.workspace) att.workspace = { v: 2, blocks: rec.blocks || [] };
+    if(!att.status || att.status === "In progress") att.status = submissionStatusForSubmit(rec) === "quit" ? "Quit" : "Finished";
+    return att;
+  });
+}
+function importSubmissionPayload(payload, opts){
+  opts = opts || {};
+  var code = submissionCodeOf(payload);
+  var name = submissionNameOf(payload);
+  var roll = submissionRollOf(payload);
+  function done(res){ return res; }
+  if(opts.expectedCode && code !== String(opts.expectedCode).toUpperCase()){
+    var mismatch = "That file is for " + (code || "another exam") + ", not " + String(opts.expectedCode).toUpperCase() + ". Nothing was imported.";
+    showImportMsg(mismatch);
+    return Promise.resolve({ ok: false, reason: "code-mismatch", message: mismatch }).then(done);
+  }
+  var successLine = "Imported submission of " + name + " (" + roll + ")";
+  function importLocally(){
+    return submissionToLocalAttempt(payload).then(function(att){
+      var list = loadAttempts();
+      list.push(att);
+      saveAttempts(list);
+      showImportMsg(successLine);
+      if(typeof renderDashboard === "function") renderDashboard();
+      return { ok: true, via: "local", attempt: att };
+    }).catch(function(){
+      var failLine = "That submission could not be saved on this device. Nothing was imported.";
+      showImportMsg(failLine);
+      return { ok: false, reason: "save-failed", message: failLine };
+    });
+  }
+  if(typeof hostMode !== "undefined" && hostMode){
+    /* Host reachable: create the attempt on the host, then submit the
+       file's payload to it, exactly like a live student submit. */
+    return hostFetch("/api/attempts", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: code, name: name, roll: roll }) }, 10000)
+      .then(function(r){
+        return r.json().catch(function(){ return null; }).then(function(j){
+          if(!r.ok){
+            var hostMsg = j && (j.message || j.error);
+            var refusal = hostMsg ? String(hostMsg)
+              : (r.status === 409 ? "That student already has an exam running or submitted on the teacher computer. Nothing was imported."
+                : r.status === 403 ? "That student has already submitted this exam on the teacher computer. Nothing was imported."
+                : "The teacher computer refused the import (error " + r.status + "). Nothing was imported.");
+            showImportMsg(refusal);
+            return { ok: false, reason: "host-refused", status: r.status, message: refusal };
+          }
+          var attemptId = j && (j.attemptId || j.id);
+          if(!attemptId){
+            var noId = "The teacher computer did not accept the import. Nothing was imported.";
+            showImportMsg(noId);
+            return { ok: false, reason: "host-no-attempt", message: noId };
+          }
+          var submitPayload = JSON.parse(JSON.stringify(payload));
+          submitPayload.token = (j && j.token) || submitPayload.token || "";
+          submitPayload.status = submissionStatusForSubmit(payload);
+          submitPayload.code = code; submitPayload.name = name; submitPayload.roll = roll;
+          return hostFetch("/api/attempts/" + encodeURIComponent(attemptId) + "/submit", { method: "POST",
+            headers: { "Content-Type": "application/json" }, body: JSON.stringify(submitPayload) }, 20000)
+            .then(function(r2){
+              return r2.json().catch(function(){ return null; }).then(function(j2){
+                if(!r2.ok){
+                  var hostMsg2 = j2 && (j2.message || j2.error);
+                  var refusal2 = hostMsg2 ? String(hostMsg2)
+                    : "The teacher computer refused the submission (error " + r2.status + "). Nothing was imported.";
+                  showImportMsg(refusal2);
+                  return { ok: false, reason: "host-submit-refused", status: r2.status, message: refusal2 };
+                }
+                showImportMsg(successLine);
+                if(typeof renderDashboard === "function") renderDashboard();
+                return { ok: true, via: "host", attemptId: attemptId };
+              });
+            });
+        });
+      })
+      .catch(function(){
+        /* No answer from the host at all: it is not reachable now, so
+           the file is stored on this device instead of being lost. */
+        return importLocally();
+      });
+  }
+  return importLocally();
+}
+function handleImportFile(file){
+  if(!file) return Promise.resolve({ ok: false, reason: "no-file" });
+  return file.text().then(function(text){
+    var payload = parseSubmissionText(text);
+    if(!payload){
+      var bad = "That file is not a submission file.";
+      showImportMsg(bad);
+      return { ok: false, reason: "not-a-submission", message: bad };
+    }
+    return importSubmissionPayload(payload, { expectedCode: importExpectedCode });
+  }).catch(function(){
+    var bad = "That file is not a submission file.";
+    showImportMsg(bad);
+    return { ok: false, reason: "not-a-submission", message: bad };
+  }).then(function(res){
+    importExpectedCode = "";
+    importStatusEls = [];
+    return res;
+  });
+}
+var importBtn = document.getElementById("importSubBtn");
+var importInput = document.getElementById("importSubFile");
+if(importBtn && importInput) importBtn.addEventListener("click", function(){
+  importExpectedCode = "";
+  importStatusEls = [];
+  importInput.click();
+});
+if(importInput) importInput.addEventListener("change", function(){
+  var file = importInput.files && importInput.files[0];
+  importInput.value = "";
+  if(file) handleImportFile(file);
+});
+
+/* ---------- Dashboard wraps: status, base field, imported tag ---------- */
+var _v20PrevRenderDashboard = renderDashboard;
+renderDashboard = function(){
+  _v20PrevRenderDashboard();
+  refreshHostStatusLine();
+  wireStudentLinkControls();
+  /* Tag locally stored imported attempts in the list. Local cards are
+     the children without an id, in the same sorted order the base
+     renderer used. */
+  var box = document.getElementById("attemptList"); if(!box) return;
+  var sorted = loadAttempts().slice().sort(function(a, b){ return (b.startedAt || "").localeCompare(a.startedAt || ""); });
+  var cards = Array.prototype.slice.call(box.children).filter(function(c){ return !c.id; });
+  cards.forEach(function(card, i){
+    var att = sorted[i]; if(!att || !att.importedFile) return;
+    if(card.querySelector(".imported-pill")) return;
+    var metas = card.querySelectorAll(".meta");
+    var last = metas[metas.length - 1]; if(!last) return;
+    var pill = document.createElement("span");
+    pill.className = "pill warn imported-pill"; pill.textContent = "Imported file";
+    last.appendChild(document.createTextNode(" ")); last.appendChild(pill);
+  });
+};
+var _v20PrevRenderAttemptDetail = renderAttemptDetail;
+renderAttemptDetail = function(id){
+  _v20PrevRenderAttemptDetail(id);
+  var att = null;
+  try{ att = getAttempt(id); }catch(e){}
+  if(att && att.importedFile){
+    var meta = document.getElementById("attMeta");
+    if(meta && meta.textContent.indexOf("Imported file") < 0)
+      meta.textContent = meta.textContent + " Imported from a submission file handed to the teacher.";
+  }
+};
+var _v20PrevRenderAssessments = renderAssessments;
+renderAssessments = function(){
+  _v20PrevRenderAssessments();
+  var box = document.getElementById("assessList"); if(!box) return;
+  var defs = getAllAssessments();
+  Array.prototype.slice.call(box.children).forEach(function(card, i){
+    var def = defs[i]; if(!def || !def.code) return;
+    var btns = card.lastElementChild; if(!btns) return;
+    if(btns.querySelector(".importsubbtn")) return;
+    var ib = document.createElement("button"); ib.type = "button"; ib.className = "btn importsubbtn";
+    ib.textContent = "Import submission file";
+    var ist = document.createElement("span"); ist.className = "small"; ist.style.fontWeight = "600";
+    ib.addEventListener("click", function(){
+      importExpectedCode = String(def.code).toUpperCase();
+      importStatusEls = [ist];
+      var inp = document.getElementById("importSubFile");
+      if(inp) inp.click();
+      else { importExpectedCode = ""; importStatusEls = []; }
+    });
+    btns.appendChild(ib); btns.appendChild(ist);
+  });
+};
+
+/* First paint of the new controls (the dashboard re-render keeps them fresh). */
+refreshHostStatusLine();
+wireStudentLinkControls();
+
+/* Extra test hooks for build verification (no effect on normal use) */
+if(window.__SEP_TEST__){
+  Object.assign(window.__SEP_TEST__, {
+    buildStudentLink: buildStudentLink,
+    fallbackStudentLinkBase: fallbackStudentLinkBase,
+    normalizeStudentLinkBase: normalizeStudentLinkBase,
+    getStudentLinkBase: getStudentLinkBase,
+    setStudentLinkBase: setStudentLinkBase,
+    parseSubmissionText: parseSubmissionText,
+    isSubmissionPayload: isSubmissionPayload,
+    submissionToLocalAttempt: submissionToLocalAttempt,
+    importSubmissionPayload: importSubmissionPayload,
+    handleImportFile: handleImportFile,
+    refreshHostStatusLine: refreshHostStatusLine
+  });
+}
+</script>
+<script>
+"use strict";
+/* ================= V21: Allow resume (host approval for one rejoin) ====
+   When a student's laptop dies mid-exam, their host attempt stays active
+   and the one-attempt rule blocks a rejoin. The teacher approves one
+   rejoin here: POST /api/teacher/attempts/allow-resume {attemptId} with
+   the PIN header. The host enforces one approval = one rejoin. */
+
+/* === V21-PURE-START === */
+function isActiveAttemptStatus(status){
+  var s = String(status == null ? "" : status).trim().toLowerCase();
+  return s === "in progress" || s === "in-progress" || s === "active" || s === "started" || s === "running";
+}
+/* === V21-PURE-END === */
+
+var RESUME_HELPER_TEXT = "Use when a student's laptop died or crashed. The student rejoins with the same student link and roll number and gets back the work saved on the host. The exam clock kept running while they were gone; add extra time if the break was not their fault.";
+function allowResumeAttempt(attemptId, name, statusEl){
+  function say(t){ if(statusEl) statusEl.textContent = t; }
+  var label = name || "this student";
+  if(!attemptId){
+    var noId = "That attempt has no host record, so resume cannot be allowed for it.";
+    say(noId);
+    return Promise.resolve({ ok: false, reason: "no-attempt-id", message: noId });
+  }
+  if(typeof hostMode === "undefined" || !hostMode){
+    var noHost = "No host is connected, so resume cannot be allowed here. Allow it from the teacher dashboard on the teacher computer while the host is running.";
+    say(noHost);
+    return Promise.resolve({ ok: false, reason: "no-host", message: noHost });
+  }
+  say("Asking the teacher computer...");
+  return hostFetch("/api/teacher/attempts/allow-resume", { method: "POST",
+    headers: hostPinHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ attemptId: attemptId }) }, 10000)
+    .then(function(r){
+      return r.json().catch(function(){ return null; }).then(function(j){
+        if(!r.ok){
+          var hostMsg = j && (j.message || j.error);
+          var refusal = hostMsg ? String(hostMsg)
+            : (r.status === 404 ? "The teacher computer could not find that attempt. It may not be a host attempt."
+              : "The teacher computer refused the resume approval (error " + r.status + ").");
+          say(refusal);
+          return { ok: false, reason: "host-refused", status: r.status, message: refusal };
+        }
+        var okLine = "Resume allowed for " + label + ". They can rejoin now.";
+        say(okLine);
+        return { ok: true, message: okLine };
+      });
+    })
+    .catch(function(){
+      var fail = "Could not reach the teacher computer, so resume was not allowed.";
+      say(fail);
+      return { ok: false, reason: "unreachable", message: fail };
+    });
+}
+function makeResumeRow(name, getAttemptId, statusElAfter){
+  var wrap = document.createElement("div");
+  wrap.className = "resumerow";
+  wrap.style.cssText = "width:100%;margin-top:6px";
+  var row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center";
+  var b = document.createElement("button"); b.type = "button"; b.className = "btn small";
+  b.textContent = "Allow resume";
+  var lab = document.createElement("span"); lab.className = "small"; lab.style.fontWeight = "600";
+  b.addEventListener("click", function(){
+    allowResumeAttempt(getAttemptId(), name, lab).then(function(res){
+      if(res && res.ok && typeof statusElAfter === "function") statusElAfter();
+    });
+  });
+  row.appendChild(b); row.appendChild(lab);
+  var help = document.createElement("p"); help.className = "small muted";
+  help.style.cssText = "margin:6px 0 0;line-height:1.5;max-width:72ch";
+  help.textContent = RESUME_HELPER_TEXT;
+  wrap.appendChild(row); wrap.appendChild(help);
+  return wrap;
+}
+
+/* ---------- Review header: Allow resume row ---------- */
+var attResumeBtn = document.getElementById("attResumeBtn");
+if(attResumeBtn) attResumeBtn.addEventListener("click", function(){
+  if(!openAttemptId) return;
+  var att = null;
+  try{ att = getAttempt(openAttemptId); }catch(e){}
+  if(!att) return;
+  var hid = att.host ? (att.hostId || String(att.id || "").replace(/^host_/, "")) : att.id;
+  allowResumeAttempt(hid, att.name || att.roll || "", document.getElementById("attResumeMsg"));
+});
+var _v21PrevRenderAttemptDetail = renderAttemptDetail;
+renderAttemptDetail = function(id){
+  _v21PrevRenderAttemptDetail(id);
+  var row = document.getElementById("attResumeRow");
+  if(!row) return;
+  var att = null;
+  try{ att = getAttempt(id); }catch(e){}
+  row.hidden = !(att && isActiveAttemptStatus(att.status));
+  var msg = document.getElementById("attResumeMsg");
+  if(msg && row.hidden) msg.textContent = "";
+};
+
+/* ---------- Attempts list: local cards ---------- */
+var _v21PrevRenderDashboard = renderDashboard;
+renderDashboard = function(){
+  _v21PrevRenderDashboard();
+  var box = document.getElementById("attemptList"); if(!box) return;
+  var sorted = loadAttempts().slice().sort(function(a, b){ return (b.startedAt || "").localeCompare(a.startedAt || ""); });
+  var cards = Array.prototype.slice.call(box.children).filter(function(c){ return !c.id; });
+  cards.forEach(function(card, i){
+    var att = sorted[i]; if(!att) return;
+    if(!isActiveAttemptStatus(att.status)) return;
+    if(card.querySelector(".resumerow")) return;
+    card.appendChild(makeResumeRow(att.name || att.roll || "", function(){ return att.host ? (att.hostId || String(att.id).replace(/^host_/, "")) : att.id; }, null));
+  });
+};
+/* ---------- Attempts list: host cards (they arrive asynchronously) ---------- */
+var attListBoxV21 = document.getElementById("attemptList");
+if(attListBoxV21 && typeof MutationObserver !== "undefined"){
+  new MutationObserver(function(){
+    Array.prototype.slice.call(attListBoxV21.children).forEach(function(card){
+      if(!card.id || card.id.indexOf("hostatt_") !== 0) return;
+      if(card.querySelector(".resumerow")) return;
+      var sid = card.id.slice("hostatt_".length);
+      var s = (typeof hostSummaries !== "undefined") ? hostSummaries[sid] : null;
+      var status = s ? ((typeof hostSummaryStatus === "function") ? hostSummaryStatus(s) : s.status) : "";
+      if(!isActiveAttemptStatus(status)) return;
+      var nm = (s && (s.name || s.studentName || s.roll)) || "";
+      card.appendChild(makeResumeRow(nm, function(){ return sid; }, null));
+    });
+  }).observe(attListBoxV21, { childList: true });
+}
+
+/* Extra test hooks for build verification (no effect on normal use) */
+if(window.__SEP_TEST__){
+  Object.assign(window.__SEP_TEST__, {
+    allowResumeAttempt: allowResumeAttempt,
+    isActiveAttemptStatus: isActiveAttemptStatus,
+    copyTextToClipboard: copyTextToClipboard,
+    resumeHelperText: function(){ return RESUME_HELPER_TEXT; }
   });
 }
 </script>

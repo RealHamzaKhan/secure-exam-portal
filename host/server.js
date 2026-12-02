@@ -21,7 +21,8 @@ const crypto = require('crypto');
 const os = require('os');
 const { URL } = require('url');
 
-const PORT = parseInt(process.env.PORT || '8080', 10);
+const PORT = parseInt(process.env.PORT || process.env.TEACHER_PORT || '8080', 10);
+const STUDENT_PORT = parseInt(process.env.STUDENT_PORT || '8081', 10);
 const TEACHER_PIN = String(process.env.TEACHER_PIN || '1234');
 const VERSION = 1;
 const BODY_LIMIT = 80 * 1024 * 1024; // 80 MB
@@ -36,6 +37,7 @@ const ASSESSMENTS_DIR = path.join(DATA_DIR, 'assessments');
 const FILES_DIR = path.join(DATA_DIR, 'files');
 const ATTEMPTS_DIR = path.join(DATA_DIR, 'attempts');
 const PAGE_FILE = path.join(HOST_DIR, '..', 'index.html');
+const STUDENT_PAGE_FILE = path.join(HOST_DIR, '..', 'student.html');
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -380,9 +382,19 @@ function buildZip(entries) {
 // API handlers
 // ---------------------------------------------------------------------------
 
-async function handleApi(req, res, url) {
+async function handleApi(req, res, url, studentOnly) {
   const p = url.pathname;
   const method = req.method;
+
+  // On the student port, teacher routes do not exist at all.
+  if (studentOnly) {
+    const isStudentRoute =
+      p === '/api/health' ||
+      p.startsWith('/api/student/') ||
+      p === '/api/attempts' ||
+      /^\/api\/attempts\/[a-f0-9]+\/(save|submit)$/.test(p);
+    if (!isStudentRoute) return sendError(res, 404, 'not found');
+  }
 
   // Health
   if (p === '/api/health' && method === 'GET') {
@@ -520,6 +532,24 @@ async function handleApi(req, res, url) {
     for (const rec of attempts.values()) {
       if (rec.code === code && rec.roll === roll) {
         if (rec.status === 'active') {
+          if (rec.resumeAllowed) {
+            // Teacher approved a resume (dead laptop, crash, new device):
+            // same attempt, fresh token, saved work handed back.
+            rec.resumeAllowed = false;
+            rec.token = crypto.randomBytes(32).toString('hex');
+            rec.resumedAt = new Date().toISOString();
+            saveAttempt(rec);
+            return sendJson(res, 200, {
+              attemptId: rec.attemptId,
+              token: rec.token,
+              resumed: true,
+              startedAt: rec.startedAt,
+              extraMinutes: rec.extraMinutes || 0,
+              answers: rec.answers,
+              blocks: rec.blocks,
+              log: rec.log,
+            });
+          }
           return sendError(res, 409, 'already active');
         }
         return sendError(res, 403, 'already submitted');
@@ -632,6 +662,19 @@ async function handleApi(req, res, url) {
     }
     list.sort((x, y) => String(x.startedAt).localeCompare(String(y.startedAt)));
     return sendJson(res, 200, list);
+  }
+
+  // Teacher: allow a student whose device died to resume the same attempt.
+  // One approval allows one resume join; the join returns the saved work.
+  if (p === '/api/teacher/attempts/allow-resume' && method === 'POST') {
+    if (!checkPin(req, res)) return;
+    const body = await readJsonBody(req);
+    const rec = attempts.get(String(body.attemptId || ''));
+    if (!rec) return sendError(res, 404, 'That attempt was not found on this host.');
+    if (rec.status !== 'active') return sendError(res, 409, 'That attempt is already ' + rec.status + '.');
+    rec.resumeAllowed = true;
+    saveAttempt(rec);
+    return sendJson(res, 200, { ok: true, attemptId: rec.attemptId, resumeAllowed: true });
   }
 
   // Teacher: give one student extra time
@@ -768,72 +811,82 @@ function lanIp() {
   return null;
 }
 
-const server = http.createServer(async (req, res) => {
-  let url;
-  try {
-    url = new URL(req.url, 'http://localhost');
-  } catch (e) {
-    return sendError(res, 400, 'Bad request.');
-  }
-
-  try {
-    if (url.pathname.startsWith('/api/')) {
-      await handleApi(req, res, url);
-      return;
+function makeHandler(pageFile, studentOnly) {
+  return async (req, res) => {
+    let url;
+    try {
+      url = new URL(req.url, 'http://localhost');
+    } catch (e) {
+      return sendError(res, 400, 'Bad request.');
     }
 
-    // Every other path serves the one portal page (single link for everyone).
-    if (req.method === 'GET' || req.method === 'HEAD') {
-      if (!fs.existsSync(PAGE_FILE)) {
-        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-        return res.end(
-          'The portal page (index.html) was not found.\n' +
-          'Please place the host folder next to index.html, inside the secure-exam-portal folder, then start again.\n'
-        );
+    try {
+      if (url.pathname.startsWith('/api/')) {
+        await handleApi(req, res, url, studentOnly);
+        return;
       }
-      let data = fs.readFileSync(PAGE_FILE);
-      if (url.pathname === '/student') {
-        // Student-only link: hide every teacher entry point for this load.
-        const inject = '<script>window.__STUDENT_ONLY=true;</script>';
-        let html = data.toString('utf8');
-        const headEnd = html.indexOf('</head>');
-        html = headEnd >= 0
-          ? html.slice(0, headEnd) + inject + html.slice(headEnd)
-          : inject + html;
-        data = Buffer.from(html, 'utf8');
-      }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': data.length });
-      return res.end(req.method === 'HEAD' ? undefined : data);
-    }
 
-    return sendError(res, 404, 'not found');
-  } catch (err) {
-    const status = err && err.status ? err.status : 500;
-    if (status >= 500) console.error('Server error:', err);
-    if (!res.headersSent) {
-      sendError(res, status, status >= 500 ? 'Something went wrong on the host. Please try again.' : err.message);
-    } else {
-      res.end();
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        // Student page join shortcut: /join/CODE -> /?code=CODE
+        if (studentOnly) {
+          const joinMatch = url.pathname.match(/^\/join\/([A-Za-z0-9_-]+)$/);
+          if (joinMatch) {
+            res.writeHead(302, { Location: '/?code=' + encodeURIComponent(joinMatch[1].toUpperCase()) });
+            return res.end();
+          }
+        }
+        if (!fs.existsSync(pageFile)) {
+          res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+          return res.end(
+            'A portal page file was not found (' + path.basename(pageFile) + ').\n' +
+            'Please keep index.html and student.html next to the host folder, inside the secure-exam-portal folder, then start again.\n'
+          );
+        }
+        const data = fs.readFileSync(pageFile);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': data.length });
+        return res.end(req.method === 'HEAD' ? undefined : data);
+      }
+
+      return sendError(res, 404, 'not found');
+    } catch (err) {
+      const status = err && err.status ? err.status : 500;
+      if (status >= 500) console.error('Server error:', err);
+      if (!res.headersSent) {
+        sendError(res, status, status >= 500 ? 'Something went wrong on the host. Please try again.' : err.message);
+      } else {
+        res.end();
+      }
     }
-  }
-});
+  };
+}
 
 loadState();
 
-server.listen(PORT, '0.0.0.0', () => {
-  const ip = lanIp();
+// Teacher app: this laptop ONLY (127.0.0.1). No tunnel, no network access.
+const teacherServer = http.createServer(makeHandler(PAGE_FILE, false));
+// Student page: reachable from the network / tunnel. Student APIs only.
+const studentServer = http.createServer(makeHandler(STUDENT_PAGE_FILE, true));
+
+teacherServer.listen(PORT, '127.0.0.1', () => {
   console.log('');
   console.log('  Secure Exam Portal - Teacher Host is running.');
   console.log('');
-  console.log('  Teacher link (on this laptop):  http://localhost:' + PORT);
-  console.log('  Student link (on this laptop):  http://localhost:' + PORT + '/student');
-  if (ip) {
-    console.log('  Student link (same Wi-Fi):      http://' + ip + ':' + PORT + '/student');
-  }
-  console.log('  For a tunnel, share the tunnel link + /student with students.');
-  console.log('');
+  console.log('  TEACHER app (this laptop only):  http://localhost:' + PORT);
   console.log('  Teacher PIN: ' + (process.env.TEACHER_PIN ? '(the TEACHER_PIN you set)' : '1234 (default)'));
   console.log('  Data folder: ' + DATA_DIR);
+});
+
+studentServer.listen(STUDENT_PORT, '0.0.0.0', () => {
+  const ip = lanIp();
+  console.log('  STUDENT page (same laptop):      http://localhost:' + STUDENT_PORT);
+  if (ip) {
+    console.log('  STUDENT page (same Wi-Fi):       http://' + ip + ':' + STUDENT_PORT);
+  }
+  console.log('');
+  console.log('  For students on the internet, run a tunnel on the STUDENT port:');
+  console.log('    cloudflared tunnel --url http://localhost:' + STUDENT_PORT);
+  console.log('  Share that tunnel link with students. The teacher app is never on it.');
+  console.log('');
   console.log('  Keep this laptop on and awake during the exam.');
   console.log('  Press Ctrl+C to stop.');
   console.log('');

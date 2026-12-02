@@ -1,0 +1,1465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Secure Exam — Student</title>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--line:#e7e7e2;--text:#1a1d1c;--muted:#6b7280;--teal:#0f766e;--teal2:#e6f4f1;--amber:#92400e;--amberBg:#fef3c7;--red:#991b1b;--radius:14px}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55}
+button,input,select,textarea{font:inherit} button{min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600} button.primary{background:var(--teal);color:#fff;border-color:var(--teal)} button.primary:disabled{opacity:.45;cursor:not-allowed} button.ghost{background:transparent} input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d6d6d0;border-radius:10px;background:#fff} textarea{min-height:110px;resize:vertical} code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.wrap{max-width:1120px;margin:0 auto;padding:18px 16px 60px}
+.top{position:sticky;top:0;z-index:20;background:rgba(247,247,245,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 0}
+.topInner{max-width:1120px;margin:0 auto;padding:0 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.badge{font-size:12px;background:var(--teal2);color:var(--teal);padding:4px 8px;border-radius:999px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:16px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px} @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+.small{font-size:13px;color:var(--muted)} .warn{background:var(--amberBg);border:1px solid #fde68a;padding:12px 14px;border-radius:10px;font-size:14px}
+.status{font-size:13px;padding:8px 10px;border-radius:8px;background:#f3f4f3;border:1px solid var(--line)}
+.q{border-top:1px solid var(--line);padding:16px 0} .q:first-child{border-top:none}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:10px;margin:8px 0;cursor:pointer} .opt input{width:auto;margin-top:4px}
+.block{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:#fcfcfb}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .row>*{flex:0 0 auto} .grow{flex:1 1 auto}
+.hidden{display:none!important}
+.lock{position:fixed;inset:0;background:rgba(255,255,255,.97);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
+video.preview{width:100%;background:#111;border-radius:10px;aspect-ratio:16/9;object-fit:cover}
+.paperBox{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff} .paperBox canvas,.paperBox img{max-width:100%;display:block;margin:0 auto}
+.timer{font-variant-numeric:tabular-nums;font-weight:800;font-size:18px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #eee;font-size:14px}
+</style>
+</head>
+<body>
+<div class="top"><div class="topInner"><div><strong>Secure Exam</strong> <span class="badge">Student</span></div><div class="row"><span id="saveStatus" class="status">Not started</span><span id="timer" class="timer hidden">--:--</span></div></div></div>
+<div class="wrap">
+
+<!-- Pending resend notice -->
+<div id="pendingNotice" class="card hidden"><p id="pendingText" style="margin:0"></p></div>
+
+<!-- JOIN -->
+<section id="joinView" class="card">
+<h1 style="margin-top:0;font-size:28px;line-height:1.2">Join your exam</h1>
+<p class="small">Enter your details exactly as your teacher gave them. Only students on the list for this exam can join.</p>
+<div id="joinError" class="warn hidden" style="margin:12px 0"></div>
+<label>Name<br><input id="stuName" autocomplete="name" placeholder="Your full name"></label><br>
+<label>Roll number<br><input id="stuRoll" placeholder="e.g. 25P-0123"></label><br>
+<div id="codeWrap"><label>Assessment code<br><input id="stuCode" placeholder="e.g. ABC123" style="text-transform:uppercase"></label><br></div>
+<div class="warn"><strong>Please read:</strong> Once you start, you can only finish or quit. If you quit, your work is submitted as it is and you cannot join this exam again with the same roll number.</div>
+<br><button id="joinBtn" class="primary" style="width:100%">Continue to system check</button>
+<div id="resumeWrap" class="hidden" style="margin:12px 0"><button id="resumeExamBtn" class="primary" style="width:100%">Continue your exam</button><p class="small" id="resumeNote">You have an exam in progress on this device. Your saved work is here.</p></div>
+<p class="small" id="hostStatus">Checking connection to exam host…</p>
+</section>
+
+<!-- GATE -->
+<section id="gateView" class="card hidden">
+<h2 style="margin-top:0">System check</h2>
+<p class="small">All four checks must pass at the same time before Start unlocks. No popups will appear during the exam.</p>
+<p id="resumeMsg" class="hidden" style="background:var(--teal2);padding:10px;border-radius:8px;margin:10px 0"></p>
+<div id="compatList" class="status" style="margin:10px 0"></div>
+<div class="grid2">
+<div>
+<label style="display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:10px"><input type="checkbox" id="consent" style="width:20px;height:20px;margin-top:2px"> <span>I understand my camera and screen are watched during this exam to flag moments for my teacher to review. Nothing auto-fails me.</span></label>
+<div style="height:12px"></div>
+<button id="camBtn">1. Turn on camera</button> <span id="camStatus" class="small">Not on yet</span><br><br>
+<button id="screenBtn">2. Share entire screen</button> <span id="screenStatus" class="small">Not shared yet. Window or tab sharing will not count.</span><br><br>
+<button id="fsBtn">3. Go fullscreen</button> <span id="fsStatus" class="small">Not fullscreen yet</span>
+</div>
+<div><video id="camVideo" class="preview" autoplay muted playsinline></video><p class="small">Camera preview. A real frame must be seen before Start unlocks.</p><canvas id="frameCanvas" width="320" height="180" class="hidden"></canvas><video id="checkVideo" autoplay muted playsinline class="hidden"></video><video id="examVideo" autoplay muted playsinline class="hidden"></video><span id="testFlagMsg" class="hidden"></span><div id="leaveOverlay" class="hidden"></div></div>
+</div>
+<hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+<button id="startBtn" class="primary" disabled style="width:100%">Start exam</button>
+<p id="gateMsg" class="small"></p>
+</section>
+
+<!-- EXAM -->
+<section id="examView" class="hidden">
+<div class="card"><h2 id="examTitle" style="margin:0"></h2><p id="examMeta" class="small" style="margin:6px 0 0"></p><div id="extraMsg" class="hidden" style="margin-top:10px;background:var(--teal2);padding:10px;border-radius:8px"></div></div>
+
+<div id="paperCard" class="card hidden"><div class="row"><h3 style="margin:0" class="grow">Exam paper</h3><button id="zoomOut">−</button><span id="zoomLabel">100%</span><button id="zoomIn">+</button><button id="zoomFit">Fit width</button></div><div style="height:12px"></div><div id="paperViewer" class="paperBox"></div><p class="small">View only in this page.</p></div>
+
+<div class="card"><h3 style="margin-top:0">Materials</h3><div id="materialsList"><p class="small">No materials for this exam.</p></div><p class="small">Files are already inside the code sandbox under their real names. Example: <code>pd.read_csv("data.csv")</code> in Python, <code>ifstream f("data.csv");</code> in C++.</p><div class="row"><button id="addFileBtn">Add file to sandbox</button><input type="file" id="filePicker" class="hidden" multiple></div><div id="myFiles" class="small"></div></div>
+
+<div class="card"><h3 style="margin-top:0">Questions — whole paper</h3><div id="questions"></div></div>
+
+<div class="card"><h3 style="margin-top:0">Your workspace — free playground</h3><p class="small">Add your own blocks, label each one with the question it answers, and move them in any order. This is your answer sheet for long and coding work.</p><div class="row"><button data-add="text">+ Text box</button><button data-add="python">+ Python code</button><button data-add="cpp">+ C++ code</button><button data-add="file">+ File answer</button></div><div id="blocks"></div></div>
+
+<div class="card"><div class="row"><button id="finishBtn" class="primary grow">Finish and submit</button></div><p class="small">If the host is not reachable, your work stays saved on this device and will send itself when the host returns. You will also be able to download your submission file.</p></div>
+</section>
+
+<!-- DONE / OFFLINE DONE -->
+<section id="doneView" class="card hidden"><h2 style="margin-top:0" id="doneTitle">Submitted</h2><p id="doneText"></p><div id="downloadWrap" class="hidden"><button id="downloadBtn" class="primary">Download submission file</button><p class="small">One file: <span id="dlName"></span>. Give it to your teacher if they need it now.</p></div></section>
+</div>
+
+<!-- LOCK -->
+<div id="lockView" class="lock hidden"><div class="card" style="max-width:560px;width:100%"><h2 style="margin-top:0">Exam paused</h2><p id="lockReason">You left the exam view. Your work is saved.</p><button id="resumeBtn" class="primary" style="width:100%">Return to fullscreen and continue</button><hr style="border:none;border-top:1px solid var(--line);margin:18px 0"><p class="small">To end now, type exactly <strong>I quit</strong> below. This submits your work as it is and you cannot rejoin.</p><input id="quitInput" placeholder='Type I quit'><br><br><button id="quitBtn">End exam and submit as-is</button></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const qs=new URLSearchParams(location.search);
+let assessment=null, attemptId=null, token=null, answers={}, blocks=[], logs=[], snaps=[], extraMinutes=0, baseExtra=0;
+let camStream=null, screenStream=null, camOk=false, screenOk=false, startAt=null, endAt=null, submitted=false, zoom=1;
+let sandboxFiles={}; // name -> text/dataUrl
+let pyodideReady=null, leaveStart=null, media={camRec:null,scrRec:null,camSegs:[],scrSegs:[]};
+function logEv(type,detail){ logs.push({t:new Date().toISOString(),type,detail:detail||''}); saveLocal(); }
+function setSave(s){ $('saveStatus').textContent=s; }
+function codeFromUrl(){ var q=(qs.get('code')||'').toUpperCase(); if(q) return q; var m=location.pathname.match(/\/join\/([A-Za-z0-9_-]+)/); return m?decodeURIComponent(m[1]).toUpperCase():''; }
+if(codeFromUrl()){ $('stuCode').value=codeFromUrl(); $('codeWrap').classList.add('hidden'); }
+
+// Health
+fetch('/api/health').then(r=>r.json()).then(j=>{ $('hostStatus').textContent=j.host?'Connected to exam host.':'Host replied, but not as exam host.'; }).catch(()=>{ $('hostStatus').textContent='Host not reachable right now. You can still join when it returns.'; const saved=localStorage.getItem('sep_pending_submit')||localStorage.getItem('sep_local_save'); const extra=document.createElement('p'); extra.className='small'; extra.textContent=saved?'Saved work found on this device. It will send itself when the host returns — see the notice at the top of this page.':'No saved work on this device.'; $('hostStatus').after(extra); setSave('Host not reachable — saving on this device'); tryResendPending(); });
+
+// Pending submission resend on load
+async function tryResendPending(){
+  try{ const raw=localStorage.getItem('sep_pending_submit'); if(!raw) return; const p=JSON.parse(raw); $('pendingNotice').classList.remove('hidden'); $('pendingText').textContent='Found a saved submission on this device. Trying to send it to the host…';
+    const r=await fetch('/api/attempts/'+p.attemptId+'/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p.payload)});
+    if(r.ok){ localStorage.removeItem('sep_pending_submit'); $('pendingText').textContent='Your saved submission was sent to the host successfully.'; } else { $('pendingText').textContent='Saved submission is still on this device. It will keep trying when the host returns. You can also download it from the finish screen if you reopen your exam.'; }
+  }catch(e){ const n=$('pendingNotice'); n.classList.remove('hidden'); $('pendingText').textContent='Saved submission is still on this device. It will send itself when the host returns.'; }
+}
+tryResendPending();
+
+// JOIN
+$('joinBtn').onclick=async()=>{
+  const name=$('stuName').value.trim(), roll=$('stuRoll').value.trim(), code=($('stuCode').value.trim()||codeFromUrl()).toUpperCase();
+  $('joinError').classList.add('hidden');
+  if(!name||!roll||!code){ $('joinError').textContent='Please fill name, roll number, and assessment code.'; $('joinError').classList.remove('hidden'); return; }
+  try{
+    const ar=await fetch('/api/student/assessment?code='+encodeURIComponent(code)); if(!ar.ok){ const t=await ar.text(); throw new Error(t||'Assessment not found. Check the code.'); } assessment=await ar.json();
+    const r=await fetch('/api/attempts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name,roll})});
+    const j=await r.json().catch(()=>({})); if(!r.ok){ const hostMsg=j.error||j.message||'Could not join. Check your details.'; if(/already active/i.test(hostMsg)&&!localStorage.getItem('sep_session')){ $('joinError').innerHTML=''; $('joinError').textContent='Your exam is still open on your other device. Ask your teacher to press Allow resume, then try again. Host said: '+hostMsg; } else { $('joinError').textContent=hostMsg; } $('joinError').classList.remove('hidden'); return; }
+    attemptId=j.attemptId; token=j.token;
+    if(assessment.timingMode==='deadline'&&assessment.deadline&&Date.now()>new Date(assessment.deadline).getTime()){ $('joinError').textContent='The deadline for this exam has passed.'; $('joinError').classList.remove('hidden'); return; }
+    localStorage.setItem('sep_session',JSON.stringify({attemptId,token,code,name,roll}));
+    if(j.resumed){ if(j.answers) answers=j.answers; if(j.blocks) blocks=j.blocks; if(j.log) logs=j.log; if(typeof j.extraMinutes==='number'){ extraMinutes=j.extraMinutes; baseExtra=j.extraMinutes; } window.__resumeStartAt=j.startedAt?new Date(j.startedAt).getTime():null; window.__resumed=true; $('resumeMsg').textContent='Welcome back. Your saved work is restored.'; $('resumeMsg').classList.remove('hidden'); logEv('resume-approved',''); }
+    $('joinView').classList.add('hidden'); $('gateView').classList.remove('hidden'); compatCheck();
+  }catch(e){ $('joinError').textContent=e.message; $('joinError').classList.remove('hidden'); }
+};
+
+// SAME-DEVICE RESUME
+(function(){ try{ const sess=JSON.parse(localStorage.getItem('sep_session')||'null'); const loc=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(sess&&sess.attemptId&&sess.token&&loc&&loc.startAt&&!loc.submitted){ $('resumeWrap').classList.remove('hidden'); if(sess.code&&!$('stuCode').value){ $('stuCode').value=sess.code; } } }catch(e){} })();
+$('resumeExamBtn').onclick=async()=>{
+  const sess=JSON.parse(localStorage.getItem('sep_session')||'null'); const loc=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(!sess||!loc) return;
+  try{ const r=await fetch('/api/student/attempt-state?attemptId='+encodeURIComponent(sess.attemptId)+'&token='+encodeURIComponent(sess.token)); const j=r.ok?await r.json():null;
+    if(j&&(j.status==='finished'||j.status==='quit'||j.status==='submitted'||j.status==='ended')){ localStorage.removeItem('sep_session'); localStorage.removeItem('sep_local_save'); $('resumeWrap').classList.add('hidden'); $('joinError').textContent='That exam is already finished, so there is nothing to continue.'; $('joinError').classList.remove('hidden'); return; }
+  }catch(e){ /* host unreachable: local copy still lets the student re-enter the gate; host decides on save */ }
+  attemptId=sess.attemptId; token=sess.token; assessment=loc.assessment; answers=loc.answers||{}; blocks=loc.blocks||[]; logs=loc.logs||[]; extraMinutes=loc.extraMinutes||0; baseExtra=extraMinutes; window.__resumeStartAt=loc.startAt; window.__resumeEndAt=loc.endAt; window.__resumed=true;
+  if(sess.name) $('stuName').value=sess.name; if(sess.roll) $('stuRoll').value=sess.roll;
+  $('resumeMsg').textContent='Welcome back. Your saved work is restored.'; $('resumeMsg').classList.remove('hidden');
+  $('joinView').classList.add('hidden'); $('gateView').classList.remove('hidden'); compatCheck(); logEv('resume-same-device','');
+};
+
+// GATE
+function checkGate(){ const fs=!!document.fullscreenElement; $('fsStatus').textContent=fs?'Fullscreen on':'Not fullscreen yet'; const ok=$('consent').checked&&camOk&&screenOk&&fs; $('startBtn').disabled=!ok; $('gateMsg').textContent=ok?'All checks passed. You can start.':'Still needed: '+[!$('consent').checked&&'consent',!camOk&&'camera with a real frame',!screenOk&&'entire screen share',!fs&&'fullscreen'].filter(Boolean).join(', '); }
+$('consent').onchange=checkGate;
+$('camBtn').onclick=async()=>{ try{ camStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false}); $('camVideo').srcObject=camStream; await new Promise(r=>setTimeout(r,600)); const c=$('frameCanvas'),ctx=c.getContext('2d'); ctx.drawImage($('camVideo'),0,0,c.width,c.height); const d=ctx.getImageData(0,0,c.width,c.height).data; let sum=0; for(let i=0;i<d.length;i+=40) sum+=d[i]; camOk=sum>200; $('camStatus').textContent=camOk?'Camera live, real frame seen':'Camera on but no real frame seen yet — check light and try again'; if(camOk) startEvidence(); checkGate(); }catch(e){ $('camStatus').textContent='Camera blocked. Allow camera and try again.'; } };
+$('screenBtn').onclick=async()=>{ try{ screenStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false}); const track=screenStream.getVideoTracks()[0]; const s=track.getSettings?track.getSettings():{}; if(s.displaySurface!=='screen'){ screenStream.getTracks().forEach(t=>t.stop()); screenOk=false; $('screenStatus').textContent='That was a window or tab, not the entire screen. Please share the entire screen.'; } else { screenOk=true; $('screenStatus').textContent='Entire screen shared'; track.onended=()=>{ if(!submitted) triggerLock('Screen share stopped'); }; } checkGate(); }catch(e){ $('screenStatus').textContent='Screen share cancelled. Please share the entire screen.'; } };
+$('fsBtn').onclick=async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} checkGate(); };
+document.addEventListener('fullscreenchange',()=>{ checkGate(); if(startAt&&!document.fullscreenElement&&!submitted) triggerLock('Left fullscreen'); });
+
+$('startBtn').onclick=()=>{ startAt=window.__resumeStartAt||Date.now(); if(assessment.timingMode==='deadline'&&assessment.deadline){ endAt=new Date(assessment.deadline).getTime(); } else if(window.__resumed&&window.__resumeEndAt){ endAt=window.__resumeEndAt; } else { endAt=startAt+(assessment.minutes||60)*60000; } examActive=true; try{ attempt.id=attemptId; }catch(e){} localStorage.setItem('sep_timing',JSON.stringify({startAt,endAt,code:assessment.code})); $('gateView').classList.add('hidden'); $('examView').classList.remove('hidden'); $('timer').classList.remove('hidden'); renderExam(); startTimers(); logEv('start',''); saveLocal(); saveHost(); };
+
+// EXAM RENDER
+function renderExam(){
+  $('examTitle').textContent=assessment.title||'Exam'; $('examMeta').textContent=`Code ${assessment.code} • ${assessment.totalMarks||''} marks • ${assessment.timingMode==='deadline'?'Ends at '+new Date(assessment.deadline).toLocaleString():(assessment.minutes+' minutes')}`;
+  // materials
+  if(assessment.materials&&assessment.materials.length){ $('materialsList').innerHTML=assessment.materials.map(m=>`<div class="kv"><span>${escapeHtml(m.name)}</span><a href="${m.url||('/api/student/file?code='+assessment.code+'&name='+encodeURIComponent(m.name))}" target="_blank" rel="noopener">Open</a></div>`).join(''); assessment.materials.forEach(async m=>{ try{ const r=await fetch(m.url||('/api/student/file?code='+assessment.code+'&name='+encodeURIComponent(m.name))); sandboxFiles[m.name]=await r.text(); }catch(e){} }); }
+  // paper
+  if(assessment.paperFile){ $('paperCard').classList.remove('hidden'); renderPaper(assessment.paperFile); }
+  // questions
+  const qwrap=$('questions'); qwrap.innerHTML='';
+  (assessment.questions||[]).forEach((q,idx)=>{ const div=document.createElement('div'); div.className='q'; let h=`<strong>Q${idx+1}.</strong> ${escapeHtml(q.text||q.title||'')} <span class="small">(${q.marks||''} marks)</span>`;
+    if(q.type==='mcq'){ h+=(q.options||[]).map((o,oi)=>`<label class="opt"><input type="radio" name="q${idx}" value="${escapeHtml(o)}" onchange="setAns(${idx},this.value)"><span>${escapeHtml(o)}</span></label>`).join(''); }
+    else if(q.type==='truefalse'||q.type==='tf'){ h+=['True','False'].map(o=>`<label class="opt"><input type="radio" name="q${idx}" value="${o}" onchange="setAns(${idx},this.value)"><span>${o}</span></label>`).join(''); }
+    else if(q.type==='short'){ h+=`<br><input placeholder="Your short answer" oninput="setAns(${idx},this.value)" value="${escapeHtml(answers[idx]||'')}">`; }
+    else if(q.type==='long'){ h+=`<p class="small">Write this in your workspace below. Add a text block and label it “For question ${idx+1}”.</p>`; }
+    else if(q.type==='coding'){ h+=`<p class="small">${escapeHtml(q.language||'python')} • Use the code block below or add one in your workspace labelled “For question ${idx+1}”.</p><textarea id="code-${idx}" placeholder="Write code here">${escapeHtml(answers[idx]||'')}</textarea><div class="row" style="margin-top:8px"><button onclick="runCode(${idx},'${q.language||'python'}')">Run</button><input id="stdin-${idx}" placeholder="Input (stdin) — one line per entry" style="flex:1"></div><pre id="out-${idx}" style="background:#111;color:#e5e7eb;padding:12px;border-radius:10px;overflow:auto;min-height:44px"></pre>${(q.testCases&&q.testCases.length)?'<p class="small">Test cases will run with Run when the compiler is ready.</p>':''}`; }
+    else if(q.type==='fileupload'){ h+=`<p class="small">Add a “File answer” block in your workspace and label it “For question ${idx+1}”.</p>`; }
+    div.innerHTML=h; qwrap.appendChild(div); });
+  renderBlocks();
+}
+window.setAns=(i,v)=>{ answers[i]=v; saveLocal(); };
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// PAPER VIEWER
+async function renderPaper(pf){ const url=pf.url||('/api/student/file?code='+assessment.code+'&name='+encodeURIComponent(pf.name)); const name=(pf.name||'').toLowerCase(); const box=$('paperViewer'); box.innerHTML='<p class="small" style="padding:12px">Loading paper…</p>';
+  try{ if(name.endsWith('.pdf')){ const pdf=await pdfjsLib.getDocument(url).promise; box.innerHTML=''; for(let p=1;p<=pdf.numPages;p++){ const page=await pdf.getPage(p); const vp=page.getViewport({scale:1.4*zoom}); const can=document.createElement('canvas'); can.width=vp.width; can.height=vp.height; await page.render({canvasContext:can.getContext('2d'),viewport:vp}).promise; box.appendChild(can); } }
+  else if(name.endsWith('.docx')){ const buf=await (await fetch(url)).arrayBuffer(); const res=await mammoth.convertToHtml({arrayBuffer:buf}); const clean=window.DOMPurify?DOMPurify.sanitize(res.value):res.value.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/ on\w+="[^"]*"/gi,''); box.innerHTML='<div style="padding:16px">'+clean+'</div>'; }
+  else if(/\.(png|jpe?g|gif|webp)$/.test(name)){ box.innerHTML=`<img src="${url}" alt="Exam paper">`; }
+  else { const t=await (await fetch(url)).text(); box.innerHTML='<pre style="padding:16px;white-space:pre-wrap">'+escapeHtml(t)+'</pre>'; }
+  }catch(e){ box.innerHTML='<p style="padding:12px">Paper could not be shown here. Your answers below still work. Tell your teacher at the end.</p>'; } }
+$('zoomIn').onclick=()=>{ zoom=Math.min(2,zoom+0.2); $('zoomLabel').textContent=Math.round(zoom*100)+'%'; if(assessment.paperFile) renderPaper(assessment.paperFile); };
+$('zoomOut').onclick=()=>{ zoom=Math.max(0.5,zoom-0.2); $('zoomLabel').textContent=Math.round(zoom*100)+'%'; if(assessment.paperFile) renderPaper(assessment.paperFile); };
+$('zoomFit').onclick=()=>{ zoom=1; $('zoomLabel').textContent='100%'; if(assessment.paperFile) renderPaper(assessment.paperFile); };
+
+// PLAYGROUND
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ blocks.push({id:Date.now()+Math.random(),type:b.dataset.add,label:'',content:'',lang:b.dataset.add}); renderBlocks(); saveLocal(); });
+function renderBlocks(){ const w=$('blocks'); w.innerHTML=''; blocks.forEach((b,i)=>{ const d=document.createElement('div'); d.className='block'; const isCode=b.type==='python'||b.type==='cpp'; d.innerHTML=`<div class="row"><select onchange="updBlock(${i},'label',this.value)" style="flex:1"><option value="">For question…</option>${(assessment.questions||[]).map((q,qi)=>`<option ${b.label==('Q'+(qi+1))?'selected':''}>Q${qi+1}</option>`).join('')}</select><span class="badge">${b.type}</span><button onclick="moveBlock(${i},-1)">↑</button><button onclick="moveBlock(${i},1)">↓</button><button onclick="delBlock(${i})">Delete</button></div>
+${b.type==='file'?'<input type="file" onchange="blockFile(event,'+i+')"> <p class="small" id="bf-'+i+'">'+escapeHtml(b.content||'No file chosen yet')+'</p>':'<textarea oninput="updBlock('+i+',\'content\',this.value)" placeholder="'+(isCode?'Write code here':'Write your answer here')+'" style="min-height:'+(isCode?'160px':'110px')+'">'+escapeHtml(b.content)+'</textarea>'}
+${isCode?'<div class="row" style="margin-top:8px"><button onclick="runBlock('+i+')">Run</button><input id="bstdin-'+i+'" placeholder="Input (stdin)" style="flex:1"></div><pre id="bout-'+i+'" style="background:#111;color:#e5e7eb;padding:10px;border-radius:8px;overflow:auto"></pre>':''}`;
+ w.appendChild(d); }); }
+window.updBlock=(i,k,v)=>{ blocks[i][k]=v; saveLocal(); }; window.delBlock=i=>{ blocks.splice(i,1); renderBlocks(); saveLocal(); }; window.moveBlock=(i,d)=>{ const j=i+d; if(j<0||j>=blocks.length) return; [blocks[i],blocks[j]]=[blocks[j],blocks[i]]; renderBlocks(); saveLocal(); };
+window.blockFile=(ev,i)=>{ const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ blocks[i].content=f.name; blocks[i].dataUrl=r.result; sandboxFiles[f.name]=r.result; renderBlocks(); saveLocal(); }; r.readAsDataURL(f); };
+$('addFileBtn').onclick=()=>$('filePicker').click(); $('filePicker').onchange=e=>{ [...e.target.files].forEach(f=>{ const r=new FileReader(); r.onload=()=>{ sandboxFiles[f.name]=r.result; $('myFiles').textContent='In sandbox: '+Object.keys(sandboxFiles).join(', '); saveLocal(); }; r.readAsDataURL(f); }); };
+
+// COMPILERS — real engines (Pyodide worker + wasm-clang) are in the engine scripts below.
+function sandboxPayload(){ return Object.entries(sandboxFiles).map(([name,data])=>{ let bytes=[]; try{ if(typeof data==='string'&&data.indexOf('data:')===0){ const bin=atob(data.split(',')[1]||''); bytes=Array.from(bin,c=>c.charCodeAt(0)); } else { bytes=Array.from(new TextEncoder().encode(String(data||''))); } }catch(e){} return {name,data:bytes}; }); }
+function showRunResult(out, r, tests){
+  if(!out) return; let txt='';
+  if(r&&r.mode==='tests'&&r.results){ txt=r.results.map((c,i)=>'Test '+(i+1)+': '+(c.pass?'PASS':'FAIL')+'\n  in: '+JSON.stringify((tests&&tests[i]&&(tests[i].input||tests[i].stdin))||'')+'\n  expected: '+JSON.stringify((tests&&tests[i]&&(tests[i].expected||tests[i].output))||'')+'\n  got: '+JSON.stringify(c.stdout||'')).join('\n')+(r.results.some(c=>c.stderr)?'\n'+r.results.map(c=>c.stderr||'').join('\n'):''); }
+  else { txt=((r&&r.stdout)||'')+((r&&r.stderr)?((r.stdout)?'\n':'')+r.stderr:''); if(r&&(r.loadError||r.cppUnavailable)) txt='Compiler could not load on this network. Your code is saved.'+(txt?'\n'+txt:''); }
+  out.textContent=txt||'(no output)';
+  if(r&&r.images&&r.images.length){ const d=document.createElement('div'); r.images.forEach(src=>{ const im=document.createElement('img'); im.src=src.indexOf('data:')===0?src:('data:image/png;base64,'+src); im.alt='Figure output'; im.style.maxWidth='100%'; d.appendChild(im); }); out.after(d); }
+}
+window.runCode=async(idx,lang)=>{ const out=$('out-'+idx); const code=$('code-'+idx).value; answers[idx]=code; saveLocal(); const stdin=($('stdin-'+idx).value||''); const q=(assessment.questions||[])[idx]||{}; const tests=(q.testCases&&q.testCases.length)?q.testCases.map(tc=>({input:tc.input||tc.stdin||'',expected:tc.expected||tc.output||''})):null; out.textContent='Running… (first load downloads the compiler, this can take a while on slow internet)';
+  try{ let r; if((lang||'').includes('c++')||lang==='cpp'){ r=await runCpp({code,stdin,files:sandboxPayload(),tests:tests||undefined},null); } else { r=await runPythonWorker(tests?{mode:'tests',code,tests,files:sandboxPayload()}:{code,stdin,files:sandboxPayload()},null,120000); } showRunResult(out,r,tests); }
+  catch(e){ out.textContent='Compiler could not load on this network. Your code is saved.'; } };
+window.runBlock=async(i)=>{ const b=blocks[i]; const out=$('bout-'+i); if(!out) return; const stdin=($('bstdin-'+i)?$('bstdin-'+i).value:'')||''; out.textContent='Running…';
+  if(b.type==='cpp'){ try{ const joined=nbJoinCpp(blocks.filter(x=>x.type==='cpp').map(x=>x.content)); const r=await runCpp({code:joined,stdin,files:sandboxPayload(),notebook:true},null); showRunResult(out,r,null); }catch(e){ out.textContent='Compiler could not load on this network. Your code is saved.'; } return; }
+  // Python playground: persistent notebook worker (variables survive across blocks), %pip install lines supported
+  try{ const parts=nbSplitPip(b.content); if(parts.pkgs&&parts.pkgs.length){ out.textContent='Installing packages: '+parts.pkgs.join(', ')+'…'; await nbPyRequest({kind:'install',names:parts.pkgs},240000); }
+    if(parts.rest&&parts.rest.trim()){ const r=await nbPyRequest({code:parts.rest,stdin,files:sandboxPayload()},240000); showRunResult(out,r,null); } else if(!parts.pkgs||!parts.pkgs.length){ out.textContent='(nothing to run)'; } else { out.textContent='Packages installed.'; }
+  }catch(e){ out.textContent='Compiler could not load on this network. Your code is saved.'; } };
+
+// COMPATIBILITY — standard feature detection only, no browser sniffing.
+function compatCheck(){
+  const hasCam=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+  const hasScreen=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia);
+  const hasFs=!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
+  const hasWasm=typeof WebAssembly!=='undefined';
+  const rows=[['Camera',hasCam,'This browser cannot use a camera here. Please open this link in Chrome, Edge or Firefox on a laptop or computer.'],
+    ['Entire screen share',hasScreen,'This browser cannot share the whole screen. Please open this link in Chrome, Edge or Firefox on a laptop or computer.'],
+    ['Fullscreen',hasFs,'This browser cannot go fullscreen. Please open this link in Chrome, Edge or Firefox on a laptop or computer.'],
+    ['WebAssembly (code compilers)',hasWasm,'This browser cannot run the code compilers. Your written answers still work and save.']];
+  const el=$('compatList'); if(el) el.innerHTML='<strong>This device and browser:</strong><br>'+rows.map(r=>r[0]+': '+(r[1]?'OK':'Not available. '+r[2])).join('<br>');
+  if(!hasCam){ $('camBtn').disabled=true; $('camStatus').textContent='Not available in this browser. Please open this link in Chrome, Edge or Firefox on a laptop or computer.'; }
+  if(!hasScreen){ $('screenBtn').disabled=true; $('screenStatus').textContent='This browser cannot share the whole screen. Please open this link in Chrome, Edge or Firefox on a laptop or computer.'; }
+  if(!hasFs){ $('fsBtn').disabled=true; $('fsStatus').textContent='Fullscreen is not available in this browser. Please open this link in Chrome, Edge or Firefox on a laptop or computer.'; }
+  return {hasCam,hasScreen,hasFs,hasWasm};
+}
+
+// SAVE / RESILIENCE
+function payload(status){ return {token,answers,blocks,log:logs,snaps,status:status||'in-progress',code:assessment?assessment.code:'',savedAt:new Date().toISOString()}; }
+function saveLocal(){ try{ localStorage.setItem('sep_local_save',JSON.stringify({attemptId,assessment,answers,blocks,logs,startAt,endAt,extraMinutes})); if(!submitted) setSave('Saved on this device • '+new Date().toLocaleTimeString()); }catch(e){} }
+async function saveHost(){ if(!attemptId||submitted) return; try{ const r=await fetch('/api/attempts/'+attemptId+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())}); if(r.ok) setSave('Saved to host • '+new Date().toLocaleTimeString()); else throw 0; }catch(e){ setSave('Host not reachable — saving on this device, will send when it returns'); } }
+function startTimers(){ setInterval(()=>{ const left=endAt+extraMinutes*60000-Date.now(); if(left<=0){ finish('finished'); return; } const m=Math.floor(left/60000),s=Math.floor(left%60000/1000); $('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); },1000);
+ setInterval(saveHost,20000); setInterval(saveLocal,5000);
+ setInterval(async()=>{ if(!attemptId) return; try{ const r=await fetch(`/api/student/attempt-state?attemptId=${attemptId}&token=${encodeURIComponent(token)}`); if(!r.ok) return; const j=await r.json(); if(typeof j.extraMinutes==='number'&&j.extraMinutes>baseExtra){ const added=j.extraMinutes-baseExtra; baseExtra=j.extraMinutes; extraMinutes=j.extraMinutes; $('extraMsg').classList.remove('hidden'); $('extraMsg').textContent=`Your teacher added ${added} minutes.`; logEv('extra-time',String(added)); } if(j.status&&j.status!=='active'&&j.status!=='in-progress'){ /* host ended */ } }catch(e){} },30000); }
+window.addEventListener('online',()=>{ setSave('Back online — sending saved work…'); saveHost(); tryResendPending(); });
+
+// LOCK
+let blurTimer=null;
+function triggerLock(reason){ if(submitted||!startAt) return; if(!$('lockView').classList.contains('hidden')) return; logEv('leave',reason); captureSnap(reason); leaveStart=Date.now(); try{ startLeaveEpisode('leave', reason); }catch(e){} $('lockReason').textContent=reason+'. Your work is saved. Return to fullscreen to continue.'; $('lockView').classList.remove('hidden'); }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&startAt&&!submitted){ blurTimer=setTimeout(()=>triggerLock('Tab hidden or switched away'),2000); } else clearTimeout(blurTimer); });
+window.addEventListener('blur',()=>{ if(startAt&&!submitted){ blurTimer=setTimeout(()=>triggerLock('Window lost focus'),2000); } }); window.addEventListener('focus',()=>clearTimeout(blurTimer));
+document.addEventListener('copy',()=>logEv('copy','')); document.addEventListener('paste',()=>logEv('paste','')); document.addEventListener('contextmenu',e=>{ if(startAt){ logEv('right-click',''); } });
+$('resumeBtn').onclick=async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} if(camStream&&!camStream.active){ try{ camStream=await navigator.mediaDevices.getUserMedia({video:true}); $('camVideo').srcObject=camStream; }catch(e){} } if(screenStream&&!screenStream.active){ $('lockReason').textContent='Screen share stopped. Please share your entire screen again from the check, then return.'; return; } $('lockView').classList.add('hidden'); try{ finishLeaveEpisode(); }catch(e){} logEv('return','away '+(leaveStart?Math.round((Date.now()-leaveStart)/1000)+'s':'')); saveHost(); };
+$('quitBtn').onclick=()=>{ if($('quitInput').value.trim()!=='I quit'){ $('lockReason').textContent='Type exactly: I quit — with a capital I.'; return; } finish('quit'); };
+$('finishBtn').onclick=()=>finish('finished');
+
+function captureSnap(reason){ try{ const c=$('frameCanvas'); const ctx=c.getContext('2d'); if($('camVideo').videoWidth){ ctx.drawImage($('camVideo'),0,0,c.width,c.height); snaps.push({t:new Date().toISOString(),reason,image:c.toDataURL('image/jpeg',0.6)}); if(snaps.length>20) snaps.shift(); } }catch(e){} }
+function startEvidence(){ // Real evidence: segmented recorders (camera+screen) + MediaPipe behaviour watcher, engines below.
+  try{ ['checkVideo','examVideo'].forEach(id=>{ const v=$(id); if(v&&camStream) v.srcObject=camStream; }); }catch(e){}
+  try{ ensureClipRecorders(); }catch(e){}
+  try{ startWatchLoop(); }catch(e){}
+  try{ startEvidenceLoop(); }catch(e){}
+}
+
+// SUBMIT + OFFLINE FILE
+let lastPayload=null;
+async function finish(status){ if(submitted) return; submitted=true; examActive=false; try{ finishLeaveEpisode(); }catch(e){} try{ stopEvidenceLoop(); }catch(e){} const full={token,answers,blocks,log:logs,snaps,files:Object.keys(sandboxFiles),status,code:assessment.code,roll:($('stuRoll').value||''),name:($('stuName').value||'')}; // include dataUrls for small files
+  full.fileData=sandboxFiles; lastPayload={attemptId,payload:{token, status, answers, blocks, log:logs, snaps, files:[]}};
+  // Build exact submit object (what endpoint receives, plus file data for download file)
+  const submitObj={token,status,answers,blocks,log:logs,snaps,clips:(typeof attempt!=='undefined'&&attempt.clips)||[],files:Object.entries(sandboxFiles).map(([name,data])=>({name,dataUrl:typeof data==='string'?data:''}))};
+  lastPayload.payload=submitObj;
+  try{ const r=await fetch('/api/attempts/'+attemptId+'/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(submitObj)}); if(!r.ok) throw 0;
+    $('examView').classList.add('hidden'); $('lockView').classList.add('hidden'); $('doneView').classList.remove('hidden'); $('doneTitle').textContent=status==='quit'?'Exam ended':'Submitted'; $('doneText').textContent='Your work was sent to your teacher. You cannot rejoin this exam with the same roll number.'; setSave('Submitted to host'); localStorage.removeItem('sep_pending_submit');
+  }catch(e){ localStorage.setItem('sep_pending_submit',JSON.stringify(lastPayload)); $('examView').classList.add('hidden'); $('lockView').classList.add('hidden'); $('doneView').classList.remove('hidden'); $('doneTitle').textContent='Saved on this device'; $('doneText').textContent='Your work is saved on this device and will send itself when the host returns. If your teacher needs it now, download your submission file and give it to your teacher.'; $('downloadWrap').classList.remove('hidden'); $('dlName').textContent=`submission_${assessment.code}_${$('stuRoll').value||'roll'}.json`; setSave('Host not reachable — saved on this device'); }
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+}
+$('downloadBtn').onclick=()=>{ const obj={attemptId, ...lastPayload.payload, assessmentCode:assessment?assessment.code:'', downloadedAt:new Date().toISOString()}; const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`submission_${assessment?assessment.code:'EXAM'}_${$('stuRoll').value||'roll'}.json`; a.click(); URL.revokeObjectURL(a.href); };
+
+// Restore local save notice
+try{ const s=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(s&&s.answers){ /* keep for resilience; join still required by host */ } }catch(e){}
+</script>
+
+<script>
+"use strict";
+/* Seams between the student page and the shared engine code (lifted verbatim
+   from the main portal): the engines expect these page-level names. */
+var camOn = false, examActive = false;
+var attempt = { id: null, clips: [], flags: [] };
+function logEvent(type, detail){ try{ logEv(type, detail || ''); }catch(e){} }
+function persistAttempt(){ try{ saveLocal(); }catch(e){} }
+var __blobSeq = 0;
+function newBlobId(prefix){ return (prefix || 'blob') + '-' + Date.now() + '-' + (++__blobSeq); }
+var __clipMem = {};
+function idbPut(id, blob){ __clipMem[id] = blob; return new Promise(function(res){ try{ var rq = indexedDB.open('sep-clips', 1); rq.onupgradeneeded = function(){ rq.result.createObjectStore('blobs'); }; rq.onsuccess = function(){ try{ var tx = rq.result.transaction('blobs', 'readwrite'); tx.objectStore('blobs').put(blob, id); tx.oncomplete = function(){ res(true); }; tx.onerror = function(){ res(true); }; }catch(e){ res(true); } }; rq.onerror = function(){ res(true); }; }catch(e){ res(true); } }); }
+function idbGet(id){ return Promise.resolve(__clipMem[id] || null); }
+function logLeave(){}
+function showLeaveOverlay(){}
+function hideLeaveOverlay(){}
+</script>
+
+<script>
+"use strict";
+/* ===== Behaviour watcher: snapshots, gaze/head zones, pattern layer, MediaPipe Face Landmarker (verbatim engine from the main portal) ===== */
+/* ================= Snapshots ================= */
+function takeSnapshot(){
+  var v = document.getElementById("examVideo");
+  var checkV = document.getElementById("checkVideo");
+  var src = (v && v.readyState >= 2 && v.videoWidth) ? v : ((checkV && checkV.readyState >= 2 && checkV.videoWidth) ? checkV : null);
+  var w = 320, h = 240;
+  if(src){ w = Math.min(src.videoWidth || 640, 1280); h = Math.max(1, Math.round(w * (src.videoHeight || 480) / (src.videoWidth || 640))); }
+  var c = document.createElement("canvas"); c.width = w; c.height = h;
+  var ctx = c.getContext("2d");
+  if(src){ ctx.drawImage(src, 0, 0, w, h); }
+  else {
+    ctx.fillStyle = "#edeae3"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#6b6660"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("No camera picture", w / 2, h / 2 - 8);
+    ctx.font = "13px sans-serif"; ctx.fillText("Camera was off at this moment", w / 2, h / 2 + 16);
+  }
+  try{ return c.toDataURL("image/jpeg", 0.8); }catch(e){ return ""; }
+}
+
+/* ================= Behaviour watch: MediaPipe Face Landmarker + smart state machine =================
+   Tier 0: Face Landmarker (WASM, tasks-vision) samples the camera at ~12 Hz,
+   GPU delegate with CPU fallback. Tier 1: the temporal state machine below
+   turns samples into rare, high-confidence episodes. Single glances and
+   thinking looks produce NOTHING. The pure state machine (createBehaviourSM)
+   is separate from the model so tests can drive it with synthetic samples.
+   No phone object detection, no emotion, no face-light cues: the research
+   report found all three far too noisy (see How it works, section 1). */
+var MP_VISION_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+var MP_WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+var MP_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+var WATCH_HZ = 12;
+var lastFlagAt = {};   /* throttle for clipboard-style log events */
+var prevFrame = null;
+function flagAllowed(type){
+  var t = Date.now();
+  if(lastFlagAt[type] && t - lastFlagAt[type] < 30000) return false;
+  lastFlagAt[type] = t; return true;
+}
+function raiseFlag(type, detail, silent){
+  if(!currentAttempt) return;
+  var snap = takeSnapshot();
+  var flagObj = {
+    type:type, detail:detail, time:new Date().toISOString(), timeLabel:nowTime(),
+    question:(examActive ? currentQ + 1 : 0), snapshot:snap, verdict:""
+  };
+  currentAttempt.flags.push(flagObj);
+  logEvent(currentAttempt, "Camera flag: " + type, detail);
+  persistAttempt(currentAttempt);
+  /* Silent by design: during the exam nothing pops up, moves, or takes focus. */
+  if(currentViewName() === "attempt") renderAttemptDetail(currentAttempt.id);
+}
+function showFlagToast(msg){
+  if(examActive || currentViewName() === "exam") return;
+  var m = document.getElementById("testFlagMsg");
+  if(m){ m.textContent = msg; m.style.display = "block"; }
+}
+function currentViewName(){
+  for(var i=0;i<VIEWS.length;i++){ if(document.getElementById("view-"+VIEWS[i]).classList.contains("active")) return VIEWS[i]; }
+  return "";
+}
+function secsText(n){ return n + (n === 1 ? " second" : " seconds"); }
+
+function gazeZoneFromLandmarks(lm){
+  /* Coarse zones only: uncalibrated webcam gaze error is 9-14 degrees, so an
+     exact point would be fiction. Iris-centre ratios with 0.40/0.60 style
+     thresholds, an eye-aspect-ratio blink gate (~0.2), and explicit
+     NO_IRIS / BLINK states that never count as looking away. */
+  if(!lm || lm.length < 468) return { zone: null, ear: 1, hasIris: false, state: "NO_IRIS" };
+  function d(a, b){ var dx = lm[a].x - lm[b].x, dy = lm[a].y - lm[b].y; return Math.sqrt(dx*dx + dy*dy); }
+  var earL = d(159, 145) / Math.max(1e-6, d(33, 133));
+  var earR = d(386, 374) / Math.max(1e-6, d(362, 263));
+  var ear = (earL + earR) / 2;
+  if(ear < 0.2) return { zone: null, ear: ear, hasIris: true, state: "BLINK" };
+  var irisL = lm[468], irisR = lm[473];
+  if(!irisL || !irisR) return { zone: null, ear: ear, hasIris: false, state: "NO_IRIS" };
+  function ratioX(iris, a, b){ var lo = Math.min(lm[a].x, lm[b].x), hi = Math.max(lm[a].x, lm[b].x); return (iris.x - lo) / Math.max(1e-6, hi - lo); }
+  function ratioY(iris, up, dn){ var lo = Math.min(lm[up].y, lm[dn].y), hi = Math.max(lm[up].y, lm[dn].y); return (iris.y - lo) / Math.max(1e-6, hi - lo); }
+  var rx = (ratioX(irisL, 33, 133) + ratioX(irisR, 362, 263)) / 2;
+  var ry = (ratioY(irisL, 159, 145) + ratioY(irisR, 386, 374)) / 2;
+  var zone = "screen";
+  if(ry > 0.62) zone = "down"; else if(ry < 0.36) zone = "up";
+  else if(rx < 0.40) zone = "left"; else if(rx > 0.60) zone = "right";
+  return { zone: zone, ear: ear, hasIris: true, state: "OK", rx: rx, ry: ry };
+}
+function headZoneFromMatrix(m){
+  /* Head-turn fallback from the facial transformation matrix (column-major
+     4x4), used only when iris landmarks are unavailable. */
+  if(!m || m.length < 16) return null;
+  var yaw = Math.atan2(-m[2], m[10]);
+  var pitch = Math.atan2(-m[6], m[5]);
+  if(pitch > 0.38) return "down"; if(pitch < -0.38) return "up";
+  if(yaw > 0.38) return "right"; if(yaw < -0.38) return "left";
+  return "screen";
+}
+function sampleFromLandmarkerResult(res){
+  var faces = (res && res.faceLandmarks) ? res.faceLandmarks.length : 0;
+  if(!faces) return { faces: 0, zone: null, state: "NO_FACE" };
+  var g = gazeZoneFromLandmarks(res.faceLandmarks[0]);
+  var zone = g.zone;
+  if(!zone && g.state === "NO_IRIS"){
+    var mats = res.facialTransformationMatrixes;
+    zone = headZoneFromMatrix(mats && mats[0] && mats[0].data);
+  }
+  return { faces: faces, zone: zone, state: g.state, ear: g.ear };
+}
+
+/* ---- Temporal state machine (pure: samples + clock in, signals out) ---- */
+var BH = { DWELL_MS: 1750, TWO_FACE_MS: 1000, NOFACE_EPISODE_MS: 8000,
+  DOWN_MIN_MS: 2000, SCREEN_MIN_MS: 1000, CYCLE_WINDOW_MS: 120000, CYCLE_THRESHOLD: 3,
+  AWAY_EPISODE_MS: 10000, MEDIUM_WINDOW_MS: 120000, MERGE_MS: 30000, MAX_EPISODES: 20 };
+function createBehaviourSM(){
+  var candKey = null, candSince = 0;
+  var noFaceFired = false, twoFaceFired = false;
+  var awayKind = null, awayFired = false;
+  var downSince = 0, downConfirmed = false, screenSince = 0;
+  var cycles = [], cycleFiredAt = 0;
+  var pendingMedium = null, lastEpisodeAt = 0, episodesSaved = 0, capLogged = false;
+  function keyOf(sm){
+    if(!sm || sm.faces === 0) return "noface";
+    if(sm.faces >= 2) return "twoface";
+    if(!sm.zone) return "unknown";
+    return "zone:" + sm.zone;
+  }
+  function feed(sm, now){
+    var out = [];
+    var key = keyOf(sm);
+    if(key !== candKey){ candKey = key; candSince = now; }
+    var dwell = now - candSince;
+    if(key === "noface"){
+      if(dwell >= BH.NOFACE_EPISODE_MS && !noFaceFired){
+        noFaceFired = true;
+        out.push({ strength: "strong", kind: "noface", at: now,
+          reason: "Face not visible for " + secsText(Math.round(dwell / 1000)) });
+      }
+    } else noFaceFired = false;
+    if(key === "twoface"){
+      if(dwell >= BH.TWO_FACE_MS && !twoFaceFired){
+        twoFaceFired = true;
+        out.push({ strength: "strong", kind: "twoface", at: now,
+          reason: "Second person seen in camera for " + secsText(Math.max(1, Math.round(dwell / 1000))) });
+      }
+    } else twoFaceFired = false;
+    var isAwayZone = !!(sm && sm.faces === 1 && sm.zone && sm.zone !== "screen");
+    if(isAwayZone){
+      if(awayKind !== sm.zone){ awayKind = sm.zone; awayFired = false; }
+      if(dwell >= BH.AWAY_EPISODE_MS && !awayFired){
+        awayFired = true;
+        out.push({ strength: "medium", kind: "away", at: now,
+          reason: "Looked " + sm.zone + " for " + secsText(Math.round(dwell / 1000)) + " without returning to the screen" });
+      }
+    } else if(!(sm && sm.faces === 1 && !sm.zone)){ awayKind = null; awayFired = false; }
+    if(sm && sm.faces === 1 && sm.zone === "down"){
+      if(!downSince) downSince = now;
+      if(now - downSince >= BH.DOWN_MIN_MS) downConfirmed = true;
+      screenSince = 0;
+    } else if(sm && sm.faces === 1 && sm.zone === "screen"){
+      if(downConfirmed){
+        if(!screenSince) screenSince = now;
+        if(now - screenSince >= BH.SCREEN_MIN_MS){
+          cycles.push(now); downConfirmed = false; downSince = 0; screenSince = 0;
+          cycles = cycles.filter(function(t){ return now - t <= BH.CYCLE_WINDOW_MS; });
+          if(cycles.length >= BH.CYCLE_THRESHOLD && now - cycleFiredAt > BH.CYCLE_WINDOW_MS){
+            cycleFiredAt = now;
+            out.push({ strength: "medium", kind: "cycles", at: now,
+              reason: "Looked down and back " + cycles.length + " times in 2 minutes" });
+          }
+        }
+      } else downSince = 0;
+    } else {
+      downSince = 0;
+      if(!(sm && sm.faces === 1 && sm.zone === "screen")) screenSince = 0;
+    }
+    return out;
+  }
+  /* Episode gate. Strong signals save alone. The down-cycle pattern also
+     saves alone: it is already a composite of 3 full cycles, not a single
+     glance. A single sustained-away medium is held and saves only when a
+     second, different medium lands inside its window (reasons combine). */
+  function gate(sig, now){
+    if(episodesSaved >= BH.MAX_EPISODES){
+      if(!capLogged){ capLogged = true; return { action: "cap" }; }
+      return { action: "drop" };
+    }
+    if(lastEpisodeAt && now - lastEpisodeAt < BH.MERGE_MS) return { action: "merge", reason: sig.reason };
+    if(sig.strength === "strong" || sig.kind === "cycles"){
+      var reason = sig.reason;
+      if(pendingMedium && now - pendingMedium.at <= BH.MEDIUM_WINDOW_MS && pendingMedium.kind !== sig.kind){
+        reason = pendingMedium.reason + "; also: " + sig.reason.charAt(0).toLowerCase() + sig.reason.slice(1);
+      }
+      episodesSaved++; lastEpisodeAt = now; pendingMedium = null;
+      return { action: "save", strength: sig.strength, reason: reason, kind: sig.kind };
+    }
+    if(pendingMedium && pendingMedium.kind !== sig.kind && now - pendingMedium.at <= BH.MEDIUM_WINDOW_MS){
+      var r2 = pendingMedium.reason + "; also: " + sig.reason.charAt(0).toLowerCase() + sig.reason.slice(1);
+      episodesSaved++; lastEpisodeAt = now; pendingMedium = null;
+      return { action: "save", strength: "medium", reason: r2, kind: sig.kind };
+    }
+    pendingMedium = { kind: sig.kind, at: now, reason: sig.reason };
+    return { action: "hold", reason: sig.reason };
+  }
+  return { feed: feed, gate: gate,
+    state: function(){ return { cycles: cycles.slice(), episodesSaved: episodesSaved, pendingMedium: pendingMedium, lastEpisodeAt: lastEpisodeAt }; },
+    reset: function(){ candKey = null; candSince = 0; noFaceFired = false; twoFaceFired = false; awayKind = null; awayFired = false; downSince = 0; downConfirmed = false; screenSince = 0; cycles = []; cycleFiredAt = 0; pendingMedium = null; lastEpisodeAt = 0; episodesSaved = 0; capLogged = false; } };
+}
+var behaviourSM = createBehaviourSM();
+var behaviourLogState = "";
+var pendingBehaviourEp = null;
+
+function onBehaviourSignal(sig){
+  if(!currentAttempt || !examActive) return;
+  var verdict = behaviourSM.gate(sig, sig.at || Date.now());
+  if(verdict.action === "cap"){
+    logEvent(currentAttempt, "Behaviour watcher note", "The behaviour episode limit for one attempt (20) was reached. Later patterns were logged as counts only, not saved as clips.");
+    persistAttempt(currentAttempt);
+    return;
+  }
+  if(verdict.action === "drop" || verdict.action === "hold") return;
+  if(verdict.action === "merge"){
+    var clips = currentAttempt.clips || [];
+    for(var i = clips.length - 1; i >= 0; i--){
+      if(clips[i].kind === "behaviour"){
+        if(clips[i].reason.indexOf(sig.reason) < 0) clips[i].reason += "; also: " + sig.reason.charAt(0).toLowerCase() + sig.reason.slice(1);
+        clips[i].mergedCount = (clips[i].mergedCount || 1) + 1;
+        break;
+      }
+    }
+    persistAttempt(currentAttempt);
+    return;
+  }
+  var ep = { id: "clip_" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+    kind: "behaviour", typeLabel: "Behaviour flag", trigger: verdict.kind, reason: verdict.reason,
+    strength: verdict.strength, rank: verdict.strength === "strong" ? 0 : 1,
+    startedAt: new Date(sig.at - 10000).toISOString(), endedAt: "", durationMs: 20000,
+    timeLabel: nowTime(), question: (examActive ? currentQ + 1 : 0), verdict: "",
+    camBlobId: "", scrBlobId: "", camMime: "", scrMime: "", camParts: [], scrParts: [], snap: takeSnapshot(),
+    onDeviceOnly: false, hostUploaded: false, mergedCount: 1,
+    _finalizeAt: sig.at + 10000, _fromMs: sig.at - 10000, _toMs: sig.at + 10000 };
+  currentAttempt.clips = currentAttempt.clips || [];
+  currentAttempt.clips.push(ep);
+  pendingBehaviourEp = ep;
+  logEvent(currentAttempt, "Behaviour flag", verdict.reason);
+  var evs = currentAttempt.events; if(evs && evs.length) evs[evs.length - 1].clipId = ep.id;
+  persistAttempt(currentAttempt);
+}
+function finalizeBehaviourEp(force){
+  if(!pendingBehaviourEp || !currentAttempt){ pendingBehaviourEp = null; return Promise.resolve(); }
+  var ep = pendingBehaviourEp; pendingBehaviourEp = null;
+  var toMs = Math.min(ep._toMs, Date.now());
+  clipKeepFrom = Math.min(clipKeepFrom, ep._fromMs - CLIP_SEG_MS);
+  return flushClipRecorders().then(function(){
+    return storeClipBlobs(ep, ep._fromMs, toMs);
+  }).then(function(){
+    clipKeepFrom = Infinity;
+    ep.endedAt = new Date(toMs).toISOString();
+    ep.durationMs = Math.max(0, toMs - ep._fromMs);
+    delete ep._finalizeAt; delete ep._fromMs; delete ep._toMs;
+    try{ persistAttempt(currentAttempt); }catch(e){}
+  });
+}
+
+/* ---- MediaPipe loading + sampling loop (glue; never blocks the exam) ---- */
+var faceLandmarker = null, watchTimer = null, watchBusy = false, watchLastTs = 0, watcherInitStarted = false;
+function setWatcherState(st){
+  watcherState = st; refreshModelUI();
+  if(currentAttempt && examActive && st !== behaviourLogState && (st === "ready" || st === "unavailable")){
+    behaviourLogState = st;
+    logEvent(currentAttempt, st === "ready" ? "Behaviour watcher ready" : "Behaviour watcher unavailable",
+      st === "ready" ? "MediaPipe Face Landmarker is running on the student's device at about 12 checks a second. It saves a clip only for strong patterns, never for single glances."
+                     : "The face model could not load on the student's device, so no behaviour clips will be saved for this attempt. The exam continued normally. This is a system note, not a fault.");
+    persistAttempt(currentAttempt);
+  }
+}
+function initBehaviourWatcher(){
+  if(watcherInitStarted) return; watcherInitStarted = true;
+  setWatcherState("loading");
+  import(MP_VISION_URL).then(function(vision){
+    return vision.FilesetResolver.forVisionTasks(MP_WASM_URL).then(function(fileset){
+      var opts = { baseOptions: { modelAssetPath: MP_MODEL_URL, delegate: "GPU" },
+        runningMode: "VIDEO", numFaces: 2, outputFaceBlendshapes: false, outputFacialTransformationMatrixes: true };
+      return vision.FaceLandmarker.createFromOptions(fileset, opts).catch(function(){
+        opts.baseOptions.delegate = "CPU";
+        return vision.FaceLandmarker.createFromOptions(fileset, opts);
+      });
+    });
+  }).then(function(lm){
+    faceLandmarker = lm; setWatcherState("ready");
+  }).catch(function(){
+    faceLandmarker = null; setWatcherState("unavailable");
+  });
+}
+function startWatchLoop(){
+  initBehaviourWatcher();
+  if(watchTimer) return;
+  watchTimer = setInterval(watchTick, Math.round(1000 / WATCH_HZ));
+}
+function watchTick(){
+  if(!examActive || !currentAttempt || !faceLandmarker || watchBusy) return;
+  if(!camOn || !camStream) return;
+  var v = document.getElementById("examVideo");
+  if(!v || v.readyState < 2 || !v.videoWidth) return;
+  var ts = Math.round((v.currentTime || 0) * 1000);
+  if(ts <= watchLastTs) ts = watchLastTs + 1;
+  watchLastTs = ts;
+  watchBusy = true;
+  try{
+    var res = faceLandmarker.detectForVideo(v, ts);
+    var sample = sampleFromLandmarkerResult(res);
+    var sigs = behaviourSM.feed(sample, Date.now());
+    for(var i = 0; i < sigs.length; i++) onBehaviourSignal(sigs[i]);
+  }catch(e){ /* one failed frame is not a flag */ }
+  watchBusy = false;
+}
+
+
+</script>
+<script>
+"use strict";
+/* ===== Clip recorders: rolling 5s segments, camera + screen (verbatim) ===== */
+/* ---------- Video evidence clips (MediaRecorder rolling segment buffer) ----------
+   Both live streams are recorded as short, SELF-CONTAINED segments (the
+   recorder is stopped and restarted every ~5 s, so every segment is a
+   complete video file with its own header). Segments sit in an in-memory
+   ring that holds only the last ~32 s; older segments are discarded
+   continuously and NOTHING is stored during normal behaviour. A leave
+   episode keeps the segments from the moment the student leaves until 3 s
+   after they are back. A behaviour episode keeps the segments from 10 s
+   before to 10 s after its trigger. When an episode is saved, its WebM
+   segments are joined into ONE proper file per source (real Duration in
+   the header, continuous timecodes: see joinWebmParts), so the teacher
+   plays and downloads a single clip; MP4 segments are already complete
+   standalone files and are kept as an ordered list the player runs back
+   to back. Finished segments live in IndexedDB next to the
+   attempt; the attempt record keeps only blob references.
+   Why segments, not one long recording sliced by timeslice chunks: only
+   the FIRST timeslice chunk of a MediaRecorder session carries the file
+   header, so any clip assembled from later chunks alone is a headerless
+   fragment that no player can open. That was the "video will not play"
+   bug: the header chunk aged out of the old 32 s chunk ring, so almost
+   every saved clip was unplayable. */
+var CLIP_SEG_MS = 5000, CLIP_RING_MS = 32000;
+var clipRings = { camera: [], screen: [] };    /* {t0 (seg start, ms), t1 (seg end, ms), blob} */
+var clipRecs = { camera: null, screen: null }; /* {rec, stream, startedAt} */
+var clipGen = 0, clipTimer = null, clipMime = "";
+var clipKeepFrom = Infinity;                   /* oldest ms protected from pruning while a finished episode is still being stored */
+var leaveEp = null;                            /* {startedMs, trigger, backSince} */
+function pickClipMime(){
+  if(typeof MediaRecorder === "undefined") return "";
+  /* MP4 first: Safari records MP4 and every browser (Safari included) can
+     play H.264 MP4 in a <video> element, while Safari cannot play the
+     VP9 WebM that Chrome prefers. VP8 WebM is the next most compatible. */
+  var opts = ["video/mp4", "video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"];
+  for(var i = 0; i < opts.length; i++){ try{ if(MediaRecorder.isTypeSupported(opts[i])) return opts[i]; }catch(e){} }
+  return "";
+}
+function clipExt(mime){ return String(mime || "").indexOf("mp4") >= 0 ? "mp4" : "webm"; }
+function examCameraLive(){
+  if(!camOn || !camStream) return false;
+  var t = camStream.getVideoTracks && camStream.getVideoTracks()[0];
+  return !!(t && t.readyState === "live");
+}
+function isBackToNormal(){
+  var ov = document.getElementById("leaveOverlay");
+  var overlayHidden = !ov || ov.hidden;
+  return !!(overlayHidden && document.fullscreenElement && !document.hidden && (typeof screenLive !== "function" || screenLive()) && examCameraLive());
+}
+function clipProtectFrom(){
+  /* Oldest moment an open (or just-finished, still-storing) episode still
+     needs segments from. Segments that overlap a protected window are
+     never pruned, however long a leave lasts. */
+  var p = clipKeepFrom;
+  if(leaveEp) p = Math.min(p, leaveEp.startedMs - CLIP_SEG_MS);
+  if(typeof pendingBehaviourEp !== "undefined" && pendingBehaviourEp && pendingBehaviourEp._fromMs) p = Math.min(p, pendingBehaviourEp._fromMs - CLIP_SEG_MS);
+  return p;
+}
+function pruneClipRing(source){
+  var cut = Date.now() - CLIP_RING_MS;
+  var protect = clipProtectFrom();
+  var ring = clipRings[source];
+  while(ring.length && ring[0].t1 < cut && ring[0].t1 < protect) ring.shift();
+}
+function stopOneRecorder(source){
+  var cur = clipRecs[source];
+  if(cur && cur.rec && cur.rec.state !== "inactive"){ try{ cur.rec.stop(); }catch(e){} }
+  clipRecs[source] = null;
+}
+function startOneRecorder(source, stream){
+  stopOneRecorder(source);
+  if(!stream || typeof MediaRecorder === "undefined") return;
+  var track = stream.getVideoTracks && stream.getVideoTracks()[0];
+  if(!track || track.readyState !== "live") return;
+  try{
+    var rec = clipMime ? new MediaRecorder(stream, { mimeType: clipMime }) : new MediaRecorder(stream);
+    var gen = ++clipGen;
+    var segStart = Date.now();
+    /* No timeslice: the one data event fires when this segment's recorder
+       is stopped (rotation, stream end, exam end), and its blob is a
+       complete, independently playable video file. */
+    rec.ondataavailable = function(ev){
+      if(ev.data && ev.data.size){
+        clipRings[source].push({ t0: segStart, t1: Date.now(), blob: ev.data, gen: gen });
+        clipRings[source].sort(function(a, b){ return a.t0 - b.t0; });
+        pruneClipRing(source);
+      }
+    };
+    rec.start();
+    clipRecs[source] = { rec: rec, stream: stream, gen: gen, startedAt: segStart };
+  }catch(e){ clipRecs[source] = null; }
+}
+function rotateOneRecorder(source, stream){
+  /* Stop the current segment (its file lands in the ring) and immediately
+     start the next one on the same stream. */
+  var cur = clipRecs[source];
+  if(cur && cur.rec && cur.rec.state !== "inactive"){ try{ cur.rec.stop(); }catch(e){} }
+  clipRecs[source] = null;
+  startOneRecorder(source, stream);
+}
+function ensureClipRecorders(){
+  if(!examActive) return;
+  [["camera", camStream], ["screen", screenStream]].forEach(function(cfg){
+    var source = cfg[0], stream = cfg[1];
+    if(!stream) return;
+    var cur = clipRecs[source];
+    var ok = cur && cur.stream === stream && cur.rec.state === "recording";
+    if(!ok) startOneRecorder(source, stream);
+    else if(Date.now() - cur.startedAt >= CLIP_SEG_MS) rotateOneRecorder(source, stream);
+  });
+}
+function clipSegments(source, fromMs, toMs){
+  return clipRings[source].filter(function(s){ return s.t1 > fromMs && s.t0 < toMs; })
+    .sort(function(a, b){ return a.t0 - b.t0; });
+}
+function assembleClipBlob(source, fromMs, toMs){
+  /* Kept for older callers and test hooks: returns the first complete
+     segment overlapping the window (each segment is a whole file). */
+  var segs = clipSegments(source, fromMs, toMs);
+  return segs.length ? segs[0].blob : null;
+}
+function flushClipRecorders(){
+  /* Stop both recorders so the segment still being recorded lands in the
+     ring, wait for that delivery, then (while the exam loop is running)
+     start fresh segments. Without this, a clip saved at the moment an
+     episode ends would miss its last seconds, and a leave shorter than
+     one segment could save no video at all. */
+  stopOneRecorder("camera"); stopOneRecorder("screen");
+  return new Promise(function(res){ setTimeout(res, 350); }).then(function(){
+    if(examActive && clipTimer) ensureClipRecorders();
+  });
+}
+/* ---------- WebM clip joiner: one proper file per clip ----------
+   MediaRecorder WebM files carry no Duration in their header and no seek
+   index, so a downloaded segment "does not play well": players show a
+   zero or wrong length and cannot seek, even though the picture bytes are
+   fine. A clip kept as several segment files is worse still: the teacher
+   gets a pile of little files instead of one clip. joinWebmParts() remuxes
+   the segment files of one source into ONE standard WebM file: the first
+   segment's header, a Duration written from the real clip length, then
+   every segment's clusters in order with their timecodes shifted so the
+   file runs continuously from 0. Only container bytes are rebuilt; the
+   recorded picture data is copied untouched. If anything about a segment
+   is not understood it returns null and the caller keeps the original
+   segment files, so a clip is never lost to the join. */
+
+/* ===== WebM join: real Duration header + continuous timecodes (verbatim) ===== */
+function isWebmMime(m){ return String(m || "").indexOf("webm") >= 0; }
+function blobToU8(blob){
+  if(blob.arrayBuffer) return blob.arrayBuffer().then(function(ab){ return new Uint8Array(ab); });
+  return new Promise(function(res, rej){
+    var r = new FileReader();
+    r.onload = function(){ res(new Uint8Array(r.result)); };
+    r.onerror = function(){ rej(r.error || new Error("read failed")); };
+    r.readAsArrayBuffer(blob);
+  });
+}
+function ebmlVintLen(u8, p){
+  var f = u8[p]; if(!f) return 0;
+  var m = 0x80, len = 1;
+  while(len <= 8 && !(f & m)){ m >>= 1; len++; }
+  return len <= 8 ? len : 0;
+}
+function ebmlElemAt(u8, p, limit){
+  if(p >= limit) return null;
+  var idLen = ebmlVintLen(u8, p); if(!idLen || p + idLen > limit) return null;
+  var id = 0; for(var i = 0; i < idLen; i++) id = id * 256 + u8[p + i];
+  var sPos = p + idLen;
+  var sLen = ebmlVintLen(u8, sPos); if(!sLen || sPos + sLen > limit) return null;
+  var val = u8[sPos] & (0xFF >> sLen), unknown = val === (0xFF >> sLen);
+  for(var j = 1; j < sLen; j++){ val = val * 256 + u8[sPos + j]; if(u8[sPos + j] !== 0xFF) unknown = false; }
+  var cStart = sPos + sLen;
+  var end = unknown ? limit : Math.min(limit, cStart + val);
+  return { id: id, start: p, hLen: idLen + sLen, cStart: cStart, size: unknown ? -1 : val, unknown: unknown, end: end, next: end };
+}
+function ebmlReadUint(u8, el){
+  var v = 0; for(var i = 0; i < el.size && i < 8; i++) v = v * 256 + u8[el.cStart + i];
+  return v;
+}
+function ebmlReadFloat(u8, el){
+  var dv = new DataView(u8.buffer, u8.byteOffset + el.cStart, el.size);
+  return el.size === 4 ? dv.getFloat32(0) : dv.getFloat64(0);
+}
+function ebmlEncodeSize(n){
+  var w = 1;
+  while(w < 8 && n >= Math.pow(2, 7 * w) - 1) w++;
+  var out = new Uint8Array(w), v = n;
+  for(var i = w - 1; i >= 0; i--){ out[i] = v % 256; v = Math.floor(v / 256); }
+  out[0] |= (0x80 >> (w - 1));
+  return out;
+}
+function ebmlUintEl(idByte, val, minW){
+  var need = 1, t = Math.floor(val);
+  while(t >= 256){ t = Math.floor(t / 256); need++; }
+  var w = Math.max(minW || 1, need), body = new Uint8Array(w);
+  t = Math.floor(val);
+  for(var i = w - 1; i >= 0; i--){ body[i] = t % 256; t = Math.floor(t / 256); }
+  var out = new Uint8Array(1 + 1 + w);
+  out[0] = idByte; out[1] = 0x80 | w; out.set(body, 2);
+  return out;
+}
+function concatU8(list){
+  var n = 0; list.forEach(function(a){ n += a.length; });
+  var out = new Uint8Array(n), p = 0;
+  list.forEach(function(a){ out.set(a, p); p += a.length; });
+  return out;
+}
+function blockRelTc(u8, el){
+  var tl = ebmlVintLen(u8, el.cStart);
+  if(!tl || el.cStart + tl + 2 > el.end) return 0;
+  var v = (u8[el.cStart + tl] << 8) | u8[el.cStart + tl + 1];
+  if(v >= 32768) v -= 65536;
+  return v;
+}
+function webmParse(u8){
+  var out = { ok: false, scale: 1000000, hasDuration: false, durationUnits: 0, clusters: [] };
+  if(!u8 || u8.length < 8) return out;
+  var head = ebmlElemAt(u8, 0, u8.length);
+  if(!head || head.id !== 0x1A45DFA3) return out;
+  out.ebmlStart = 0; out.ebmlEnd = head.end;
+  var seg = ebmlElemAt(u8, head.end, u8.length);
+  if(!seg || seg.id !== 0x18538067) return out;
+  var segEnd = seg.end, p = seg.cStart;
+  while(p < segEnd){
+    var e = ebmlElemAt(u8, p, segEnd);
+    if(!e || e.end <= p) break;
+    if(e.id === 0x1549A966){                    /* Info */
+      out.info = e; out.infoChildren = [];
+      var q = e.cStart;
+      while(q < e.end){
+        var c = ebmlElemAt(u8, q, e.end);
+        if(!c || c.end <= q) break;
+        out.infoChildren.push(c);
+        if(c.id === 0x2AD7B1){ var sc = ebmlReadUint(u8, c); if(sc > 0) out.scale = sc; }
+        if(c.id === 0x4489 && (c.size === 4 || c.size === 8)){ out.hasDuration = true; out.durationUnits = ebmlReadFloat(u8, c); }
+        q = c.next;
+      }
+    } else if(e.id === 0x1654AE6B){             /* Tracks */
+      out.tracks = e;
+    } else if(e.id === 0x1F43B675){             /* Cluster */
+      if(e.unknown) return out;                 /* sized clusters only */
+      var cl = { el: e, tcVal: null, children: [] };
+      var r = e.cStart;
+      while(r < e.end){
+        var ch = ebmlElemAt(u8, r, e.end);
+        if(!ch || ch.end <= r) break;
+        cl.children.push(ch);
+        if(ch.id === 0xE7) cl.tcVal = ebmlReadUint(u8, ch);
+        r = ch.next;
+      }
+      if(cl.tcVal == null) return out;
+      out.clusters.push(cl);
+    }
+    p = e.next;
+  }
+  if(!out.info || !out.tracks || !out.clusters.length) return out;
+  out.firstTc = out.clusters[0].tcVal;
+  var last = out.clusters[out.clusters.length - 1];
+  out.lastTc = last.tcVal;
+  /* How far past the last cluster's start its pictures run, from the block
+     timecodes inside it (they are relative to the cluster start). */
+  var msPerUnit = out.scale / 1000000, maxRel = 0;
+  last.children.forEach(function(ch){
+    if(ch.id === 0xA3) maxRel = Math.max(maxRel, blockRelTc(u8, ch));
+    else if(ch.id === 0xA0){
+      var r2 = ch.cStart;
+      while(r2 < ch.end){
+        var b = ebmlElemAt(u8, r2, ch.end);
+        if(!b || b.end <= r2) break;
+        if(b.id === 0xA1) maxRel = Math.max(maxRel, blockRelTc(u8, b));
+        r2 = b.next;
+      }
+    }
+  });
+  out.tailUnits = maxRel + Math.round(40 / msPerUnit);
+  out.ok = true;
+  return out;
+}
+function joinWebmU8(arrs, spansMs){
+  var parsed = [];
+  for(var i = 0; i < arrs.length; i++){
+    var pp = webmParse(arrs[i]);
+    if(!pp.ok) return null;
+    parsed.push(pp);
+  }
+  var p0 = parsed[0];
+  var msPerUnit = p0.scale / 1000000;
+  var offsets = [], off = 0;
+  parsed.forEach(function(pp, i){
+    offsets.push(off);
+    var spanU = (spansMs && spansMs[i] > 0) ? spansMs[i] / msPerUnit : (pp.lastTc - pp.firstTc) + pp.tailUnits;
+    off += spanU;
+  });
+  var totalUnits = off;
+  if(!(totalUnits > 0)) return null;
+  var pieces = [];
+  pieces.push(arrs[0].subarray(p0.ebmlStart, p0.ebmlEnd));
+  /* Segment with unknown size (streaming style), so no size bookkeeping. */
+  pieces.push(new Uint8Array([0x18, 0x53, 0x80, 0x67, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]));
+  /* Info rebuilt with a true Duration. The old SeekHead is dropped: its
+     stored positions would be wrong after the rebuild, and players read
+     a short file sequentially without one. */
+  var infoParts = [], infoLen = 0;
+  p0.infoChildren.forEach(function(c){
+    if(c.id === 0x4489) return;
+    var sub = arrs[0].subarray(c.start, c.end);
+    infoParts.push(sub); infoLen += sub.length;
+  });
+  var durBytes = new Uint8Array(8);
+  new DataView(durBytes.buffer).setFloat64(0, totalUnits);
+  var durEl = concatU8([new Uint8Array([0x44, 0x89, 0x88]), durBytes]);
+  infoParts.push(durEl); infoLen += durEl.length;
+  pieces.push(concatU8([new Uint8Array([0x15, 0x49, 0xA9, 0x66]), ebmlEncodeSize(infoLen)].concat(infoParts)));
+  pieces.push(arrs[0].subarray(p0.tracks.start, p0.tracks.end));
+  var made = 0;
+  parsed.forEach(function(pp, i){
+    var u8 = arrs[i];
+    pp.clusters.forEach(function(cl){
+      var newTc = Math.max(0, Math.round(cl.tcVal - pp.firstTc + offsets[i]));
+      var childPieces = [], contentLen = 0;
+      cl.children.forEach(function(ch){
+        if(ch.id === 0xE7){
+          var tb = ebmlUintEl(0xE7, newTc, ch.size);
+          childPieces.push(tb); contentLen += tb.length;
+        } else {
+          var sub = u8.subarray(ch.start, ch.end);
+          childPieces.push(sub); contentLen += sub.length;
+        }
+      });
+      pieces.push(concatU8([new Uint8Array([0x1F, 0x43, 0xB6, 0x75]), ebmlEncodeSize(contentLen)]));
+      childPieces.forEach(function(cp){ pieces.push(cp); });
+      made++;
+    });
+  });
+  if(!made) return null;
+  return new Blob(pieces, { type: "video/webm" });
+}
+function joinWebmParts(blobs, spansMs){
+  if(!blobs || !blobs.length) return Promise.resolve(null);
+  return Promise.all(blobs.map(blobToU8)).then(function(arrs){
+    try{ return joinWebmU8(arrs, spansMs); }catch(e){ return null; }
+  }).catch(function(){ return null; });
+}
+function webmInfo(blob){
+  return blobToU8(blob).then(function(u8){
+    var pp = webmParse(u8);
+    if(!pp.ok) return { ok: false };
+    var msPerUnit = pp.scale / 1000000;
+    var est = ((pp.lastTc - pp.firstTc) + pp.tailUnits) * msPerUnit;
+    return { ok: true, hasDuration: pp.hasDuration,
+      durationMs: Math.round(pp.hasDuration && pp.durationUnits > 0 ? pp.durationUnits * msPerUnit : est),
+      clusters: pp.clusters.length, scale: pp.scale };
+  }).catch(function(){ return { ok: false }; });
+}
+
+/* ===== Episode clip storage (verbatim) ===== */
+function storeClipBlobs(ep, fromMs, toMs){
+  var jobs = [];
+  var chain = Promise.resolve();
+  [["camera", "camBlobId", "camMime", "camParts"], ["screen", "scrBlobId", "scrMime", "scrParts"]].forEach(function(cfg){
+    var segs = clipSegments(cfg[0], fromMs, toMs);
+    if(!segs.length) return;
+    chain = chain.then(function(){
+      function saveParts(list){
+        var parts = [];
+        list.forEach(function(it){
+          var bid = newBlobId("clip");
+          parts.push({ blobId: bid, mime: it.mime });
+          jobs.push(idbPut(bid, it.blob).catch(function(){}));
+        });
+        ep[cfg[3]] = parts;
+        ep[cfg[1]] = parts[0].blobId;   /* first part, for older readers */
+        ep[cfg[2]] = parts[0].mime;
+      }
+      var rawParts = segs.map(function(s){ return { blob: s.blob, mime: (s.blob && s.blob.type) || clipMime || "video/webm" }; });
+      if(!isWebmMime(rawParts[0].mime)){ saveParts(rawParts); return null; }
+      /* WebM: join the segments into ONE proper file before storing, so
+         the saved clip plays as a single clip with a real duration and
+         downloads as one file. If the join is not possible for these
+         segments, the segment files are stored as they are. */
+      var spans = segs.map(function(s){ return Math.max(0, s.t1 - s.t0); });
+      return joinWebmParts(segs.map(function(s){ return s.blob; }), spans).then(function(joined){
+        if(joined && joined.size) saveParts([{ blob: joined, mime: "video/webm" }]);
+        else saveParts(rawParts);
+      }).catch(function(){ saveParts(rawParts); });
+    });
+  });
+  return chain.then(function(){ return Promise.all(jobs); });
+}
+
+/* ===== Leave episodes + evidence loop (verbatim) ===== */
+function startLeaveEpisode(trigger){
+  if(!currentAttempt || !examActive || submittingExam) return null;
+  if(leaveEp) return leaveEp;
+  leaveEp = { startedMs: Date.now(), trigger: String(trigger || "Left the screen"), backSince: 0 };
+  return leaveEp;
+}
+function finishLeaveEpisode(){
+  if(!leaveEp || !currentAttempt){ leaveEp = null; return Promise.resolve(null); }
+  var ep0 = leaveEp; leaveEp = null;
+  clipKeepFrom = Math.min(clipKeepFrom, ep0.startedMs - CLIP_SEG_MS);
+  var endMs = Date.now();
+  var clip = { id: "clip_" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+    kind: "leave", typeLabel: "Left the exam", trigger: ep0.trigger, reason: ep0.trigger,
+    strength: "", rank: 2,
+    startedAt: new Date(ep0.startedMs).toISOString(), endedAt: new Date(endMs).toISOString(),
+    durationMs: endMs - ep0.startedMs, timeLabel: nowTime(),
+    question: (examActive ? currentQ + 1 : 0), verdict: "",
+    camBlobId: "", scrBlobId: "", camMime: "", scrMime: "", camParts: [], scrParts: [], snap: "",
+    onDeviceOnly: false, hostUploaded: false, mergedCount: 1 };
+  currentAttempt.clips = currentAttempt.clips || [];
+  currentAttempt.clips.push(clip);
+  logEvent(currentAttempt, "Leave clip saved", ep0.trigger + ". Away for " + Math.round(clip.durationMs / 1000) + " seconds. One camera clip and one screen clip were saved for this leave; everything else was discarded.");
+  var evs = currentAttempt.events; if(evs && evs.length) evs[evs.length - 1].clipId = clip.id;
+  persistAttempt(currentAttempt);
+  return flushClipRecorders().then(function(){
+    return storeClipBlobs(clip, ep0.startedMs, endMs);
+  }).then(function(){
+    clipKeepFrom = Infinity;
+    try{ persistAttempt(currentAttempt); }catch(e){}
+    return clip;
+  });
+}
+function clipTick(){
+  if(!examActive || !currentAttempt) return;
+  ensureClipRecorders();
+  pruneClipRing("camera"); pruneClipRing("screen");
+  if(leaveEp){
+    if(isBackToNormal()){
+      if(!leaveEp.backSince) leaveEp.backSince = Date.now();
+      else if(Date.now() - leaveEp.backSince >= 3000) finishLeaveEpisode();
+    } else leaveEp.backSince = 0;
+  }
+  if(pendingBehaviourEp && Date.now() >= pendingBehaviourEp._finalizeAt) finalizeBehaviourEp(false);
+}
+/* Compatibility shims for older call sites that used the retired
+   still-picture strip names. They now drive the clip system. */
+function triggerEvidence(type){
+  if(String(type).indexOf("Camera flag:") === 0) return null;
+  return startLeaveEpisode(String(type)) ? "leave" : null;
+}
+function checkEvidenceRecovery(){ clipTick(); }
+function startEvidenceLoop(){
+  clipMime = pickClipMime();
+  clipRings = { camera: [], screen: [] };
+  if(clipTimer) clearInterval(clipTimer);
+  clipTimer = setInterval(clipTick, 1000);
+  ensureClipRecorders();
+}
+function stopEvidenceLoop(){
+  if(clipTimer){ clearInterval(clipTimer); clipTimer = null; }
+  stopOneRecorder("camera"); stopOneRecorder("screen");
+  /* Stopping a recorder delivers its final segment asynchronously. Wait
+     briefly so that last segment lands in the ring before any open
+     episode is finalised from it. */
+  return new Promise(function(res){ setTimeout(res, 450); }).then(function(){
+    var jobs = [];
+    if(leaveEp) jobs.push(finishLeaveEpisode());
+    if(pendingBehaviourEp) jobs.push(finalizeBehaviourEp(true));
+    return Promise.all(jobs);
+  }).then(function(){ clipRings = { camera: [], screen: [] }; });
+}
+
+</script>
+<script>
+"use strict";
+/* ===== Python (Pyodide Web Worker, import scanner + micropip) and C++ (binji wasm-clang) engines (verbatim) ===== */
+/* ================= Helpers for editors ================= */
+function syncGutter(ta, gut){ if(!ta||!gut) return; var n=(ta.value.match(/\n/g)||[]).length+1; var s=""; for(var i=1;i<=n;i++) s+=i+(i<n?"\n":""); gut.textContent=s; }
+function handleTabKey(ta){ /* tab handled in keydown listeners */ }
+function parsePackages(str){ return (str||"").split(",").map(function(s){return s.trim();}).filter(Boolean); }
+function normOut(s){ return String(s==null?"":s).replace(/\r\n/g,"\n").trim().replace(/[ \t]+\n/g,"\n"); }
+
+/* ================= Python engine: Pyodide in a Web Worker ================= */
+var PY_WORKER_SRC = [
+"importScripts('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js');",
+"let py=null, loadPromise=null;",
+"function ensure(){ if(py) return Promise.resolve(py); if(!loadPromise){ loadPromise=loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/'}).then(async function(p){ py=p; await py.loadPackage(['micropip']); return py; }); } return loadPromise; }",
+"const MOD2PKG={numpy:'numpy',pandas:'pandas',matplotlib:'matplotlib',scipy:'scipy',sklearn:'scikit-learn',sympy:'sympy',PIL:'Pillow',pyarrow:'pyarrow',openpyxl:'openpyxl',xlrd:'xlrd',bs4:'beautifulsoup4',cv2:'opencv-python',dateutil:'python-dateutil',yaml:'PyYAML',lxml:'lxml',regex:'regex',networkx:'networkx',requests:null};",
+"const BUNDLED_LIST=Object.keys(MOD2PKG).map(function(k){return MOD2PKG[k];}).filter(Boolean);",
+"const PIP2PKG={seaborn:'seaborn'};",
+"const EOF_HINT='This program asked for more input than the Input box has. Add the missing lines in the Input box and run again.';",
+"function eofHint(s){ s=String(s||''); return s.indexOf('EOFError')>=0 ? (s.replace(/\\s+$/,'')+'\\n'+EOF_HINT) : s; }",
+"const PRELOAD=['numpy','pandas','matplotlib','pyarrow'];",
+"function scanImports(code){ var mods=[]; var seen={}; String(code||'').split('\\n').forEach(function(raw){ var m=raw.match(/^\\s*import\\s+(.+)$/); if(m){ m[1].split(',').forEach(function(part){ var name=part.trim().split(/\\s+as\\s+/)[0].trim().split('.')[0]; if(name && !seen[name]){ seen[name]=1; mods.push(name); } }); return; } var f=raw.match(/^\\s*from\\s+([A-Za-z_][\\w.]*)\\s+import\\s/); if(f){ var n2=f[1].split('.')[0]; if(n2 && !seen[n2]){ seen[n2]=1; mods.push(n2); } } }); return mods; }",
+"self.onmessage=async function(e){ const msg=e.data; const id=msg.id; try{",
+" postMessage({id:id, type:'status', text:'Loading Python runtime (WebAssembly), this can take some seconds first time...'});",
+" const p=await ensure();",
+" const status=function(t){ postMessage({id:id,type:'status',text:t}); };",
+" const required={}; const soft={};",
+" const toPip=[];",
+" PRELOAD.forEach(function(pkg){ soft[pkg.toLowerCase()]=pkg; });",
+" scanImports(msg.code).forEach(function(mod){ const pkg=MOD2PKG[mod]; if(pkg) required[pkg.toLowerCase()]=pkg; else if(PIP2PKG[mod] && toPip.indexOf(PIP2PKG[mod])<0) toPip.push(PIP2PKG[mod]); });",
+" (msg.packages||[]).forEach(function(entry){ const name=String(entry).trim(); if(!name) return; if(MOD2PKG[name]){ required[MOD2PKG[name].toLowerCase()]=MOD2PKG[name]; return; } const low=name.toLowerCase(); let canon=null; BUNDLED_LIST.forEach(function(b){ if(b.toLowerCase()===low) canon=b; }); if(canon) required[canon.toLowerCase()]=canon; else toPip.push(name); });",
+" Object.keys(required).forEach(function(k){ delete soft[k]; });",
+" const loadOne=async function(pkg, hard){ status('Loading '+pkg+' (bundled package, a few MB, first time only)...'); try{ await p.loadPackage([pkg]); }catch(err){ if(hard){ throw new Error('Load error: the bundled package \\\"'+pkg+'\\\" could not be loaded, so your code was not run. Check the internet connection and press Run again. Details: '+String(err&&err.message||err)); } status('Note: the optional package '+pkg+' could not be loaded here; continuing without it.'); } };",
+" for(const k1 of Object.keys(required)){ await loadOne(required[k1], true); }",
+" for(const k2 of Object.keys(soft)){ await loadOne(soft[k2], false); }",
+" if(toPip.length){ status('Installing with micropip: '+toPip.join(', ')); try{ const mp=p.pyimport('micropip'); await mp.install(toPip); }catch(err){ throw new Error('Load error: micropip could not install '+toPip.join(', ')+'. Details: '+String(err&&err.message||err)); } }",
+" if(msg.files&&msg.files.length){ for(const f of msg.files){ try{ p.FS.writeFile(f.name, new Uint8Array(f.data)); }catch(err){} } }",
+" let stdout='', stderr=''; p.setStdout({batched:function(s){stdout+=s+'\\n';}}); p.setStderr({batched:function(s){stderr+=s+'\\n';}});",
+" const harness='import sys, io, json, traceback\\n'+",
+" 'def _run(code, stdin_text):\\n'+",
+" '    old_in, old_out, old_err = sys.stdin, sys.stdout, sys.stderr\\n'+",
+" '    sys.stdin = io.StringIO(stdin_text)\\n'+",
+" '    out, err = io.StringIO(), io.StringIO()\\n'+",
+" '    sys.stdout, sys.stderr = out, err\\n'+",
+" '    status=\"OK\"\\n'+",
+" '    try:\\n        import matplotlib as _mpl\\n        _mpl.use(\"Agg\")\\n    except Exception:\\n        pass\\n'+",
+" '    try:\\n        import warnings as _wn\\n        _wn.filterwarnings(\"ignore\", message=\"(?s).*Pyarrow will become a required dependency.*\")\\n        _wn.filterwarnings(\"ignore\", message=\"(?s).*cannot show the figure.*\")\\n    except Exception:\\n        pass\\n'+",
+" '    try:\\n        exec(compile(code, \"<student>\", \"exec\"), {\"__name__\":\"__main__\"})\\n'+",
+" '    except BaseException as e:\\n        traceback.print_exc(file=err); status=\"Runtime error\"\\n'+",
+" '    finally:\\n        sys.stdin, sys.stdout, sys.stderr = old_in, old_out, old_err\\n'+",
+" '    images=[]\\n'+",
+" '    try:\\n'+",
+" '        import matplotlib\\n        matplotlib.use(\"Agg\")\\n        import matplotlib.pyplot as plt\\n        import base64\\n'+",
+" '        for n in plt.get_fignums():\\n            fig=plt.figure(n); buf=io.BytesIO(); fig.savefig(buf, format=\"png\", dpi=120, bbox_inches=\"tight\"); images.append(base64.b64encode(buf.getvalue()).decode())\\n        plt.close(\"all\")\\n'+",
+" '    except Exception:\\n        pass\\n'+",
+" '    return {\"stdout\": out.getvalue()+stdout_holder[0], \"stderr\": err.getvalue(), \"status\": status, \"images\": images}\\n'+",
+" 'stdout_holder=[\"\"]\\n';",
+" p.globals.set('__harness', harness); await p.runPythonAsync(harness);",
+" /* stdout from setStdout is not used inside _run because we redirect sys.stdout; keep holder empty */",
+" let result;",
+" if(msg.mode==='tests'){ const outs=[]; for(const tc of (msg.tests||[])){ p.globals.set('__code', msg.code); p.globals.set('__stdin', tc.input||''); const r=await p.runPythonAsync('_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r; outs.push({stdout:o.stdout||'', stderr:eofHint(o.stderr||''), status:o.status, images:o.images||[], pass: ((o.stdout||'').trim()===String(tc.expected==null?'':tc.expected).trim())}); } result={mode:'tests', results:outs}; }",
+" else { p.globals.set('__code', msg.code); p.globals.set('__stdin', msg.stdin||''); const r=await p.runPythonAsync('_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r; result={mode:'run', stdout:o.stdout||stdout, stderr:eofHint(o.stderr||stderr), status:o.status, images:o.images||[]}; }",
+" postMessage({id:id, type:'result', result:result});",
+"}catch(err){ postMessage({id:id, type:'error', error:String(err&&err.message||err)}); } };"
+].join("\n");
+
+var pyWorkerSeq=0;
+function runPythonWorker(payload, statusEl, timeoutMs){
+  timeoutMs = timeoutMs || 10000;
+  return new Promise(function(resolve){
+    var blob=new Blob([PY_WORKER_SRC],{type:"text/javascript"});
+    var url=URL.createObjectURL(blob);
+    var worker=new Worker(url);
+    var id=++pyWorkerSeq; var started=Date.now(); var done=false;
+    var timer=setTimeout(function(){ if(done) return; done=true; try{worker.terminate();}catch(e){} URL.revokeObjectURL(url); resolve({status:"Timeout", stdout:"", stderr:"Run timed out after "+Math.round(timeoutMs/1000)+" seconds and was stopped.", images:[], timeMs:Date.now()-started, timeout:true}); }, timeoutMs+25000); /* load time is not counted as run time strictly; worker load can exceed 10s first time, so overall guard is load+run */
+    worker.onmessage=function(e){ var m=e.data; if(!m||m.id!==id) return; if(m.type==="status"&&statusEl) statusEl.textContent=m.text; if(m.type==="result"){ if(done) return; done=true; clearTimeout(timer); try{worker.terminate();}catch(err){} URL.revokeObjectURL(url); var r=m.result; r.timeMs=Date.now()-started; resolve(r); } if(m.type==="error"){ if(done) return; done=true; clearTimeout(timer); try{worker.terminate();}catch(err){} URL.revokeObjectURL(url); resolve({status:"Load error", stdout:"", stderr:String(m.error||"Python could not load."), images:[], timeMs:Date.now()-started, loadError:true}); } };
+    worker.onerror=function(err){ if(done) return; done=true; clearTimeout(timer); URL.revokeObjectURL(url); resolve({status:"Load error", stdout:"", stderr:"Python worker failed to load. The Pyodide CDN may be blocked on this network.", images:[], timeMs:Date.now()-started, loadError:true}); };
+    worker.postMessage(Object.assign({id:id}, payload));
+  });
+}
+
+/* ================= C++ engine: real clang to WebAssembly (binji wasm-clang) =================
+   Verified distribution at https://binji.github.io/wasm-clang/ (Apache 2.0, CORS *):
+   files "clang", "lld", "memfs" (no extension) and "sysroot.tar", driven through
+   its own shared.js API class. Protocol verified end to end in Node before wiring:
+   hello world with cout, vector sort, cin with stdin, and a syntax error case all
+   behaved as a real compiler. Two adaptations, both honest and visible in code:
+   -std=c++17 is added to the -cc1 args, a bits/stdc++.h shim header is placed in
+   the in-memory sysroot (this clang 8 sysroot ships libc++, which has no GNU
+   bits header), and the link adds libclang_rt.builtins-wasm32.a from the sysroot
+   (without it, std::sort on 64-bit ints fails to link with undefined __lttf2). */
+var CPP_WORKER_SRC = [
+"var canvas = null, ctx2d = null;",
+"importScripts('https://binji.github.io/wasm-clang/shared.js');",
+"var BASE = 'https://binji.github.io/wasm-clang/';",
+"var api = null, apiReady = null, outBuf = '', shimDone = false;",
+"var SHIM = '#pragma once\\n#include <iostream>\\n#include <fstream>\\n#include <sstream>\\n#include <iomanip>\\n#include <vector>\\n#include <string>\\n#include <map>\\n#include <set>\\n#include <unordered_map>\\n#include <unordered_set>\\n#include <queue>\\n#include <stack>\\n#include <deque>\\n#include <list>\\n#include <algorithm>\\n#include <numeric>\\n#include <cmath>\\n#include <cstring>\\n#include <cctype>\\n#include <climits>\\n#include <cstdlib>\\n#include <bitset>\\n#include <functional>\\n#include <utility>\\n#include <tuple>\\n#include <chrono>\\n#include <random>\\n';",
+"function stripAnsi(s){ return String(s).replace(/\\x1b\\[[0-9;]*m/g, ''); }",
+"function cleanLog(s){ var lines = stripAnsi(s).split('\\n').filter(function(l){ var t = l.trim(); if(!t) return false; if(t.indexOf('>') === 0) return false; if(t.indexOf('clang -cc1') === 0 || t.indexOf('wasm-ld') === 0) return false; if(t.indexOf('Error: process exited') === 0) return false; return true; }); return lines.join('\\n').trim(); }",
+"function ensureApi(){ if(api) return apiReady; api = new API({ clang: BASE + 'clang', lld: BASE + 'lld', sysroot: BASE + 'sysroot.tar', memfs: BASE + 'memfs', readBuffer: async function(f){ var r = await fetch(f); if(!r.ok) throw new Error('HTTP ' + r.status + ' while loading ' + f); return r.arrayBuffer(); }, compileStreaming: async function(f){ var r = await fetch(f); if(!r.ok) throw new Error('HTTP ' + r.status + ' while loading ' + f); return WebAssembly.compile(await r.arrayBuffer()); }, hostWrite: function(s){ outBuf += s; } }); api.clangCommonArgs.push('-std=c++17'); apiReady = api.ready.then(function(){ if(!shimDone){ shimDone = true; try{ api.memfs.addFile('include/bits/stdc++.h', SHIM); }catch(e){} } }); return apiReady; }",
+"async function compileOnce(code){ outBuf = ''; var ok = true; try{ await api.compile({input: 'test.cc', contents: code, obj: 'test.o'}); }catch(e){ ok = false; } var log = cleanLog(outBuf); if(/error:/.test(log)) ok = false; return {ok: ok, log: log}; }",
+"async function linkOnce(){ outBuf = ''; var ok = true; try{ var lld = await api.getModule(api.lldFilename); await api.run(lld, 'wasm-ld', '--no-threads', '--export-dynamic', '-z', 'stack-size=1048576', '-Llib/wasm32-wasi', 'lib/wasm32-wasi/crt1.o', 'test.o', '-lc', '-lc++', '-lc++abi', '-lcanvas', 'lib/clang/8.0.1/lib/wasi/libclang_rt.builtins-wasm32.a', '-o', 'test.wasm'); }catch(e){ ok = false; } return {ok: ok, log: cleanLog(outBuf)}; }",
+"async function runOnce(stdinText){ var buf = api.memfs.getFileContents('test.wasm'); var mod = await WebAssembly.compile(buf); api.memfs.setStdinStr(stdinText || ''); outBuf = ''; var ok = true; try{ await api.run(mod, 'test.wasm'); }catch(e){ ok = false; } var out = stripAnsi(outBuf); out = out.replace(/^> test\\.wasm\\n/, ''); out = out.split('\\n').filter(function(l){ return l.trim().indexOf('Error: process exited') !== 0; }).join('\\n'); if(out.charAt(out.length - 1) === '\\n') out = out.slice(0, -1); return {ok: ok, stdout: out}; }",
+"self.onmessage = async function(e){ var msg = e.data, id = msg.id; function status(t){ postMessage({id: id, type: 'status', text: t}); } try{",
+" status('Loading C++ compiler (real clang to WebAssembly, about 60 MB the first time, then browser cached)...'); await ensureApi();",
+" postMessage({id: id, type: 'phase', text: 'run'}); if(msg.files&&msg.files.length){ for(var fi=0; fi<msg.files.length; fi++){ try{ api.memfs.addFile(msg.files[fi].name, new Uint8Array(msg.files[fi].data)); }catch(e){} } }",
+" status('Compiling C++17...'); var c = await compileOnce(msg.code);",
+" if(!c.ok){ var diag = c.log || 'Compilation failed.'; if(msg.mode === 'tests'){ postMessage({id: id, type: 'result', result: {mode: 'tests', results: (msg.tests || []).map(function(){ return {stdout: '', stderr: diag, status: 'Compile error', pass: false, images: []}; })}}); } else { postMessage({id: id, type: 'result', result: {mode: 'run', status: 'Compile error', stdout: '', stderr: diag, images: []}}); } return; }",
+" status('Linking...'); var l = await linkOnce(); if(!l.ok){ var ldiag = l.log || 'Link failed.'; if(msg.mode === 'tests'){ postMessage({id: id, type: 'result', result: {mode: 'tests', results: (msg.tests || []).map(function(){ return {stdout: '', stderr: ldiag, status: 'Compile error', pass: false, images: []}; })}}); } else { postMessage({id: id, type: 'result', result: {mode: 'run', status: 'Compile error', stdout: '', stderr: ldiag, images: []}}); } return; }",
+" if(msg.mode === 'tests'){ var outs = []; for(var i = 0; i < (msg.tests || []).length; i++){ var tc = msg.tests[i]; status('Running test ' + (i + 1) + ' of ' + msg.tests.length + '...'); var r = await runOnce(tc.input || ''); outs.push({stdout: r.stdout, stderr: r.ok ? '' : 'Program exited with a non-zero code.', status: r.ok ? 'OK' : 'Runtime error', pass: (r.stdout.trim() === String(tc.expected == null ? '' : tc.expected).trim()), images: []}); } postMessage({id: id, type: 'result', result: {mode: 'tests', results: outs}}); }",
+" else { status('Running your program...'); var rr = await runOnce(msg.stdin || ''); postMessage({id: id, type: 'result', result: {mode: 'run', status: rr.ok ? 'OK' : 'Runtime error', stdout: rr.stdout, stderr: rr.ok ? '' : 'Program exited with a non-zero code.', images: []}}); }",
+"}catch(err){ postMessage({id: id, type: 'error', error: String(err && err.message || err)}); } };"
+].join("\n");
+
+var cppWorker = null, cppSeq = 0, cppPending = {};
+function resetCppWorker(){
+  if(cppWorker){ try{ cppWorker.terminate(); }catch(e){} cppWorker = null; }
+  Object.keys(cppPending).forEach(function(k){
+    var p = cppPending[k]; delete cppPending[k]; clearTimeout(p.timer);
+    p.resolve({ status:"Load error", stdout:"", stderr:"C++ compiler could not be loaded from https://binji.github.io/wasm-clang/ in this browser or network. Nothing was faked: check the connection and press Run again.", images:[], loadError:true, cppUnavailable:true });
+  });
+}
+function getCppWorker(){
+  if(cppWorker) return cppWorker;
+  var blob = new Blob([CPP_WORKER_SRC], {type:"text/javascript"});
+  cppWorker = new Worker(URL.createObjectURL(blob));
+  cppWorker.onmessage = function(e){
+    var m = e.data; if(!m) return;
+    var p = cppPending[m.id]; if(!p) return;
+    if(m.type === "phase"){ if(p.onPhase) p.onPhase(); return; }
+    if(m.type === "status"){ if(p.statusEl) p.statusEl.textContent = m.text; return; }
+    delete cppPending[m.id]; clearTimeout(p.timer);
+    if(m.type === "error") p.resolve({ status:"Load error", stdout:"", stderr:"C++ compiler failed: " + String(m.error || "unknown error") + ". If this is a load failure, the clang WebAssembly files at binji.github.io/wasm-clang could not be fetched here.", images:[], loadError:true, cppUnavailable:true });
+    else p.resolve(m.result);
+  };
+  cppWorker.onerror = function(){ resetCppWorker(); };
+  return cppWorker;
+}
+function runCpp(opts, statusEl){
+  var started = Date.now();
+  var isTests = !!opts.tests;
+  var notebook = !!opts.notebook;
+  /* Exam guard stays as before (240 s run / 300 s tests; first load is ~60 MB).
+     Notebook: this timer is only a load safety cap. Once the worker signals the
+     run phase (compiler loaded), a 60 second run clock takes over, so an
+     infinite loop is stopped at 60 s instead of wedging for 240 s. */
+  var guard = notebook ? 240000 : (isTests ? 300000 : 240000);
+  return new Promise(function(resolve){
+    var w = getCppWorker();
+    var id = ++cppSeq;
+    var files = (opts.files || []).map(function(f){ return {name:f.name, data:f.data}; });
+    function finishTimeout(msg){
+      if(!cppPending[id]) return;
+      delete cppPending[id];
+      if(cppWorker){ try{ cppWorker.terminate(); }catch(e){} cppWorker = null; }
+      if(isTests) resolve({ mode:"tests", results: opts.tests.map(function(){ return {stdout:"", stderr:msg, status:"Timeout", pass:false, images:[]}; }), timeMs: Date.now() - started, timeout:true });
+      else resolve({ status:"Timeout", stdout:"", stderr:msg, images:[], timeMs: Date.now() - started, timeout:true });
+    }
+    var timer = setTimeout(function(){
+      finishTimeout("C++ timed out and the compiler worker was stopped and reset. Press Run to try again. First load of the compiler (about 60 MB) can be slow on a weak connection.");
+    }, guard);
+    cppPending[id] = { statusEl: statusEl, timer: timer, resolve: function(r){ r.timeMs = Date.now() - started; resolve(r); },
+      onPhase: notebook ? function(){
+        var p = cppPending[id]; if(!p || p.runArmed) return; p.runArmed = true;
+        clearTimeout(p.timer);
+        p.timer = setTimeout(function(){ finishTimeout("Stopped: took too long (over 60 seconds). Check for an infinite loop."); }, 60000);
+      } : null };
+    w.postMessage(isTests ? {id:id, mode:"tests", code:opts.code, tests:opts.tests, files:files} : {id:id, mode:"run", code:opts.code, stdin:opts.stdin || "", files:files});
+  });
+}
+function runCodeGeneric(opts, statusEl){
+  /* opts: {lang, code, stdin, packages, files, tests, timeLimit} */
+  var limit=(opts.timeLimit||10)*1000;
+  if(opts.lang==="cpp"){
+    return runCpp(opts, statusEl);
+  }
+  return runPythonWorker(opts.tests?{mode:"tests", code:opts.code, tests:opts.tests, packages:opts.packages||[], files:opts.files||[]}:{mode:"run", code:opts.code, stdin:opts.stdin||"", packages:opts.packages||[], files:opts.files||[]}, statusEl, limit);
+}
+function showImages(container, images){
+  if(!container) return; container.innerHTML="";
+  (images||[]).forEach(function(b64){ var img=document.createElement("img"); img.src="data:image/png;base64,"+b64; img.alt="Chart created by your Python code"; img.style.maxWidth="100%"; img.style.border="1px solid var(--line)"; img.style.borderRadius="9px"; img.style.marginTop="8px"; container.appendChild(img); });
+}
+function showTestResults(results, q, outEl, statusEl){
+  if(statusEl) statusEl.textContent="";
+  var norm=results.map(function(r){ if(Array.isArray(r)) return {label:r[0], pass:!!r[1], got:r[2]}; return {label:"Test", pass:!!r.pass, got:(r.stdout!=null?r.stdout:r.stderr||"")}; });
+  codeRunTotal=q.tests.length; codeRunPassed=norm.filter(function(r){return r.pass;}).length; codeSystemError=false;
+  draft.code=document.getElementById("codeAns")?document.getElementById("codeAns").value:draft.code;
+  var lines=norm.map(function(r,i){ return (r.pass?"PASS  ":"FAIL  ")+"Test "+(i+1)+"  -> got: "+String(r.got).trim().slice(0,300); });
+  lines.push(""); lines.push(codeRunPassed+" of "+codeRunTotal+" test cases passed. Marks if you submit now: "+Math.round(q.marks*codeRunPassed/codeRunTotal)+" / "+q.marks+".");
+  outEl.style.display="block"; outEl.textContent=lines.join("\n");
+}
+function handleRunResult(r, outEl, metaEl, imgBox, statusEl){
+  if(statusEl) statusEl.textContent="";
+  outEl.style.display="block";
+  if(r.loadError){ codeSystemError=true; if(currentAttempt&&examActive){ logEvent(currentAttempt,"System error: code runner", String(r.stderr||"Runner could not load")); persistAttempt(currentAttempt); } outEl.textContent=String(r.stderr||"The code runner could not load here."); if(metaEl) metaEl.textContent="Status: "+(r.cppUnavailable?"Compiler not loaded":"Load error")+" · This is a system problem, not your fault. Your code is saved and the question goes to your teacher for review."; return; }
+  var status=r.status||"OK"; var out=[r.stdout||"", r.stderr?("--- errors / stderr ---\n"+r.stderr):""].filter(Boolean).join("\n");
+  outEl.textContent=out||"(no output)";
+  if(metaEl) metaEl.innerHTML="Status: <span class='"+(status==="OK"?"status-ok":status==="Timeout"?"status-warn":"status-err")+"'>"+esc(status)+"</span> · Time: "+(r.timeMs!=null?r.timeMs+" ms":"")+" · Runs on your machine (WebAssembly sandbox, in-memory files, cleared on reload).";
+  showImages(imgBox, r.images);
+}
+/* Student files for exam coding questions: picked files are kept as bytes and
+   sent with every run, into the Python sandbox FS and the C++ memfs alike.
+   Raw OS paths cannot be read by any web page; the picker is the working route. */
+var examFiles = [];
+function examFmtSize(n){ if(n < 1024) return n + " bytes"; if(n < 1048576) return (n/1024).toFixed(1) + " KB"; return (n/1048576).toFixed(1) + " MB"; }
+function examRenderFileList(){
+  var box = document.getElementById("examFileList"); if(!box) return; box.innerHTML = "";
+  examFiles.forEach(function(f, idx){
+    var row = document.createElement("div"); row.className = "filerow";
+    var nm = document.createElement("span"); nm.className = "fname"; nm.textContent = f.name;
+    var sz = document.createElement("span"); sz.className = "muted"; sz.textContent = examFmtSize(f.data.byteLength || 0);
+    var rm = document.createElement("button"); rm.type = "button"; rm.className = "btn small"; rm.textContent = "Remove"; rm.style.marginLeft = "auto";
+    rm.addEventListener("click", function(){ examFiles.splice(idx, 1); examRenderFileList(); });
+    row.appendChild(nm); row.appendChild(sz); row.appendChild(rm); box.appendChild(row);
+  });
+}
+function examAddLocalFiles(fileList){
+  Array.prototype.slice.call(fileList || []).forEach(function(file){
+    file.arrayBuffer().then(function(buf){
+      var existing = examFiles.findIndex(function(f){ return f.name === file.name; });
+      if(existing >= 0) examFiles[existing] = {name:file.name, data:buf}; else examFiles.push({name:file.name, data:buf});
+      examRenderFileList();
+    }).catch(function(){});
+  });
+}
+(function(){
+  var inp = document.getElementById("examLocalFiles");
+  if(inp) inp.addEventListener("change", function(){ examAddLocalFiles(inp.files); inp.value = ""; });
+})();
+function examFilesPayload(){ return examFiles.map(function(f){ return {name:f.name, data:f.data.slice(0)}; }); }
+/* Whole-paper engine wires its own per-question run buttons. */
+
+
+</script>
+<script>
+"use strict";
+/* ===== Persistent notebook Python worker (session survives across blocks, %pip via micropip) (verbatim) ===== */
+/* ================= Notebook compiler: persistent Python worker ================= */
+var NB_PY_WORKER_SRC = [
+"importScripts('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js');",
+"let py=null, loadPromise=null, harnessReady=false, preloadDone=false;",
+"function ensure(){ if(py) return Promise.resolve(py); if(!loadPromise){ loadPromise=loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/'}).then(async function(p){ py=p; await py.loadPackage(['micropip']); return py; }); } return loadPromise; }",
+"const MOD2PKG={numpy:'numpy',pandas:'pandas',matplotlib:'matplotlib',scipy:'scipy',sklearn:'scikit-learn',sympy:'sympy',PIL:'Pillow',pyarrow:'pyarrow',openpyxl:'openpyxl',xlrd:'xlrd',bs4:'beautifulsoup4',cv2:'opencv-python',dateutil:'python-dateutil',yaml:'PyYAML',lxml:'lxml',regex:'regex',networkx:'networkx',requests:null};",
+"const BUNDLED_LIST=Object.keys(MOD2PKG).map(function(k){return MOD2PKG[k];}).filter(Boolean);",
+"const PIP2PKG={seaborn:'seaborn'};",
+"const EOF_HINT='This program asked for more input than the Input box has. Add the missing lines in the Input box and run again.';",
+"const PRELOAD=['numpy','pandas','matplotlib','pyarrow'];",
+"function scanImports(code){ var mods=[]; var seen={}; String(code||'').split('\\n').forEach(function(raw){ var m=raw.match(/^\\s*import\\s+(.+)$/); if(m){ m[1].split(',').forEach(function(part){ var name=part.trim().split(/\\s+as\\s+/)[0].trim().split('.')[0]; if(name && !seen[name]){ seen[name]=1; mods.push(name); } }); return; } var f=raw.match(/^\\s*from\\s+([A-Za-z_][\\w.]*)\\s+import\\s/); if(f){ var n2=f[1].split('.')[0]; if(n2 && !seen[n2]){ seen[n2]=1; mods.push(n2); } } }); return mods; }",
+"async function loadOne(p, status, pkg, hard){ status('Loading '+pkg+' (bundled package, a few MB, first time only)...'); try{ await p.loadPackage([pkg]); return true; }catch(err){ if(hard){ throw new Error('Load error: the bundled package \\\"'+pkg+'\\\" could not be loaded, so the cell was not run. Check the internet connection and run the cell again. Details: '+String(err&&err.message||err)); } status('Note: the optional package '+pkg+' could not be loaded here; continuing without it.'); return false; } }",
+"async function preparePkgs(p, status, code){ const required={}; const soft={}; const pipMods=[]; if(!preloadDone){ PRELOAD.forEach(function(pkg){ soft[pkg.toLowerCase()]=pkg; }); } scanImports(code||'').forEach(function(mod){ const pkg=MOD2PKG[mod]; if(pkg) required[pkg.toLowerCase()]=pkg; else if(PIP2PKG[mod] && pipMods.indexOf(PIP2PKG[mod])<0) pipMods.push(PIP2PKG[mod]); }); Object.keys(required).forEach(function(k){ delete soft[k]; }); for(const k of Object.keys(required)){ await loadOne(p, status, required[k], true); } for(const k2 of Object.keys(soft)){ await loadOne(p, status, soft[k2], false); } if(pipMods.length){ status('Installing with pip (micropip): '+pipMods.join(', ')); const mp=p.pyimport('micropip'); await mp.install(pipMods); } preloadDone=true; }",
+"async function installPkgs(p, status, names){ const done=[]; const pip=[]; for(const raw of (names||[])){ const name=String(raw).trim(); if(!name) continue; let canon=null; if(MOD2PKG[name]) canon=MOD2PKG[name]; else { const low=name.toLowerCase(); BUNDLED_LIST.forEach(function(b){ if(b.toLowerCase()===low) canon=b; }); } if(canon){ await loadOne(p, status, canon, true); done.push(canon); } else pip.push(name); } if(pip.length){ status('Installing with pip (micropip): '+pip.join(', ')); try{ const mp=p.pyimport('micropip'); await mp.install(pip); }catch(err){ throw new Error('pip install failed for '+pip.join(', ')+'. Details: '+String(err&&err.message||err)); } pip.forEach(function(x){ done.push(x); }); } return done; }",
+"const HARNESS=[",
+" 'import sys, io, traceback, warnings, ast, inspect',",
+" 'warnings.filterwarnings(\"ignore\", message=\"(?s).*Pyarrow will become a required dependency.*\")',",
+" 'warnings.filterwarnings(\"ignore\", message=\"(?s).*cannot show the figure.*\")',",
+" 'try:',",
+" '    import matplotlib as _mpl',",
+" '    _mpl.use(\"Agg\")',",
+" 'except Exception:',",
+" '    pass',",
+" '_NB_G={\"__name__\":\"__main__\"}',",
+" 'async def _nb_run(code, stdin_text):',",
+" '    old_in, old_out, old_err = sys.stdin, sys.stdout, sys.stderr',",
+" '    sys.stdin = io.StringIO(stdin_text)',",
+" '    out, err = io.StringIO(), io.StringIO()',",
+" '    sys.stdout, sys.stderr = out, err',",
+" '    status=\"OK\"',",
+" '    try:',",
+" '        _r = eval(compile(code, \"<cell>\", \"exec\", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), _NB_G)',",
+" '        if inspect.isawaitable(_r):',",
+" '            await _r',",
+" '    except BaseException:',",
+" '        traceback.print_exc(file=err); status=\"Runtime error\"',",
+" '    finally:',",
+" '        sys.stdin, sys.stdout, sys.stderr = old_in, old_out, old_err',",
+" '    images=[]',",
+" '    try:',",
+" '        import matplotlib',",
+" '        import matplotlib.pyplot as plt',",
+" '        import base64',",
+" '        for n in plt.get_fignums():',",
+" '            fig=plt.figure(n); buf=io.BytesIO(); fig.savefig(buf, format=\"png\", dpi=120, bbox_inches=\"tight\"); images.append(base64.b64encode(buf.getvalue()).decode())',",
+" '        plt.close(\"all\")',",
+" '    except Exception:',",
+" '        pass',",
+" '    return {\"stdout\": out.getvalue(), \"stderr\": err.getvalue(), \"status\": status, \"images\": images}'",
+"].join('\\n');",
+"self.onmessage=async function(e){ const msg=e.data; const id=msg.id; const status=function(t){ postMessage({id:id,type:'status',text:t}); }; try{",
+" status('Loading Python runtime (WebAssembly), this can take some seconds first time...');",
+" const p=await ensure();",
+" if(msg.kind==='install'){ const done=await installPkgs(p, status, msg.names||[]); postMessage({id:id,type:'result',result:{kind:'install', installed:done}}); return; }",
+" await preparePkgs(p, status, msg.code);",
+" if(msg.files&&msg.files.length){ for(const f of msg.files){ try{ p.FS.writeFile(f.name, new Uint8Array(f.data)); }catch(err){} } }",
+" if(!harnessReady){ await p.runPythonAsync(HARNESS); harnessReady=true; }",
+" p.globals.set('__code', msg.code||''); p.globals.set('__stdin', msg.stdin||'');",
+" postMessage({id:id,type:'phase',text:'run'});",
+" const r=await p.runPythonAsync('_nb_run(__code, __stdin)'); const o=r.toJs ? r.toJs({dict_converter:Object.fromEntries}) : r;",
+" let nbErr=o.stderr||''; if(nbErr.indexOf('EOFError')>=0){ nbErr=nbErr.replace(/\\s+$/,'')+'\\n'+EOF_HINT; }",
+" postMessage({id:id,type:'result',result:{kind:'run', stdout:o.stdout||'', stderr:nbErr, status:o.status, images:o.images||[]}});",
+"}catch(err){ postMessage({id:id,type:'error',error:String(err&&err.message||err)}); } };"
+].join("\n");
+
+var nbPyWorker=null, nbPySeq=0, nbPyPending={};
+function nbSetStatus(t){ var el=document.getElementById("nbStatus"); if(el) el.textContent=t; }
+function nbPyGetWorker(){
+  if(nbPyWorker) return nbPyWorker;
+  var blob=new Blob([NB_PY_WORKER_SRC],{type:"text/javascript"});
+  nbPyWorker=new Worker(URL.createObjectURL(blob));
+  nbPyWorker.onmessage=function(e){
+    var m=e.data; if(!m) return;
+    var p=nbPyPending[m.id]; if(!p) return;
+    if(m.type==="phase"){ if(!p.runArmed){ p.runArmed=true; clearTimeout(p.timer); p.timer=setTimeout(function(){ nbPyTimeout(m.id); }, 60000); } return; }
+    if(m.type==="status"){ nbSetStatus(m.text); return; }
+    delete nbPyPending[m.id]; clearTimeout(p.timer);
+    if(m.type==="error") p.resolve({error:String(m.error||"Python worker error.")});
+    else p.resolve({result:m.result});
+  };
+  nbPyWorker.onerror=function(){ nbPyRestartAll("The Python session stopped unexpectedly. Press Restart session and run again."); };
+  return nbPyWorker;
+}
+function nbPyRestartAll(errText){
+  if(nbPyWorker){ try{ nbPyWorker.terminate(); }catch(e){} nbPyWorker=null; }
+  Object.keys(nbPyPending).forEach(function(k){ var p=nbPyPending[k]; delete nbPyPending[k]; clearTimeout(p.timer); p.resolve({error:errText||"The Python session was restarted."}); });
+}
+function nbPyTimeout(id){
+  var p=nbPyPending[id]; if(!p) return;
+  delete nbPyPending[id]; clearTimeout(p.timer);
+  var wasRun=!!p.runArmed;
+  nbPyRestartAll("The Python session was restarted.");
+  p.resolve({error: wasRun
+    ? "Stopped: took too long (over 60 seconds). Check for an infinite loop. The Python session was restarted, so variables are cleared."
+    : "The run took too long and was stopped. The Python session was restarted, so variables are cleared."});
+}
+function nbPyRequest(msg, timeoutMs){
+  /* timeoutMs is the load/install safety cap. Once the worker signals the run
+     phase (runtime and packages loaded), a 60 second run clock takes over, so
+     an infinite loop is stopped at 60 s instead of wedging for 240 s. */
+  return new Promise(function(resolve){
+    var w=nbPyGetWorker();
+    var id=++nbPySeq;
+    var timer=setTimeout(function(){ nbPyTimeout(id); }, timeoutMs||240000);
+    nbPyPending[id]={resolve:resolve, timer:timer, runArmed:false};
+    w.postMessage(Object.assign({id:id}, msg));
+  });
+}
+
+
+/* ===== Notebook cell join helpers: pip split + C++ include dedupe (verbatim) ===== */
+function nbSplitPip(code){
+  var lines = String(code || "").split("\n");
+  var i = lines.findIndex(function(l){ return l.trim() !== ""; });
+  if(i >= 0){
+    var m = lines[i].match(/^\s*(?:%pip|!pip)\s+install\s+(.+)$/);
+    if(m){
+      var pkgs = m[1].split(/\s+/).filter(function(t){ return t && t.charAt(0) !== "-"; });
+      lines.splice(i, 1);
+      return { pkgs: pkgs, rest: lines.join("\n") };
+    }
+  }
+  return { pkgs: null, rest: code };
+}
+function nbJoinCpp(codes){
+  var includes=[], seenInc={}, usings=[], seenUse={}, body=[];
+  (codes||[]).forEach(function(code){
+    String(code||"").split("\n").forEach(function(line){
+      var t=line.trim();
+      if(/^#include\s*[<"][^>"]*[>"]$/.test(t)){ if(!seenInc[t]){ seenInc[t]=1; includes.push(t); } return; }
+      if(/^using\s+namespace\s+[\w:]+\s*;$/.test(t)){ if(!seenUse[t]){ seenUse[t]=1; usings.push(t); } return; }
+      body.push(line);
+    });
+  });
+  return includes.concat(usings, body).join("\n");
+}
+
+</script>
+</body>
+</html>
