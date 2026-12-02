@@ -7,7 +7,8 @@ Your own laptop is the host.
 - The teacher side runs on your laptop.
 - Students open **one single link** in their browser and join with a code.
 - Every paper, every student answer, every file and every evidence snap is
-  saved **on your machine**, in the `data` folder next to this file.
+  saved **on your machine**, in the `SecureExamData` folder in your home
+  folder (outside the code, so updates never touch it).
 - Nothing is sent to any outside server or free database.
 - Student code (Python and C++) still runs on the **student's own machine**,
   in the browser sandbox. Your laptop only serves the page and receives the
