@@ -1517,7 +1517,7 @@ var screenStream = null, screenOn = false, screenDenied = false;
 var screenSurface = null, screenUnverified = false;
 function evaluateDisplaySurface(settings){
   var ds = settings && settings.displaySurface != null ? String(settings.displaySurface) : "";
-  if(ds === "screen") return { ok:true, surface:"screen", unverified:false, rejected:false };
+  if(ds === "monitor" || ds === "screen") return { ok:true, surface:ds, unverified:false, rejected:false };
   if(ds === "window" || ds === "browser") return { ok:false, surface:ds, unverified:false, rejected:true };
   if(!ds) return { ok:true, surface:null, unverified:true, rejected:false };
   return { ok:true, surface:ds, unverified:true, rejected:false };
@@ -3658,7 +3658,7 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
     pendingFlags = [];
     paperState = defaultPaperState();
     logEvent(currentAttempt, "Exam started", "Consent ticked. Whole paper shown at once, free order. Total time " + examDurationMin + " minutes." + (loadSettings().variants ? " MCQ option order shuffled (variants on)." : ""));
-    logEvent(currentAttempt, "Screen sharing started", (typeof screenUnverified !== "undefined" && screenUnverified) ? "Screen sharing is on. This browser does not report displaySurface, so entire screen could not be confirmed by the browser." : "Entire screen shared and verified (displaySurface: screen).");
+    logEvent(currentAttempt, "Screen sharing started", (typeof screenUnverified !== "undefined" && screenUnverified) ? "Screen sharing is on. This browser does not report displaySurface, so entire screen could not be confirmed by the browser." : "Entire screen shared and verified (displaySurface: " + (typeof screenSurface !== "undefined" && screenSurface ? screenSurface : "monitor") + ").");
   }
   if(resumed){ resumed.screenShared = (typeof screenLive === "function" ? screenLive() : false); resumed.screenSurface = (typeof screenSurface !== "undefined" ? screenSurface : null); resumed.screenUnverified = (typeof screenUnverified !== "undefined" ? !!screenUnverified : false); if(!resumed.evidence) resumed.evidence = []; if(!resumed.clips) resumed.clips = []; }
   qFilesMem = {};
