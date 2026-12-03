@@ -1966,6 +1966,15 @@ function integrityScore(att){
   });
   return Math.max(0, score);
 }
+/* Display label for an attempt status. The exam lock applies only once
+   an exam has STARTED: before that an attempt is merely "Joined" (the
+   student passed the join form and is at, or may freely return to, the
+   system check). Teachers must not mistake that for an exam in progress. */
+function attemptStatusLabel(status){
+  var s = String(status == null ? "" : status);
+  if(s.trim().toLowerCase() === "joined") return "Joined, not started";
+  return s;
+}
 
 /* ================= Join + system check ================= */
 var pendingStudent = null;
@@ -2013,9 +2022,38 @@ document.getElementById("joinForm").addEventListener("submit", function(ev){
     err.textContent = "This exam is already open in another tab or window of this browser. Finish or quit it there first. One student can have only one exam open at a time.";
     err.style.display = "block"; return;
   }
+  /* The lock applies only once the exam has STARTED. Joining only
+     creates (or reuses) a "Joined" record: no start time, no session
+     lock. A refresh or a rejoin with the same roll number before Start
+     simply returns to the system check, because opening the camera and
+     sharing the screen can reload or disturb the page during setup.
+     The record flips to "In progress" only when the exam starts. */
+  var joinedRec = sameRoll.find(function(a){ return a.status === "Joined"; });
+  if(!inProg && !joinedRec){
+    joinedRec = {
+      id: "att_" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+      name: name, roll: roll, code: code,
+      examId: found.id || found.code, kind: found.kind || "Exam",
+      questions: JSON.parse(JSON.stringify(found.questions || [])), totalMarks: TOTAL_MARKS,
+      manualTotalMarks: parseFloat(found.manualTotalMarks) > 0 ? parseFloat(found.manualTotalMarks) : null, manualTotal: null,
+      materialsMeta: (found.materials || []).map(function(m){ return { label: m.label || "", name: m.name || "", size: m.size || 0, mime: m.mime || "" }; }),
+      paperFileMeta: found.paperFile ? { name: found.paperFile.name || "", size: found.paperFile.size || 0, mime: found.paperFile.mime || "" } : null,
+      examTitle: found.title, startedAt: "", finishedAt: "",
+      status: "Joined", answers: [], events: [], flags: [], evidence: [], clips: [],
+      teacherMarks: {}, codePassed: 0, codeTotal: 0, durationMin: activeTotalMinutes(), quitAt: "",
+      extraMinutes: 0, timingMode: found.timingMode || "fixed", deadline: found.deadline || "",
+      screenShared: false, screenSurface: null, screenUnverified: false
+    };
+    logEvent(joinedRec, "Joined exam", "The student joined and is at the system check. The exam has not started yet: joining again before Start is allowed, and no lock applies until the exam starts.");
+    var listJ = loadAttempts(); listJ.push(joinedRec); saveAttempts(listJ);
+  } else if(joinedRec && name && joinedRec.name !== name){
+    var listN = loadAttempts();
+    var recN = listN.find(function(a){ return a.id === joinedRec.id; });
+    if(recN){ recN.name = name; saveAttempts(listN); joinedRec.name = name; }
+  }
   err.style.display = "none";
   pendingStudent = { name:name, roll:roll, code:code };
-  pendingResumeId = inProg ? inProg.id : null;
+  pendingResumeId = inProg ? inProg.id : (joinedRec ? joinedRec.id : null);
   showView("check");
   document.getElementById("modelStatus").textContent = modelLabel();
 });
@@ -3758,6 +3796,29 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
     if(!paperState.ownFiles) paperState.ownFiles = [];
     examDurationMin = resumed.durationMin || activeTotalMinutes();
     logEvent(currentAttempt, "Exam resumed", "The student came back to an exam that was still in progress in this browser. Answers were restored as saved.");
+  } else if(resumed && resumed.status === "Joined"){
+    /* Joined but never started: the exam starts NOW. The record flips to
+       "In progress", the clock starts from this moment (time spent on the
+       system check never eats exam time), and only from here do the
+       one-attempt and second-tab locks apply. */
+    examDurationMin = activeTotalMinutes();
+    currentAttempt = resumed;
+    currentAttempt.status = "In progress";
+    currentAttempt.startedAt = new Date().toISOString();
+    currentAttempt.durationMin = examDurationMin;
+    currentAttempt.flags = (currentAttempt.flags || []).concat(pendingFlags);
+    pendingFlags = [];
+    if(!currentAttempt.evidence) currentAttempt.evidence = [];
+    if(!currentAttempt.clips) currentAttempt.clips = [];
+    currentAttempt.screenShared = (typeof screenLive === "function" ? screenLive() : false);
+    currentAttempt.screenSurface = (typeof screenSurface !== "undefined" ? screenSurface : null);
+    currentAttempt.screenUnverified = (typeof screenUnverified !== "undefined" ? !!screenUnverified : false);
+    paperState = migratePaperState(currentAttempt.workspace || defaultPaperState());
+    if(!paperState.blocks) paperState.blocks = [];
+    if(!paperState.wsTests) paperState.wsTests = {};
+    if(!paperState.ownFiles) paperState.ownFiles = [];
+    logEvent(currentAttempt, "Exam started", "Consent ticked. Whole paper shown at once, free order. Total time " + examDurationMin + " minutes." + (loadSettings().variants ? " MCQ option order shuffled (variants on)." : ""));
+    logEvent(currentAttempt, "Screen sharing started", (typeof screenUnverified !== "undefined" && screenUnverified) ? "Screen sharing is on. This browser does not report displaySurface, so entire screen could not be confirmed by the browser." : "Entire screen shared and verified (displaySurface: " + (typeof screenSurface !== "undefined" && screenSurface ? screenSurface : "monitor") + ").");
   } else {
     examDurationMin = activeTotalMinutes();
     currentAttempt = {
@@ -4063,6 +4124,7 @@ setInterval(function(){ if(currentViewName()==="check") updateStartGate(); if(ty
 /* Test hooks (used for build verification only; no effect on normal use) */
 window.__SEP_TEST__ = {
   evaluateDisplaySurface: function(s){ return evaluateDisplaySurface(s); },
+  attemptStatusLabel: function(s){ return attemptStatusLabel(s); },
   screenLive: function(){ return screenLive(); },
   gateReady: function(){ return gateReady(); },
   setFakeScreenStream: function(surface){
@@ -4419,11 +4481,11 @@ function renderDashboard(){
     var integ = integrityScore(att);
     var left = document.createElement("div");
     left.innerHTML = '<div class="who">' + esc(att.name) + ' <span class="muted">(' + esc(att.roll) + ')</span></div>' +
-      '<div class="meta">' + esc(att.examTitle || "") + ", code " + esc(att.code) + ", started " + fmtDate(att.startedAt) + "</div>" +
+      '<div class="meta">' + esc(att.examTitle || "") + ", code " + esc(att.code) + ", " + (att.startedAt ? "started " + fmtDate(att.startedAt) : "joined, not started yet") + "</div>" +
       '<div class="meta">Score: <strong>' + attemptTotal(att) + " / " + attTotalMarks(att) + "</strong> &nbsp; " +
       '<span class="pill ' + (integ >= 85 ? "good" : integ >= 60 ? "warn" : "bad") + '">Integrity ' + integ + "</span> &nbsp; " +
       '<span class="pill ' + ((att.flags || []).length ? "warn" : "good") + '">' + (att.flags || []).length + " camera flag(s)</span> &nbsp; " +
-      '<span class="pill">' + esc(att.status) + "</span> &nbsp; " +
+      '<span class="pill">' + esc(attemptStatusLabel(att.status)) + "</span> &nbsp; " +
       '<span class="pill ' + (leftScreenCount(att) ? "warn" : "good") + '">Left screen: ' + leftScreenCount(att) + "</span> &nbsp; " +
       '<span class="pill ' + ((att.clips || []).length ? "warn" : "good") + '">' + (att.clips || []).length + " video clip(s)</span></div>";
     var btn = document.createElement("button"); btn.className = "btn primary"; btn.type = "button"; btn.textContent = "View attempt";
@@ -4714,8 +4776,8 @@ function renderAttemptDetail(id){
   normalizeAttemptShape(att);
   openAttemptId = id;
   document.getElementById("attTitle").textContent = att.name + " (" + att.roll + ")";
-  document.getElementById("attMeta").textContent = (att.examTitle || "") + ", code " + att.code + ", started " + fmtDate(att.startedAt) +
-    (att.finishedAt ? ", finished " + fmtDate(att.finishedAt) : "") + ", status: " + att.status + ".";
+  document.getElementById("attMeta").textContent = (att.examTitle || "") + ", code " + att.code + ", " + (att.startedAt ? "started " + fmtDate(att.startedAt) : "joined, not started yet") +
+    (att.finishedAt ? ", finished " + fmtDate(att.finishedAt) : "") + ", status: " + attemptStatusLabel(att.status) + ".";
   document.getElementById("attScore").textContent = attemptTotal(att) + " / " + attTotalMarks(att);
   document.getElementById("attIntegrity").textContent = integrityScore(att);
   document.getElementById("attFlagsN").textContent = att.flags.length;
@@ -5924,7 +5986,8 @@ var hostClassrooms = [];
 var hostSummaries = {};      /* summary id -> summary, for the merged attempts list */
 var hostRecords = {};        /* "host_<id>" -> normalized attempt record (in memory) */
 var pendingHostJoin = false; /* the student at the gate is joining a host exam */
-var hostStartDone = false;   /* POST /api/attempts already accepted for this join */
+var hostJoinDone = false;    /* POST /api/attempts accepted: the attempt is "joined" (not started, no lock yet) */
+var hostStartDone = false;   /* POST /api/attempts/<id>/start accepted: the attempt is active and the clock runs from its startedAt */
 var hostSession = null;      /* {attemptId, token, code, roll} for the running host exam */
 var hostJoinBypass = false;
 var HOST_PENDING_KEY = "sep_host_pending_submit_v1";
@@ -6195,6 +6258,7 @@ function hostSummaryStatus(s){
   var st = String((s && s.status) || "").toLowerCase();
   if(st === "finished") return "Finished";
   if(st === "quit") return "Quit";
+  if(st === "joined") return "Joined, not started";
   if(st === "in progress" || st === "active" || st === "started") return "In progress";
   return (s && s.status) || "Finished";
 }
@@ -6228,7 +6292,7 @@ function hostMergeAttempts(){
           var flagN = (s.flags && s.flags.length) || s.flagCount || (s.snaps && s.snaps.length) || 0;
           var left = document.createElement("div");
           left.innerHTML = '<div class="who">' + esc(s.name || s.studentName || "") + ' <span class="muted">(' + esc(s.roll || "") + ')</span></div>' +
-            '<div class="meta">' + esc(s.examTitle || s.title || "") + ", code " + esc(s._code) + ", started " + fmtDate(s.startedAt || s.createdAt || "") + "</div>" +
+            '<div class="meta">' + esc(s.examTitle || s.title || "") + ", code " + esc(s._code) + ", " + (status === "Joined, not started" ? "joined, not started yet" : "started " + fmtDate(s.startedAt || s.createdAt || "")) + "</div>" +
             '<div class="meta"><span class="pill good">Host</span> &nbsp; <span class="pill">' + esc(status) + "</span>" +
             (flagN ? ' &nbsp; <span class="pill warn">' + flagN + " camera flag(s)</span>" : "") + "</div>";
           var btn = document.createElement("button"); btn.className = "btn primary"; btn.type = "button"; btn.textContent = "View attempt";
@@ -6551,28 +6615,68 @@ document.addEventListener("submit", function(ev){
       pendingStudent = { name: name, roll: roll, code: code };
       pendingResumeId = inProg ? inProg.id : null;
       pendingHostJoin = true;
-      hostStartDone = false; hostSession = null;
-      /* Same tab, same exam still running on the host: resume, do not POST again. */
-      try{
-        var saved = JSON.parse(sessionStorage.getItem(HOST_SESSION_KEY) || "null");
-        if(saved && saved.code === code && String(saved.roll).toLowerCase() === roll.toLowerCase() && inProg){
-          hostSession = saved; hostStartDone = true;
-        }
-      }catch(e){}
-      showView("check");
-      document.getElementById("modelStatus").textContent = modelLabel();
+      hostJoinDone = false; hostStartDone = false; hostSession = null;
+      /* Same tab, exam already STARTED on the host and still running
+         locally: resume it, do not join or start again. */
+      var saved = null;
+      try{ saved = JSON.parse(sessionStorage.getItem(HOST_SESSION_KEY) || "null"); }catch(e){}
+      if(saved && saved.started && saved.code === code && String(saved.roll).toLowerCase() === roll.toLowerCase() && inProg){
+        hostSession = saved; hostJoinDone = true; hostStartDone = true;
+        showView("check");
+        document.getElementById("modelStatus").textContent = modelLabel();
+        return;
+      }
+      /* Join on the host now. This only JOINS: the host records the
+         attempt as "joined" and no lock applies yet, because the
+         student still has to open the camera and share the screen,
+         which can reload or disturb the page. Rejoining while still
+         "joined" returns the same attempt with rejoined: true, which
+         is normal, not an error: a refresh before Start simply comes
+         back to this gate. The lock starts at Start (POST /start). */
+      hostFetch("/api/attempts", { method:"POST", headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ code: code, name: name, roll: roll }) }, 10000)
+        .then(function(r){
+          return r.json().catch(function(){ return null; }).then(function(j){
+            if(r.ok && j && j.attemptId){
+              hostSession = { attemptId: j.attemptId, token: j.token, code: code, roll: roll, started: false };
+              try{ sessionStorage.setItem(HOST_SESSION_KEY, JSON.stringify(hostSession)); }catch(e){}
+              hostJoinDone = true;
+              showView("check");
+              document.getElementById("modelStatus").textContent = modelLabel();
+              return;
+            }
+            /* Surface the host's own refusal message word for word when
+               it sends one (finished or quit roll, already active). */
+            var hostMsg = j && (j.message || j.error);
+            if(hostMsg){ fail(String(hostMsg)); return; }
+            if(r.status === 403){ fail("This roll number has already submitted this exam. It cannot be joined again."); return; }
+            if(r.status === 409){ fail("This roll number already has an exam running. If that is you on another device, finish there first, or ask your teacher to allow a resume."); return; }
+            fail("Could not reach the teacher computer. Check the link or Wi-Fi and try again.");
+          });
+        })
+        .catch(function(){ fail("Could not reach the teacher computer. Check the link or Wi-Fi and try again."); });
     });
   }).catch(function(){
     fail("Could not reach the teacher computer. Check the link or Wi-Fi and try again.");
   });
 }, true);
 
-/* ---------- Student side: host exam start (POST /api/attempts) ---------- */
+/* ---------- Student side: host exam start (POST /api/attempts/<id>/start) ----------
+   Joining happened at the join form (POST /api/attempts, status
+   "joined", no lock). Starting is a separate step: only when the gate
+   is green and the student presses Start do we call /start, which
+   flips the host attempt from joined to active and returns the real
+   startedAt. The exam clock runs from that startedAt, so the time
+   spent on the system check never eats exam time. A refusal (for
+   example the deadline passing during setup) is shown at the gate
+   and the student stays there; the joined attempt is untouched and
+   can be started later or left as joined. Calling /start on an
+   already active attempt is idempotent and returns its startedAt. */
 document.addEventListener("click", function(ev){
   var t = ev.target;
   var btn = t && t.closest ? t.closest("#startExamBtn") : null;
   if(!btn) return;
-  if(!hostMode || !pendingHostJoin || hostStartDone) return;   /* local flow untouched */
+  if(!hostMode || !pendingHostJoin || hostStartDone || !hostSession) return;   /* local flow untouched */
   ev.preventDefault(); ev.stopImmediatePropagation();
   if(!gateReady()){ updateStartGate(); return; }
   var hint = document.getElementById("gateHint");
@@ -6584,27 +6688,47 @@ document.addEventListener("click", function(ev){
     if(gb && m.indexOf("Checking") !== 0) gb.textContent = m;
   }
   say("Checking with the teacher computer...");
-  hostFetch("/api/attempts", { method:"POST", headers:{ "Content-Type":"application/json" },
-    body: JSON.stringify({ code: pendingStudent.code, name: pendingStudent.name, roll: pendingStudent.roll }) }, 10000)
+  hostFetch("/api/attempts/" + encodeURIComponent(hostSession.attemptId) + "/start", { method:"POST", headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ token: hostSession.token }) }, 10000)
     .then(function(r){
       return r.json().catch(function(){ return null; }).then(function(j){
-        if(r.ok) return j;
+        if(r.ok && j) return j;
         /* Surface the host's own refusal message word for word when it
-           sends one (roster refusal, deadline passed, duplicate roll). */
+           sends one (for example "This exam's deadline has passed."). */
         var hostMsg = j && (j.message || j.error);
         if(hostMsg){ say(String(hostMsg)); return null; }
-        if(r.status === 409){ say("This roll number already has an exam running. If that is you on another device, finish there first."); return null; }
-        if(r.status === 403){ say("This roll number has already submitted this exam. It cannot be joined again."); return null; }
         say("Could not reach the teacher computer. Check the link or Wi-Fi and try again.");
         return null;
       });
     })
     .then(function(j){
       if(!j) return;
-      hostSession = { attemptId: j.attemptId, token: j.token, code: pendingStudent.code, roll: pendingStudent.roll };
-      try{ sessionStorage.setItem(HOST_SESSION_KEY, JSON.stringify(hostSession)); }catch(e){}
       hostStartDone = true;
+      hostSession.started = true;
+      if(j.startedAt) hostSession.startedAt = j.startedAt;
+      try{ sessionStorage.setItem(HOST_SESSION_KEY, JSON.stringify(hostSession)); }catch(e){}
       btn.click();
+      /* The main start handler just ran with this device's clock. The
+         host's startedAt is the real start: move the local record and
+         the exam end to it, together with any extra minutes the host
+         reports, and save. Gate time no longer eats exam time. */
+      if(j.startedAt && typeof currentAttempt !== "undefined" && currentAttempt){
+        currentAttempt.startedAt = j.startedAt;
+        if(typeof j.extraMinutes === "number") currentAttempt.extraMinutes = j.extraMinutes;
+        var startedMsH = new Date(j.startedAt).getTime();
+        if(!isNaN(startedMsH) && typeof computeExamEndMs === "function"){
+          var tmH = (typeof EXAM !== "undefined" && EXAM.timingMode) || currentAttempt.timingMode || "fixed";
+          examEndsAt = computeExamEndMs({ startedMs: startedMsH, durationMin: examDurationMin,
+            timingMode: tmH,
+            deadline: (typeof EXAM !== "undefined" && EXAM.deadline) || currentAttempt.deadline || "",
+            extraMinutes: currentAttempt.extraMinutes || 0 });
+          if(tmH === "deadline"){
+            examDurationMin = Math.max(0, Math.ceil((examEndsAt - startedMsH) / 60000));
+            currentAttempt.durationMin = examDurationMin;
+          }
+        }
+        try{ persistAttempt(currentAttempt); }catch(e){}
+      }
     })
     .catch(function(){ say("Could not reach the teacher computer. Check the link or Wi-Fi and try again."); });
 }, true);
@@ -6755,7 +6879,7 @@ submitExam = async function(status, reason){
 /* ---------- Boot: restore a running host session (same tab refresh), then detect ---------- */
 try{
   var savedSession = JSON.parse(sessionStorage.getItem(HOST_SESSION_KEY) || "null");
-  if(savedSession && savedSession.attemptId && savedSession.token){ hostSession = savedSession; pendingHostJoin = true; hostStartDone = true; }
+  if(savedSession && savedSession.attemptId && savedSession.token){ hostSession = savedSession; pendingHostJoin = true; hostJoinDone = true; hostStartDone = !!savedSession.started; }
 }catch(e){}
 detectHost();
 
@@ -6770,6 +6894,9 @@ if(window.__SEP_TEST__){
     hostOpenAttempt: openHostAttempt,
     hostRecords: function(){ return hostRecords; },
     hostSession: function(){ return hostSession; },
+    hostJoinDone: function(){ return hostJoinDone; },
+    hostStartDone: function(){ return hostStartDone; },
+    hostSummaryStatus: hostSummaryStatus,
     hostSaveNow: hostSaveNow,
     hostSetPin: function(p){ teacherPinValue = String(p); },
     hostNormalize: normalizeHostAttempt
@@ -7199,7 +7326,23 @@ setInterval(function(){
     hostFetch("/api/student/attempt-state?attemptId=" + encodeURIComponent(hostSession.attemptId) +
       "&token=" + encodeURIComponent(hostSession.token), { method: "GET", headers: { "Accept": "application/json" } }, 8000)
       .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(j){ if(j && typeof j.extraMinutes === "number") applyExtra(j.extraMinutes); })
+      .then(function(j){
+        if(!j) return;
+        /* The host's startedAt is the real start (the lock and the clock
+           both run from it). If this device's record disagrees, move the
+           record and the exam end to the host's time. */
+        if(j.startedAt && currentAttempt.startedAt && j.startedAt !== currentAttempt.startedAt){
+          var hostMs = new Date(j.startedAt).getTime();
+          if(!isNaN(hostMs) && typeof computeExamEndMs === "function"){
+            currentAttempt.startedAt = j.startedAt;
+            examEndsAt = computeExamEndMs({ startedMs: hostMs, durationMin: currentAttempt.durationMin || examDurationMin,
+              timingMode: currentAttempt.timingMode || "fixed", deadline: currentAttempt.deadline || "",
+              extraMinutes: currentAttempt.extraMinutes || 0 });
+            try{ persistAttempt(currentAttempt); }catch(e){}
+          }
+        }
+        if(typeof j.extraMinutes === "number") applyExtra(j.extraMinutes);
+      })
       .catch(function(){});
   } else {
     var stored = null;
