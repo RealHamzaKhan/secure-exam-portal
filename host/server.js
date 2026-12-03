@@ -487,7 +487,7 @@ async function handleApi(req, res, url, studentOnly) {
   if (p === '/api/student/assessment' && method === 'GET') {
     const code = (url.searchParams.get('code') || '').toUpperCase();
     const a = loadAssessment(code);
-    if (!a) return sendError(res, 404, 'not found');
+    if (!a) return sendError(res, 404, 'This exam code was not found on the host. Ask your teacher to publish the assessment to a classroom, then try again.');
     return sendJson(res, 200, studentSafeAssessment(a));
   }
 
@@ -515,7 +515,7 @@ async function handleApi(req, res, url, studentOnly) {
       return sendError(res, 400, 'Please send the assessment code, the student name and the roll number.');
     }
     const a = loadAssessment(code);
-    if (!a) return sendError(res, 404, 'not found');
+    if (!a) return sendError(res, 404, 'This exam code was not found on the host. Ask your teacher to publish the assessment to a classroom, then try again.');
 
     if (Array.isArray(a.roster) && a.roster.length > 0) {
       const rollNorm = roll.trim().toUpperCase();
