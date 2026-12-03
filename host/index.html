@@ -674,6 +674,7 @@ try{
       </div>
 
       <p id="extraTimeNote" class="msg good" hidden style="margin:12px 0 0"></p>
+      <p id="examSubmitStage" class="msg warn" style="display:none;margin:12px 0 0"></p>
       <div class="paper-head">
         <h1 style="font-size:24px;margin:0 0 6px" id="paperTitle">Your exam paper</h1>
         <p class="muted" id="paperMeta" style="margin:0"></p>
@@ -763,6 +764,7 @@ try{
           <label class="f" for="quitInput" style="margin-top:0">Type <span class="code-chip">I quit</span> to quit</label>
           <input type="text" id="quitInput" autocomplete="off" placeholder="Type I quit here" />
           <button class="btn danger" id="quitExamBtn" type="button" disabled style="width:100%;margin-top:12px">Quit exam</button>
+          <p class="small" id="quitStage" style="display:none;margin:10px 0 0;font-weight:600"></p>
         </div>
         <p class="small muted" style="line-height:1.55;margin:16px 0 0">The browser Esc key and closing the window cannot be blocked by any website. Leaving is recorded, and this exam stays locked until you return or quit.</p>
       </div>
@@ -782,6 +784,7 @@ try{
           <button class="btn primary" id="finishConfirmBtn" type="button">Finish and submit</button>
           <button class="btn" id="finishCancelBtn" type="button">Keep working</button>
         </div>
+        <p class="small" id="finishStage" style="display:none;margin:12px 0 0;font-weight:600"></p>
       </div>
     </div>
   </section>
@@ -846,6 +849,7 @@ try{
       <p class="muted" style="margin:0 0 4px">Auto marked score</p>
       <div class="scorebig"><span id="finScore">0</span> <span class="muted" style="font-size:19px;font-weight:550">/ <span id="finAutoMax">0</span></span></div>
       <p id="finPending" class="msg warn" style="display:none"></p>
+      <p id="finStage" class="msg" style="display:none"></p>
       <p id="finHostLine" class="msg" style="display:none"></p>
       <div style="margin-top:14px">
         <div class="fin-row"><span>Camera flags and integrity</span><span id="finFlags"></span></div>
@@ -970,6 +974,7 @@ try{
       <span class="small muted">For a student whose connection died: they hand you a file named submission_CODE_roll.json. Import it here and it joins the attempts below.</span>
     </div>
     <p class="inline-note" id="importSubMsg" style="display:none"></p>
+    <p class="inline-note" id="attemptOpenMsg" style="display:none"></p>
     <div id="attemptList"></div>
     <div class="doc-section">
       <h2>Exam settings</h2>
@@ -1116,6 +1121,7 @@ try{
     <button class="btn linklike" id="backDashBtn" type="button"><span aria-hidden="true">&larr;</span> Back to dashboard</button>
     <h1 id="attTitle" style="margin-top:10px">Attempt</h1>
     <p class="lede" id="attMeta"></p>
+    <p id="attError" class="msg warn" style="display:none"></p>
     <div id="attExtendRow" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:2px 0 6px">
       <span class="small" style="font-weight:600;color:var(--ink-strong)">Extra time for this student:</span>
       <button class="btn small" id="attExt10" type="button">+10 min</button>
@@ -1955,7 +1961,7 @@ var DEDUCT = { "Two or more faces":12, "Face missing":8, "Looking away":6,
   "Screen sharing stopped":10, "Camera stopped":8 };
 function integrityScore(att){
   var score = 100;
-  att.events.forEach(function(e){
+  (att.events || []).forEach(function(e){
     Object.keys(DEDUCT).forEach(function(k){ if(e.type.indexOf(k) === 0) score -= DEDUCT[k]; });
   });
   return Math.max(0, score);
@@ -2167,10 +2173,21 @@ function migratePaperState(st){
   return out;
 }
 function labelToQIdx(label){
-  var m = String(label || "").trim().match(/^q\s*(\d+)\b/i);
-  if(!m) return -1;
-  var n = parseInt(m[1], 10) - 1;
-  return (n >= 0 && n < EXAM.questions.length) ? n : -1;
+  var raw = String(label || "").trim();
+  if(!raw) return -1;
+  /* Question number, typed by the student: "Q3", "q 3", "Question 3". */
+  var m = raw.match(/^q\s*(\d+)\b/i) || raw.match(/^question\s*(\d+)\b/i);
+  if(m){
+    var n = parseInt(m[1], 10) - 1;
+    return (n >= 0 && n < EXAM.questions.length) ? n : -1;
+  }
+  /* Or the question's own title text (its first line), case-insensitive. */
+  var low = raw.toLowerCase();
+  for(var i = 0; i < EXAM.questions.length; i++){
+    var firstLine = String(EXAM.questions[i].text || "").split("\n")[0].trim().toLowerCase();
+    if(firstLine && low === firstLine) return i;
+  }
+  return -1;
 }
 function blocksForQ(idx, kind){
   return (paperState.blocks || []).filter(function(b){ return labelToQIdx(b.label) === idx && (!kind || b.kind === kind); });
@@ -2452,7 +2469,10 @@ function ensureMammoth(){
   if(!_mammothP) _mammothP = loadScriptOnce("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js").then(function(){ return window.mammoth; });
   return _mammothP;
 }
-function openPaperImage(url, cap){
+function openPaperImage(url, cap, imgEl){
+  /* NEVER a new tab: opening a picture must not take the student out of
+     the exam screen. In the exam it opens in the in-page lightbox;
+     anywhere else (teacher preview) the picture itself grows in place. */
   var lb = document.getElementById("examLightbox");
   if(lb && currentViewName() === "exam"){
     document.getElementById("examLightboxImg").src = url;
@@ -2462,7 +2482,13 @@ function openPaperImage(url, cap){
     if(c && !c._bound){ c._bound = true; c.addEventListener("click", function(){ lb.hidden = true; }); }
     return;
   }
-  var w = window.open(url, "_blank"); if(w) w.opener = null;
+  if(imgEl){
+    var big = imgEl.getAttribute("data-big") === "1";
+    imgEl.setAttribute("data-big", big ? "0" : "1");
+    imgEl.style.maxHeight = big ? "" : "none";
+    imgEl.style.width = big ? "" : "100%";
+    imgEl.style.maxWidth = "100%";
+  }
 }
 function makeZoomControls(onZoom){
   var bar = document.createElement("div");
@@ -2502,7 +2528,7 @@ function renderPaperFileInto(host, meta){
     var img = document.createElement("img"); img.className = "mat-img"; img.alt = meta.name || "The paper";
     img.style.marginTop = "0";
     blobObjectUrl(meta.blobId).then(function(u){
-      if(u){ img.src = u; img.addEventListener("click", function(){ openPaperImage(u, meta.name || "The paper"); }); }
+      if(u){ img.src = u; img.addEventListener("click", function(){ openPaperImage(u, meta.name || "The paper", img); }); }
     });
     wrap.appendChild(img);
     body.appendChild(makeZoomControls(function(act){
@@ -2620,6 +2646,75 @@ function materialHowTo(m){
   }
   return "This file is ready in your code as: " + name;
 }
+/* Render a material file INSIDE the page (same viewers as the paper
+   file): PDF pages, Word as readable text, text/data files as text.
+   Nothing here opens a new tab or downloads: leaving the exam screen
+   to read a material would be recorded as leaving. */
+function renderMaterialViewerInto(body, m){
+  var mime = m.mime || "", ext = fileExt(m.name);
+  if(isDocOld(m)){
+    body.innerHTML = "<p class='small' style='line-height:1.6'>This file is an old Word .doc, and no browser can show that format inside the page. It is still ready in your code as " + esc(m.name || "the file") + ". Ask your teacher for a PDF, DOCX, image or TXT copy if you need to read it.</p>";
+    return;
+  }
+  if(mime === "application/pdf" || ext === "pdf"){
+    var state = { zoom: 1, pdf: null, lib: null };
+    var pages = document.createElement("div"); pages.className = "pdf-pages";
+    var status = document.createElement("p"); status.className = "small muted"; status.textContent = "Loading...";
+    body.appendChild(makeZoomControls(function(act){
+      if(act === "in") state.zoom = Math.min(3, state.zoom * 1.25); else if(act === "out") state.zoom = Math.max(0.4, state.zoom / 1.25); else state.zoom = 1;
+      if(state.pdf) renderPdfPages(state, pages);
+      return state.zoom;
+    }));
+    body.appendChild(status); body.appendChild(pages);
+    ensurePdfJs().then(function(lib){
+      state.lib = lib;
+      return idbGet(m.blobId);
+    }).then(function(blob){
+      if(!blob) throw new Error("material file missing");
+      return blob.arrayBuffer();
+    }).then(function(buf){
+      return state.lib.getDocument({ data: buf }).promise;
+    }).then(function(pdf){
+      state.pdf = pdf;
+      status.textContent = "Read it here; it stays on this page.";
+      renderPdfPages(state, pages);
+    }).catch(function(){
+      status.textContent = "";
+      pages.innerHTML = "<p class='small' style='line-height:1.6'>This file could not be shown here. The PDF viewer failed to load (it needs an internet connection for its library files). The file is still ready in your code as " + esc(m.name || "the file") + ".</p>";
+    });
+    return;
+  }
+  if(ext === "txt" || ext === "md" || ext === "csv" || ext === "tsv" || mime === "text/plain" || mime === "text/csv"){
+    var pre = document.createElement("pre");
+    pre.style.cssText = "white-space:pre-wrap;line-height:1.6;font-size:13.5px;margin:8px 0 0;max-height:420px;overflow:auto";
+    pre.textContent = "Loading...";
+    body.appendChild(pre);
+    idbGet(m.blobId).then(function(blob){
+      if(!blob){ pre.textContent = "The file could not be found on this device."; return; }
+      return blob.text().then(function(txt){ pre.textContent = txt; });
+    }).catch(function(){ pre.textContent = "The file could not be read here."; });
+    return;
+  }
+  if(isDocx(m)){
+    var dw = document.createElement("div"); dw.style.cssText = "overflow:auto;line-height:1.65;margin-top:8px";
+    var dstatus = document.createElement("p"); dstatus.className = "small muted"; dstatus.textContent = "Loading...";
+    body.appendChild(dstatus); body.appendChild(dw);
+    ensureMammoth().then(function(lib){
+      return idbGet(m.blobId).then(function(blob){
+        if(!blob) throw new Error("material file missing");
+        return blob.arrayBuffer().then(function(buf){ return lib.convertToHtml({ arrayBuffer: buf }); });
+      });
+    }).then(function(res){
+      dstatus.textContent = "";
+      dw.innerHTML = res.value || "<p>(The document has no readable text.)</p>";
+    }).catch(function(){
+      dstatus.textContent = "";
+      dw.innerHTML = "<p class='small' style='line-height:1.6'>This file could not be shown here. The Word viewer failed to load (it needs an internet connection for its library files). The file is still ready in your code.</p>";
+    });
+    return;
+  }
+  body.innerHTML = "<p class='small' style='line-height:1.6'>This file type cannot be shown on the page. It is ready in your code as: " + esc(m.name || "the file") + "</p>";
+}
 function renderMaterialInto(host, m){
   if(!m || !m.blobId) return;
   var card = document.createElement("div"); card.className = "mat-card"; card.style.padding = "14px 18px";
@@ -2641,10 +2736,23 @@ function renderMaterialInto(host, m){
     var img = document.createElement("img"); img.className = "mat-img"; img.alt = m.name || "Material image";
     img.style.maxHeight = "240px"; img.style.width = "auto"; img.style.maxWidth = "100%";
     blobObjectUrl(m.blobId).then(function(u){
-      if(u){ img.src = u; img.addEventListener("click", function(){ openPaperImage(u, m.name || "Material"); }); }
+      if(u){ img.src = u; img.addEventListener("click", function(){ openPaperImage(u, m.name || "Material", img); }); }
       else img.style.display = "none";
     });
     card.appendChild(img);
+  } else {
+    /* Non-image materials open INSIDE this card, never in a new tab. */
+    var vbtn = document.createElement("button"); vbtn.type = "button"; vbtn.className = "btn small"; vbtn.style.marginTop = "10px";
+    vbtn.textContent = "View " + (m.name || "material") + " here";
+    var vbody = document.createElement("div"); vbody.hidden = true;
+    var vbuilt = false;
+    vbtn.addEventListener("click", function(){
+      var show = vbody.hidden;
+      vbody.hidden = !show;
+      vbtn.textContent = show ? "Hide " + (m.name || "material") : "View " + (m.name || "material") + " here";
+      if(show && !vbuilt){ vbuilt = true; renderMaterialViewerInto(vbody, m); }
+    });
+    card.appendChild(vbtn); card.appendChild(vbody);
   }
   host.appendChild(card);
 }
@@ -2679,7 +2787,10 @@ function qTypeLabel(t){
 function addQuestionImage(card, q){
   if(!q.imageBlobId) return;
   var img = document.createElement("img"); img.className = "qimg"; img.alt = q.imageName || "Picture with this question";
-  blobObjectUrl(q.imageBlobId).then(function(u){ if(u) img.src = u; else img.style.display = "none"; });
+  blobObjectUrl(q.imageBlobId).then(function(u){
+    if(u){ img.src = u; img.addEventListener("click", function(){ openPaperImage(u, q.imageName || "Picture with this question", img); }); }
+    else img.style.display = "none";
+  });
   card.appendChild(img);
 }
 function buildFileAnswerArea(q, idx, card){
@@ -2909,16 +3020,10 @@ function makeWsBlockEl(b, bi){
   var labWrap = document.createElement("label"); labWrap.className = "ws-label";
   var labTxt = document.createElement("span"); labTxt.textContent = "For question";
   var labIn = document.createElement("input"); labIn.type = "text"; labIn.value = b.label || "";
-  labIn.setAttribute("list", "wsQList"); labIn.setAttribute("aria-label", "Which question this block answers");
-  labIn.placeholder = "Q1, Q2 ... or leave empty for scratch";
+  labIn.setAttribute("aria-label", "Which question this block answers");
+  labIn.placeholder = "Type the question name yourself, e.g. Q3";
   labIn.addEventListener("input", function(){ b.label = labIn.value; queueSave(); });
   labWrap.appendChild(labTxt); labWrap.appendChild(labIn);
-  if(!document.getElementById("wsQList")){
-    var dl = document.createElement("datalist"); dl.id = "wsQList";
-    EXAM.questions.forEach(function(q, i){ var o = document.createElement("option"); o.value = "Q" + (i + 1); dl.appendChild(o); });
-    var so = document.createElement("option"); so.value = "Scratch"; dl.appendChild(so);
-    document.body.appendChild(dl);
-  }
   head.appendChild(kind); head.appendChild(labWrap);
   [["↑", "Move this block up", function(){ if(bi > 0){ var t = paperState.blocks[bi - 1]; paperState.blocks[bi - 1] = b; paperState.blocks[bi] = t; renderWsBlocks(); queueSave(); } }],
    ["↓", "Move this block down", function(){ if(bi < paperState.blocks.length - 1){ var t = paperState.blocks[bi + 1]; paperState.blocks[bi + 1] = b; paperState.blocks[bi] = t; renderWsBlocks(); queueSave(); } }],
@@ -2963,9 +3068,17 @@ function makeWsBlockEl(b, bi){
     fin.setAttribute("aria-label", "Upload a file for this block");
     var fbtn = document.createElement("label"); fbtn.className = "btn small"; fbtn.textContent = "Upload your file"; fbtn.setAttribute("for", "wsFileIn_" + b.id);
     var fmsg = document.createElement("p"); fmsg.className = "hint"; fmsg.textContent = "Largest file: 25 MB. Any file type.";
+    var frm = document.createElement("button"); frm.type = "button"; frm.className = "btn small"; frm.textContent = "Remove";
+    frm.style.marginLeft = "8px"; frm.hidden = true;
+    frm.setAttribute("aria-label", "Remove the file from this block");
+    frm.addEventListener("click", function(){
+      b.fileBlobId = ""; b.fileName = ""; b.fileSize = 0; b.fileMime = "";
+      fmsg.textContent = "File removed. You can upload a different file.";
+      renderFileState(); queueSave();
+    });
     function renderFileState(){
-      if(b.fileBlobId) cur.innerHTML = "Your file: <strong>" + esc(b.fileName || "file") + "</strong> (" + fmtBytes(b.fileSize || 0) + "). Saved. You can upload again to replace it.";
-      else cur.textContent = "No file uploaded yet.";
+      if(b.fileBlobId){ cur.innerHTML = "Your file: <strong>" + esc(b.fileName || "file") + "</strong> (" + fmtBytes(b.fileSize || 0) + "). Saved. You can upload again to replace it."; frm.hidden = false; }
+      else { cur.textContent = "No file uploaded yet."; frm.hidden = true; }
     }
     fin.addEventListener("change", function(){
       var file = fin.files && fin.files[0]; fin.value = "";
@@ -2978,7 +3091,7 @@ function makeWsBlockEl(b, bi){
         queueSave();
       }).catch(function(){ fmsg.textContent = "The file could not be saved in this browser. Try again, or tell your teacher."; });
     });
-    wrap.appendChild(cur); wrap.appendChild(fbtn); wrap.appendChild(fin); wrap.appendChild(fmsg);
+    wrap.appendChild(cur); wrap.appendChild(fbtn); wrap.appendChild(frm); wrap.appendChild(fin); wrap.appendChild(fmsg);
     renderFileState();
   }
   return wrap;
@@ -3007,8 +3120,16 @@ async function runWsBlock(b, cellEl, statusEl){
         }
         if(statusEl) statusEl.textContent = "Running in your Python session...";
         var rp = await nbPyRequest({ kind: "run", code: code, stdin: paperState.wsStdin || "", files: files }, 240000);
-        if(rp.error){ outText = rp.error; outStatus = "Runtime error"; }
-        else { var res = rp.result || {}; outText = [res.stdout || "", res.stderr ? ("--- errors / stderr ---\n" + res.stderr) : ""].filter(Boolean).join("\n"); outStatus = res.status || "OK"; outImages = res.images || []; }
+        if(rp && rp.error){ outText = rp.error; outStatus = "Runtime error"; }
+        else if(rp && rp.result){ var res = rp.result; outText = [res.stdout || "", res.stderr ? ("--- errors / stderr ---\n" + res.stderr) : ""].filter(Boolean).join("\n"); outStatus = res.status || "OK"; outImages = res.images || []; }
+        else {
+          /* The session gave nothing back at all (no result, no error):
+             never show a bare "(no output)" for that. Run the same code
+             once in the one-shot runner and show what it produces. */
+          var rfb = await runCodeGeneric({ lang: "python", code: code, stdin: paperState.wsStdin || "", packages: pkgs, files: files, timeLimit: (loadSettings().builderLimit || 10) }, statusEl);
+          if(rfb.loadError){ outText = String(rfb.stderr || "The Python runner could not load here."); outStatus = "Load error"; }
+          else { outText = [rfb.stdout || "", rfb.stderr ? ("--- errors / stderr ---\n" + rfb.stderr) : ""].filter(Boolean).join("\n"); outStatus = rfb.status || "OK"; outImages = rfb.images || []; }
+        }
       } else {
         var r2 = await runCodeGeneric({ lang: "python", code: code, stdin: paperState.wsStdin || "", packages: pkgs, files: files, timeLimit: (loadSettings().builderLimit || 10) }, statusEl);
         if(r2.loadError){ outText = String(r2.stderr || "The code runner could not load here."); outStatus = "Load error"; }
@@ -3062,7 +3183,7 @@ function startTotalTimer(){
   function tick(){
     var left = examEndsAt - Date.now();
     if(tEl){ tEl.textContent = fmtClock(left); tEl.classList.toggle("low", left <= 60000); }
-    if(left <= 0){ clearInterval(totalTimerId); if(examActive && !submittingExam) submitExam("Finished", "time"); }
+    if(left <= 0){ clearInterval(totalTimerId); if(examActive && !submittingExam) submitExam("Finished", "time").catch(function(){ submittingExam = false; }); }
   }
   tick();
   totalTimerId = setInterval(tick, 500);
@@ -3709,9 +3830,31 @@ document.getElementById("startExamBtn").addEventListener("click", function(){
     });
 });
 
+/* Submit progress: the student always sees which stage the submit is
+   at, the submit buttons disable on the first click (repeat clicks are
+   ignored, also by the submittingExam guard inside submitExam), and a
+   failure re-enables them with a plain line. */
+function submitStage(txt){
+  ["examSubmitStage", "finishStage", "quitStage", "finStage"].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el){ el.textContent = txt || ""; el.style.display = txt ? "block" : "none"; }
+  });
+}
+function setSubmitBusy(busy){
+  var fb = document.getElementById("finishConfirmBtn");
+  if(fb){ fb.disabled = !!busy; fb.textContent = busy ? "Sending... please wait" : "Finish and submit"; }
+  var cb = document.getElementById("finishCancelBtn"); if(cb) cb.disabled = !!busy;
+  var qb = document.getElementById("quitExamBtn");
+  if(qb){
+    var qi = document.getElementById("quitInput");
+    qb.disabled = busy ? true : !(qi && qi.value.trim() === "I quit");
+    qb.textContent = busy ? "Sending... please wait" : "Quit exam";
+  }
+}
 async function submitExam(status, reason){
   if(!currentAttempt || submittingExam) return;
   submittingExam = true;
+  submitStage("Saving answers...");
   examActive = false;
   stopSessionHeartbeat();
   if(typeof stopEvidenceLoop === "function") await stopEvidenceLoop();
@@ -3720,6 +3863,7 @@ async function submitExam(status, reason){
   savePaperNow();
   hideLeaveOverlay();
   var fc = document.getElementById("finishConfirm"); if(fc) fc.hidden = true;
+  submitStage("Checking code answers...");
   var dummyStatus = { textContent: "" };
   var codeResults = {};
   var totPassed = 0, totTests = 0;
@@ -3761,6 +3905,7 @@ async function submitExam(status, reason){
     logEvent(currentAttempt, "Exam finished", "The student pressed Finish and confirmed.");
   }
   persistAttempt(currentAttempt);
+  submitStage("Sending evidence...");
   if(document.fullscreenElement) document.exitFullscreen().catch(function(){});
   var auto = 0;
   currentAttempt.answers.forEach(function(a){ if(a && typeof a.autoMarks === "number") auto += a.autoMarks; });
@@ -3802,6 +3947,8 @@ async function submitExam(status, reason){
     list.appendChild(row);
   });
   submittingExam = false;
+  setSubmitBusy(false);
+  submitStage("Done.");
   showView("finish");
 }
 
@@ -3816,7 +3963,15 @@ document.getElementById("finishCancelBtn").addEventListener("click", function(){
   if(fc) fc.hidden = true;
 });
 document.getElementById("finishConfirmBtn").addEventListener("click", function(){
-  submitExam("Finished", "button");
+  if(submittingExam) return;
+  setSubmitBusy(true);
+  submitStage("Saving answers...");
+  submitExam("Finished", "button").catch(function(){
+    submittingExam = false;
+    setSubmitBusy(false);
+    var fc = document.getElementById("finishConfirm"); if(fc) fc.hidden = false;
+    submitStage("Sending failed. Your answers are still saved on this device. Check the connection, then press Finish and submit again.");
+  });
 });
 /* Leave overlay buttons: resume requires fullscreen + camera live + entire screen shared */
 document.getElementById("backToExamBtn").addEventListener("click", async function(){
@@ -3851,7 +4006,14 @@ document.getElementById("quitInput").addEventListener("input", function(){
 });
 document.getElementById("quitExamBtn").addEventListener("click", function(){
   if(document.getElementById("quitInput").value.trim() !== "I quit") return;
-  submitExam("Quit", "quit");
+  if(submittingExam) return;
+  setSubmitBusy(true);
+  submitStage("Saving answers...");
+  submitExam("Quit", "quit").catch(function(){
+    submittingExam = false;
+    setSubmitBusy(false);
+    submitStage("Sending failed. Your answers are still saved on this device. Check the connection, then press Quit exam again.");
+  });
 });
 
 /* ================= Gate: camera live + entire screen + fullscreen + consent ================= */
@@ -4227,7 +4389,7 @@ function leftScreenCount(att){
 function attemptTotal(att){
   if(att && !(att.questions || []).length && typeof att.manualTotal === "number") return att.manualTotal;
   var total = 0;
-  att.answers.forEach(function(a, i){
+  (att.answers || []).forEach(function(a, i){
     if(!a) return;
     if(a.type === "short" || a.type === "long" || a.type === "file"){ var tm = att.teacherMarks && att.teacherMarks[i]; total += (typeof tm === "number" ? tm : 0); }
     else if(typeof a.autoMarks === "number") total += a.autoMarks;
@@ -4243,7 +4405,7 @@ function renderDashboard(){
   var list = loadAttempts().slice().sort(function(a,b){ return (b.startedAt || "").localeCompare(a.startedAt || ""); });
   document.getElementById("stAttempts").textContent = list.length;
   document.getElementById("stFinished").textContent = list.filter(function(a){ return a.status === "Finished"; }).length;
-  document.getElementById("stFlags").textContent = list.reduce(function(s,a){ return s + a.flags.length; }, 0);
+  document.getElementById("stFlags").textContent = list.reduce(function(s,a){ return s + (a.flags || []).length; }, 0);
   document.getElementById("stIntegrity").textContent = list.length
     ? Math.round(list.reduce(function(s,a){ return s + integrityScore(a); }, 0) / list.length) : 100;
   document.getElementById("variantToggle").checked = !!loadSettings().variants;
@@ -4260,12 +4422,12 @@ function renderDashboard(){
       '<div class="meta">' + esc(att.examTitle || "") + ", code " + esc(att.code) + ", started " + fmtDate(att.startedAt) + "</div>" +
       '<div class="meta">Score: <strong>' + attemptTotal(att) + " / " + attTotalMarks(att) + "</strong> &nbsp; " +
       '<span class="pill ' + (integ >= 85 ? "good" : integ >= 60 ? "warn" : "bad") + '">Integrity ' + integ + "</span> &nbsp; " +
-      '<span class="pill ' + (att.flags.length ? "warn" : "good") + '">' + att.flags.length + " camera flag(s)</span> &nbsp; " +
+      '<span class="pill ' + ((att.flags || []).length ? "warn" : "good") + '">' + (att.flags || []).length + " camera flag(s)</span> &nbsp; " +
       '<span class="pill">' + esc(att.status) + "</span> &nbsp; " +
       '<span class="pill ' + (leftScreenCount(att) ? "warn" : "good") + '">Left screen: ' + leftScreenCount(att) + "</span> &nbsp; " +
       '<span class="pill ' + ((att.clips || []).length ? "warn" : "good") + '">' + (att.clips || []).length + " video clip(s)</span></div>";
     var btn = document.createElement("button"); btn.className = "btn primary"; btn.type = "button"; btn.textContent = "View attempt";
-    btn.addEventListener("click", function(){ openAttemptId = att.id; renderAttemptDetail(att.id); showView("attempt"); });
+    btn.addEventListener("click", function(){ openAttemptReview(att.id); });
     card.appendChild(left); card.appendChild(btn);
     box.appendChild(card);
   });
@@ -4285,7 +4447,7 @@ document.getElementById("csvBtn").addEventListener("click", function(){
   var rows = [head];
   list.forEach(function(att){
     var row = [att.name, att.roll, att.examTitle, att.code, att.startedAt, att.finishedAt || "",
-      att.status, attemptTotal(att), attTotalMarks(att), integrityScore(att), att.flags.length, att.events.length];
+      att.status, attemptTotal(att), attTotalMarks(att), integrityScore(att), (att.flags || []).length, (att.events || []).length];
     for(var qj = 0; qj < maxQ; qj++){
       var a = (att.answers || [])[qj];
       row.push(a ? String(a.given || "").replace(/\s*\n\s*/g, " ").slice(0, 300) : "");
@@ -4301,6 +4463,18 @@ document.getElementById("csvBtn").addEventListener("click", function(){
 });
 document.getElementById("backDashBtn").addEventListener("click", function(){ renderDashboard(); showView("teacher"); });
 
+/* View a student's file without leaving the page: pictures open in the
+   in-page lightbox, anything else downloads (same as the Download
+   button). Never a new tab. */
+function viewStudentFile(blobId, name, mime, btn){
+  blobObjectUrl(blobId).then(function(u){
+    if(!u){ if(btn) btn.textContent = "File not found on this device"; return; }
+    var isImg = String(mime || "").indexOf("image/") === 0 || /\.(png|jpe?g|gif|webp|bmp)$/i.test(name || "");
+    if(isImg){ openEvLightbox(u, name || "Student file"); return; }
+    var aEl = document.createElement("a"); aEl.href = u; aEl.download = name || "file";
+    document.body.appendChild(aEl); aEl.click(); aEl.remove();
+  });
+}
 function openEvLightbox(src, cap){
   var lb = document.getElementById("evLightbox"); if(!lb) return;
   document.getElementById("evLightboxImg").src = src || "";
@@ -4495,9 +4669,49 @@ function updateAttempt(id, fn){
   fn(att); saveAttempts(list);
   if(currentAttempt && currentAttempt.id === id) currentAttempt = att;
 }
+/* Open the review for ANY attempt shape the app can hold (local, host,
+   imported file, resumed, finished, quit). A shape the renderer cannot
+   handle must never be a silent dead click: the attempt view opens with
+   a plain error line instead. */
+function openAttemptReview(id){
+  var errEl = document.getElementById("attError");
+  try{
+    openAttemptId = id;
+    renderAttemptDetail(id);
+    if(errEl) errEl.style.display = "none";
+    showView("attempt");
+    return true;
+  }catch(e){
+    if(errEl){
+      errEl.textContent = "This attempt could not be opened (" + String(e && e.message || e) + "). The attempt itself is still saved. Go back to the dashboard and try again.";
+      errEl.style.display = "block";
+    }
+    showView("attempt");
+    return false;
+  }
+}
+/* Fill in any missing pieces of an attempt record in place, so records
+   saved by older builds, host payloads, imported submission files and
+   resumed attempts all render the same way. */
+function normalizeAttemptShape(att){
+  if(!att) return att;
+  att.answers = att.answers || [];
+  att.events = att.events || [];
+  att.flags = att.flags || [];
+  att.evidence = att.evidence || [];
+  att.clips = att.clips || [];
+  att.teacherMarks = att.teacherMarks || {};
+  att.answers.forEach(function(a){
+    if(!a) return;
+    if(a.status == null) a.status = "In progress";
+    if(a.given == null) a.given = "";
+  });
+  return att;
+}
 function renderAttemptDetail(id){
   var att = getAttempt(id);
   if(!att){ renderDashboard(); showView("teacher"); return; }
+  normalizeAttemptShape(att);
   openAttemptId = id;
   document.getElementById("attTitle").textContent = att.name + " (" + att.roll + ")";
   document.getElementById("attMeta").textContent = (att.examTitle || "") + ", code " + att.code + ", started " + fmtDate(att.startedAt) +
@@ -4544,7 +4758,7 @@ function renderAttemptDetail(id){
     if(!a) return;
     var q = (att.questions && att.questions[i]) || EXAM.questions[i];
     var div = document.createElement("div"); div.className = "ansbox";
-    var head = '<strong>Q' + a.q + " (" + a.type + ", " + a.maxMarks + ' marks):</strong> ' + esc(q ? q.text.split("\n")[0] : "") +
+    var head = '<strong>Q' + a.q + " (" + a.type + ", " + a.maxMarks + ' marks):</strong> ' + esc(q ? String(q.text || "").split("\n")[0] : "") +
       ' &nbsp;<span class="pill ' + (a.status === "Correct" || a.status === "Code checked by test cases" ? "good" : a.status.indexOf("Skipped") === 0 || a.status === "Wrong" ? "bad" : "warn") + '">' + esc(a.status) + "</span>";
     var given = '<div class="given' + (a.type === "code" ? " code" : "") + '">' + esc(a.given || "(nothing)") + "</div>";
     var extra = "";
@@ -4566,13 +4780,7 @@ function renderAttemptDetail(id){
       var frow = document.createElement("div"); frow.className = "markrow";
       var fl = document.createElement("span"); fl.innerHTML = "Student file: <strong>" + esc(a.fileName || "file") + "</strong> (" + fmtBytes(a.fileSize || 0) + ")";
       var vb = document.createElement("button"); vb.type = "button"; vb.className = "btn small"; vb.textContent = "View file";
-      vb.addEventListener("click", function(){
-        blobObjectUrl(a.fileBlobId).then(function(u){
-          if(!u){ vb.textContent = "File not found on this device"; return; }
-          var aEl = document.createElement("a"); aEl.href = u; aEl.target = "_blank"; aEl.rel = "noopener";
-          document.body.appendChild(aEl); aEl.click(); aEl.remove();
-        });
-      });
+      vb.addEventListener("click", function(){ viewStudentFile(a.fileBlobId, a.fileName, a.fileMime, vb); });
       var db = document.createElement("button"); db.type = "button"; db.className = "btn small"; db.textContent = "Download file";
       db.addEventListener("click", function(){
         blobObjectUrl(a.fileBlobId).then(function(u){
@@ -4638,13 +4846,7 @@ function renderAttemptDetail(id){
           var frow = document.createElement("div"); frow.className = "markrow";
           var fl = document.createElement("span"); fl.innerHTML = "Student file: <strong>" + esc(b.fileName || "file") + "</strong> (" + fmtBytes(b.fileSize || 0) + ")";
           var vb = document.createElement("button"); vb.type = "button"; vb.className = "btn small"; vb.textContent = "View file";
-          vb.addEventListener("click", function(){
-            blobObjectUrl(b.fileBlobId).then(function(u){
-              if(!u){ vb.textContent = "File not found on this device"; return; }
-              var aEl = document.createElement("a"); aEl.href = u; aEl.target = "_blank"; aEl.rel = "noopener";
-              document.body.appendChild(aEl); aEl.click(); aEl.remove();
-            });
-          });
+          vb.addEventListener("click", function(){ viewStudentFile(b.fileBlobId, b.fileName, b.fileMime, vb); });
           var db = document.createElement("button"); db.type = "button"; db.className = "btn small"; db.textContent = "Download file";
           db.addEventListener("click", function(){
             blobObjectUrl(b.fileBlobId).then(function(u){
@@ -6030,7 +6232,13 @@ function hostMergeAttempts(){
             '<div class="meta"><span class="pill good">Host</span> &nbsp; <span class="pill">' + esc(status) + "</span>" +
             (flagN ? ' &nbsp; <span class="pill warn">' + flagN + " camera flag(s)</span>" : "") + "</div>";
           var btn = document.createElement("button"); btn.className = "btn primary"; btn.type = "button"; btn.textContent = "View attempt";
-          btn.addEventListener("click", function(){ openHostAttempt(s); });
+          btn.addEventListener("click", function(){
+            if(btn.disabled) return;
+            btn.disabled = true; btn.textContent = "Opening...";
+            openHostAttempt(s).then(function(){
+              btn.disabled = false; btn.textContent = "View attempt";
+            });
+          });
           card.appendChild(left); card.appendChild(btn);
           box.appendChild(card);
         });
@@ -6085,20 +6293,34 @@ function hostAutoMark(att){
 }
 function openHostAttempt(summary){
   var sid = summary.id || summary.attemptId;
+  var msg = document.getElementById("attemptOpenMsg");
+  function say(t){
+    if(msg){ msg.textContent = t || ""; msg.style.display = t ? "block" : "none"; }
+  }
+  say("Opening " + (summary.name || summary.studentName || "the attempt") + "... fetching the full attempt from the teacher computer.");
   return hostFetch("/api/teacher/attempts/" + encodeURIComponent(sid), { method:"GET", headers: hostPinHeaders({ "Accept":"application/json" }) }, 20000)
     .then(function(r){ if(!r.ok) throw new Error("attempt " + r.status); return r.json(); })
     .then(function(rec){ return normalizeHostAttempt(rec, summary); })
     .then(function(att){
       hostRecords[att.id] = att;
-      return hostAutoMark(att).then(function(){
+      /* Open the review FIRST, with the record as fetched. Auto-marking
+         re-runs student code and can take a long time (the code runners
+         load from the internet); it must never hold the review shut.
+         It finishes in the background and the review refreshes. */
+      openAttemptReview(att.id);
+      say("");
+      hostAutoMark(att).then(function(){
         hostRecords[att.id] = att;
-        openAttemptId = att.id;
-        renderAttemptDetail(att.id);
-        showView("attempt");
-        return att;
-      });
+        if(openAttemptId === att.id && currentViewName() === "attempt"){
+          try{ renderAttemptDetail(att.id); }catch(e){}
+        }
+      }).catch(function(){});
+      return att;
     })
-    .catch(function(){ return null; });
+    .catch(function(err){
+      say("That attempt could not be opened (" + String(err && err.message || err) + "). Check the teacher computer is running, then try again.");
+      return null;
+    });
 }
 function normalizeHostAttempt(rec, summary){
   summary = summary || {};
@@ -6502,6 +6724,7 @@ submitExam = async function(status, reason){
     line.style.display = "block";
   }
   try{
+    if(typeof submitStage === "function") submitStage("Sending evidence to the teacher computer...");
     var payload = await hostCollectSubmitPayload(status);
     var r = await hostFetch("/api/attempts/" + encodeURIComponent(session.attemptId) + "/submit", {
       method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(payload)
@@ -6512,6 +6735,7 @@ submitExam = async function(status, reason){
     persistAttempt(currentAttempt);
     try{ sessionStorage.removeItem(HOST_SESSION_KEY); }catch(e){}
     hostSession = null; pendingHostJoin = false;
+    if(typeof submitStage === "function") submitStage("Done.");
     showLine("Your answers reached the teacher computer.", true);
   }catch(e){
     currentAttempt.hostPending = true;
@@ -6523,6 +6747,7 @@ submitExam = async function(status, reason){
     }catch(e2){ /* local copy is still saved on this device */ }
     try{ sessionStorage.removeItem(HOST_SESSION_KEY); }catch(e3){}
     hostSession = null; pendingHostJoin = false;
+    if(typeof submitStage === "function") submitStage("Saved on this device. Sending to the teacher computer did not go through; it will be tried again.");
     showLine("Saved on this device only, the teacher computer could not be reached. Keep this tab's browser as it is: the portal will try to send it again next time this page opens.", false);
   }
 };

@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
 <title>Secure Exam — Student</title>
-<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.2.67/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
@@ -82,13 +82,13 @@ video.preview{width:100%;background:#111;border-radius:10px;aspect-ratio:16/9;ob
 
 <div id="paperCard" class="card hidden"><div class="row"><h3 style="margin:0" class="grow">Exam paper</h3><button id="zoomOut">−</button><span id="zoomLabel">100%</span><button id="zoomIn">+</button><button id="zoomFit">Fit width</button></div><div style="height:12px"></div><div id="paperViewer" class="paperBox"></div><p class="small">View only in this page.</p></div>
 
-<div class="card"><h3 style="margin-top:0">Materials</h3><div id="materialsList"><p class="small">No materials for this exam.</p></div><p class="small">Files are already inside the code sandbox under their real names. Example: <code>pd.read_csv("data.csv")</code> in Python, <code>ifstream f("data.csv");</code> in C++.</p><div class="row"><button id="addFileBtn">Add file to sandbox</button><input type="file" id="filePicker" class="hidden" multiple></div><div id="myFiles" class="small"></div></div>
+<div class="card"><h3 style="margin-top:0">Materials</h3><div id="materialsList"><p class="small">No materials for this exam.</p></div><div id="materialViewer" class="hidden" style="margin-top:12px"><div class="row"><strong id="mvName" class="grow"></strong><button id="mvClose">Close</button></div><div style="height:8px"></div><div id="mvBody" class="paperBox"></div><p class="small" id="mvNote"></p></div><p class="small">Files open here on this screen — nothing opens a new tab. Files are already inside the code sandbox under their real names. Example: <code>pd.read_csv("data.csv")</code> in Python, <code>ifstream f("data.csv");</code> in C++.</p><div class="row"><button id="addFileBtn">Add file to sandbox</button><input type="file" id="filePicker" class="hidden" multiple></div><div id="myFiles" class="small"></div></div>
 
 <div class="card"><h3 style="margin-top:0">Questions — whole paper</h3><div id="questions"></div></div>
 
 <div class="card"><h3 style="margin-top:0">Your workspace — free playground</h3><p class="small">Add your own blocks, label each one with the question it answers, and move them in any order. This is your answer sheet for long and coding work.</p><div class="row"><button data-add="text">+ Text box</button><button data-add="python">+ Python code</button><button data-add="cpp">+ C++ code</button><button data-add="file">+ File answer</button></div><div id="blocks"></div></div>
 
-<div class="card"><div class="row"><button id="finishBtn" class="primary grow">Finish and submit</button></div><p class="small">If the host is not reachable, your work stays saved on this device and will send itself when the host returns. You will also be able to download your submission file.</p></div>
+<div class="card"><div class="row"><button id="finishBtn" class="primary grow">Finish and submit</button></div><p id="submitProgress" class="small" aria-live="polite" style="margin:10px 0 0"></p><div id="examDownloadWrap" class="hidden" style="margin-top:10px"><button id="downloadBtn2">Download submission file</button></div><p class="small">If the host is not reachable, your work stays saved on this device and will send itself when the host returns. You will also be able to download your submission file.</p></div>
 </section>
 
 <!-- DONE / OFFLINE DONE -->
@@ -96,7 +96,7 @@ video.preview{width:100%;background:#111;border-radius:10px;aspect-ratio:16/9;ob
 </div>
 
 <!-- LOCK -->
-<div id="lockView" class="lock hidden"><div class="card" style="max-width:560px;width:100%"><h2 style="margin-top:0">Exam paused</h2><p id="lockReason">You left the exam view. Your work is saved.</p><button id="resumeBtn" class="primary" style="width:100%">Return to fullscreen and continue</button><hr style="border:none;border-top:1px solid var(--line);margin:18px 0"><p class="small">To end now, type exactly <strong>I quit</strong> below. This submits your work as it is and you cannot rejoin.</p><input id="quitInput" placeholder='Type I quit'><br><br><button id="quitBtn">End exam and submit as-is</button></div></div>
+<div id="lockView" class="lock hidden"><div class="card" style="max-width:560px;width:100%"><h2 style="margin-top:0">Exam paused</h2><p id="lockReason">You left the exam view. Your work is saved.</p><button id="resumeBtn" class="primary" style="width:100%">Return to fullscreen and continue</button><hr style="border:none;border-top:1px solid var(--line);margin:18px 0"><p class="small">To end now, type exactly <strong>I quit</strong> below. This submits your work as it is and you cannot rejoin.</p><input id="quitInput" placeholder='Type I quit'><br><br><button id="quitBtn">End exam and submit as-is</button><p id="quitProgress" class="small" aria-live="polite" style="margin:10px 0 0"></p></div></div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -217,7 +217,7 @@ $('startBtn').onclick=()=>{ startAt=window.__resumeStartAt||Date.now(); if(asses
 function renderExam(){
   $('examTitle').textContent=assessment.title||'Exam'; $('examMeta').textContent=`Code ${assessment.code} • ${assessment.totalMarks||''} marks • ${assessment.timingMode==='deadline'?'Ends at '+new Date(assessment.deadline).toLocaleString():(assessment.minutes+' minutes')}`;
   // materials
-  if(assessment.materials&&assessment.materials.length){ $('materialsList').innerHTML=assessment.materials.map(m=>`<div class="kv"><span>${escapeHtml(m.name)}</span><a href="${m.url||('/api/student/file?code='+assessment.code+'&name='+encodeURIComponent(m.name))}" target="_blank" rel="noopener">Open</a></div>`).join(''); assessment.materials.forEach(async m=>{ try{ const r=await fetch(m.url||('/api/student/file?code='+assessment.code+'&name='+encodeURIComponent(m.name))); sandboxFiles[m.name]=await r.text(); }catch(e){} }); }
+  if(assessment.materials&&assessment.materials.length){ $('materialsList').innerHTML=assessment.materials.map((m,i)=>`<div class="kv"><span>${escapeHtml(m.name)}</span><button onclick="viewMaterial(${i})">View</button></div>`).join(''); assessment.materials.forEach(async m=>{ try{ const r=await fetch(m.url||('/api/student/file?code='+assessment.code+'&name='+encodeURIComponent(m.name))); sandboxFiles[m.name]=await r.text(); }catch(e){} }); }
   // paper
   if(assessment.paperFile){ $('paperCard').classList.remove('hidden'); renderPaper(assessment.paperFile); }
   // questions
@@ -234,26 +234,38 @@ function renderExam(){
 }
 window.setAns=(i,v)=>{ answers[i]=v; saveLocal(); };
 function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtBytes(n){ n=Number(n)||0; if(n<1024) return n+' bytes'; if(n<1048576) return (n/1024).toFixed(1)+' KB'; return (n/1048576).toFixed(1)+' MB'; }
 
-// PAPER VIEWER
-async function renderPaper(pf){ const url=pf.url||('/api/student/file?code='+assessment.code+'&name='+encodeURIComponent(pf.name)); const name=(pf.name||'').toLowerCase(); const box=$('paperViewer'); box.innerHTML='<p class="small" style="padding:12px">Loading paper…</p>';
-  try{ if(name.endsWith('.pdf')){ const pdf=await pdfjsLib.getDocument(url).promise; box.innerHTML=''; for(let p=1;p<=pdf.numPages;p++){ const page=await pdf.getPage(p); const vp=page.getViewport({scale:1.4*zoom}); const can=document.createElement('canvas'); can.width=vp.width; can.height=vp.height; await page.render({canvasContext:can.getContext('2d'),viewport:vp}).promise; box.appendChild(can); } }
-  else if(name.endsWith('.docx')){ const buf=await (await fetch(url)).arrayBuffer(); const res=await mammoth.convertToHtml({arrayBuffer:buf}); const clean=window.DOMPurify?DOMPurify.sanitize(res.value):res.value.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/ on\w+="[^"]*"/gi,''); box.innerHTML='<div style="padding:16px">'+clean+'</div>'; }
-  else if(/\.(png|jpe?g|gif|webp)$/.test(name)){ box.innerHTML=`<img src="${url}" alt="Exam paper">`; }
+// PAPER + MATERIAL VIEWER — everything renders inside this page. Nothing
+// here is a link and nothing opens a new tab: leaving the exam screen counts
+// as leaving the exam, so files are fetched and shown in place.
+function stripLinks(box){ if(!box) return; box.querySelectorAll('a').forEach(a=>{ const s=document.createElement('span'); s.innerHTML=a.innerHTML; a.replaceWith(s); }); }
+async function renderFileInto(box,url,name,failText){ const lower=(name||'').toLowerCase(); box.innerHTML='<p class="small" style="padding:12px">Loading…</p>';
+  try{ if(lower.endsWith('.pdf')){ if(window.pdfjsLib&&pdfjsLib.GlobalWorkerOptions&&!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; const pdf=await pdfjsLib.getDocument(url).promise; box.innerHTML=''; for(let p=1;p<=pdf.numPages;p++){ const page=await pdf.getPage(p); const vp=page.getViewport({scale:1.4*zoom}); const can=document.createElement('canvas'); can.width=vp.width; can.height=vp.height; await page.render({canvasContext:can.getContext('2d'),viewport:vp}).promise; box.appendChild(can); } }
+  else if(lower.endsWith('.docx')){ const buf=await (await fetch(url)).arrayBuffer(); const res=await mammoth.convertToHtml({arrayBuffer:buf}); const clean=window.DOMPurify?DOMPurify.sanitize(res.value):res.value.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/ on\w+="[^"]*"/gi,''); box.innerHTML='<div style="padding:16px">'+clean+'</div>'; stripLinks(box); }
+  else if(/\.(png|jpe?g|gif|webp)$/.test(lower)){ const r=await fetch(url); if(!r.ok) throw 0; const b=await r.blob(); const img=document.createElement('img'); img.src=URL.createObjectURL(b); img.alt=name||'File'; box.innerHTML=''; box.appendChild(img); }
   else { const t=await (await fetch(url)).text(); box.innerHTML='<pre style="padding:16px;white-space:pre-wrap">'+escapeHtml(t)+'</pre>'; }
-  }catch(e){ box.innerHTML='<p style="padding:12px">Paper could not be shown here. Your answers below still work. Tell your teacher at the end.</p>'; } }
+  }catch(e){ box.innerHTML='<p style="padding:12px">'+escapeHtml(failText||'This file could not be shown here.')+'</p>'; } }
+async function renderPaper(pf){ const url=pf.url||('/api/student/file?code='+assessment.code+'&name='+encodeURIComponent(pf.name)); await renderFileInto($('paperViewer'),url,pf.name,'Paper could not be shown here. Your answers below still work. Tell your teacher at the end.'); }
+window.viewMaterial=async(i)=>{ const m=(assessment.materials||[])[i]; if(!m) return; const name=m.name||'file'; const url=m.url||('/api/student/file?code='+assessment.code+'&name='+encodeURIComponent(name)); const lower=name.toLowerCase();
+  $('materialViewer').classList.remove('hidden'); $('mvName').textContent=name; $('mvNote').textContent=''; const box=$('mvBody'); box.innerHTML='<p class="small" style="padding:12px">Loading…</p>';
+  if(/\.(pdf|docx|txt|md|csv|tsv|json|py|cpp|c|h|java|js|xml|log|png|jpe?g|gif|webp)$/.test(lower)){ await renderFileInto(box,url,name,'This file could not be shown here. It is still loaded in your code cells as "'+name+'".'); }
+  else { try{ const r=await fetch(url); if(!r.ok) throw 0; const b=await r.blob(); box.innerHTML=''; $('mvNote').textContent=name+' ('+fmtBytes(b.size)+') cannot be shown on this screen. It is loaded in your code cells as "'+name+'", ready to use by that name.'; }catch(e){ box.innerHTML=''; $('mvNote').textContent='This file could not be loaded here. It is still loaded in your code cells as "'+name+'".'; } }
+  $('materialViewer').scrollIntoView({block:'nearest'}); };
 $('zoomIn').onclick=()=>{ zoom=Math.min(2,zoom+0.2); $('zoomLabel').textContent=Math.round(zoom*100)+'%'; if(assessment.paperFile) renderPaper(assessment.paperFile); };
 $('zoomOut').onclick=()=>{ zoom=Math.max(0.5,zoom-0.2); $('zoomLabel').textContent=Math.round(zoom*100)+'%'; if(assessment.paperFile) renderPaper(assessment.paperFile); };
 $('zoomFit').onclick=()=>{ zoom=1; $('zoomLabel').textContent='100%'; if(assessment.paperFile) renderPaper(assessment.paperFile); };
+$('mvClose').onclick=()=>{ $('materialViewer').classList.add('hidden'); $('mvBody').innerHTML=''; $('mvNote').textContent=''; };
 
 // PLAYGROUND
 document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ blocks.push({id:Date.now()+Math.random(),type:b.dataset.add,label:'',content:'',lang:b.dataset.add}); renderBlocks(); saveLocal(); });
-function renderBlocks(){ const w=$('blocks'); w.innerHTML=''; blocks.forEach((b,i)=>{ const d=document.createElement('div'); d.className='block'; const isCode=b.type==='python'||b.type==='cpp'; d.innerHTML=`<div class="row"><select onchange="updBlock(${i},'label',this.value)" style="flex:1"><option value="">For question…</option>${(assessment.questions||[]).map((q,qi)=>`<option ${b.label==('Q'+(qi+1))?'selected':''}>Q${qi+1}</option>`).join('')}</select><span class="badge">${b.type}</span><button onclick="moveBlock(${i},-1)">↑</button><button onclick="moveBlock(${i},1)">↓</button><button onclick="delBlock(${i})">Delete</button></div>
-${b.type==='file'?'<input type="file" onchange="blockFile(event,'+i+')"> <p class="small" id="bf-'+i+'">'+escapeHtml(b.content||'No file chosen yet')+'</p>':'<textarea oninput="updBlock('+i+',\'content\',this.value)" placeholder="'+(isCode?'Write code here':'Write your answer here')+'" style="min-height:'+(isCode?'160px':'110px')+'">'+escapeHtml(b.content)+'</textarea>'}
+function renderBlocks(){ const w=$('blocks'); w.innerHTML=''; const qs=assessment?(assessment.questions||[]):[]; const hint=qs.length?`<p class="small" style="margin:6px 0 0">Questions on this paper: ${qs.map((q,qi)=>'Q'+(qi+1)+' — '+escapeHtml(String(q.title||q.text||'').slice(0,60))).join(' · ')}</p>`:''; blocks.forEach((b,i)=>{ const d=document.createElement('div'); d.className='block'; const isCode=b.type==='python'||b.type==='cpp'; d.innerHTML=`<div class="row"><input type="text" placeholder="For question: type the question, e.g. Q3 part b" value="${escapeHtml(b.label||'')}" oninput="updBlock(${i},'label',this.value)" style="flex:1"><span class="badge">${b.type}</span><button onclick="moveBlock(${i},-1)">↑</button><button onclick="moveBlock(${i},1)">↓</button><button onclick="delBlock(${i})">Delete</button></div>${hint}
+${b.type==='file'?(b.content?'<div class="row" style="margin-top:8px"><span>'+escapeHtml(b.content)+'</span><span class="small">'+fmtBytes(b.fileSize||0)+'</span><button onclick="removeBlockFile('+i+')">Remove</button></div>':'<input type="file" onchange="blockFile(event,'+i+')"> <p class="small">No file chosen yet</p>'):'<textarea oninput="updBlock('+i+',\'content\',this.value)" placeholder="'+(isCode?'Write code here':'Write your answer here')+'" style="min-height:'+(isCode?'160px':'110px')+'">'+escapeHtml(b.content)+'</textarea>'}
 ${isCode?'<div class="row" style="margin-top:8px"><button onclick="runBlock('+i+')">Run</button><input id="bstdin-'+i+'" placeholder="Input (stdin)" style="flex:1"></div><pre id="bout-'+i+'" style="background:#111;color:#e5e7eb;padding:10px;border-radius:8px;overflow:auto"></pre>':''}`;
  w.appendChild(d); }); }
 window.updBlock=(i,k,v)=>{ blocks[i][k]=v; saveLocal(); }; window.delBlock=i=>{ blocks.splice(i,1); renderBlocks(); saveLocal(); }; window.moveBlock=(i,d)=>{ const j=i+d; if(j<0||j>=blocks.length) return; [blocks[i],blocks[j]]=[blocks[j],blocks[i]]; renderBlocks(); saveLocal(); };
-window.blockFile=(ev,i)=>{ const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ blocks[i].content=f.name; blocks[i].dataUrl=r.result; sandboxFiles[f.name]=r.result; renderBlocks(); saveLocal(); }; r.readAsDataURL(f); };
+window.blockFile=(ev,i)=>{ const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ blocks[i].content=f.name; blocks[i].fileSize=f.size; blocks[i].dataUrl=r.result; sandboxFiles[f.name]=r.result; renderBlocks(); saveLocal(); }; r.readAsDataURL(f); };
+window.removeBlockFile=i=>{ const nm=blocks[i].content; blocks[i].content=''; blocks[i].dataUrl=''; blocks[i].fileSize=0; if(nm&&sandboxFiles[nm]) delete sandboxFiles[nm]; renderBlocks(); saveLocal(); };
 $('addFileBtn').onclick=()=>$('filePicker').click(); $('filePicker').onchange=e=>{ [...e.target.files].forEach(f=>{ const r=new FileReader(); r.onload=()=>{ sandboxFiles[f.name]=r.result; $('myFiles').textContent='In sandbox: '+Object.keys(sandboxFiles).join(', '); saveLocal(); }; r.readAsDataURL(f); }); };
 
 // COMPILERS — real engines (Pyodide worker + wasm-clang) are in the engine scripts below.
@@ -265,14 +277,41 @@ function showRunResult(out, r, tests){
   out.textContent=txt||'(no output)';
   if(r&&r.images&&r.images.length){ const d=document.createElement('div'); r.images.forEach(src=>{ const im=document.createElement('img'); im.src=src.indexOf('data:')===0?src:('data:image/png;base64,'+src); im.alt='Figure output'; im.style.maxWidth='100%'; d.appendChild(im); }); out.after(d); }
 }
+// BLOCK LABEL MATCHING — the student names the question himself in a text
+// box. A code block is tied to a built coding question when the typed label
+// matches it, checked in this order (all case-insensitive): 1) a "Q<n>"
+// token (Q3, q 3 — but Q1 does not match the label "Q12"), 2) a
+// "question <n>" token, 3) the question's title/text appearing in the label
+// (or the label inside the title), 4) a bare number token. A match on a
+// coding question with test cases runs those test cases; no match means
+// the block is a plain notebook block.
+function matchQuestion(label){ const qs=(assessment&&assessment.questions)||[]; const t=String(label||'').trim().toLowerCase(); if(!t||!qs.length) return -1;
+  for(let i=0;i<qs.length;i++){ if(new RegExp('(^|[^a-z0-9])q\\s*'+(i+1)+'(?![0-9])').test(t)) return i; }
+  for(let i=0;i<qs.length;i++){ if(new RegExp('(^|[^a-z0-9])question\\s*'+(i+1)+'(?![0-9])').test(t)) return i; }
+  for(let i=0;i<qs.length;i++){ const title=String(qs[i].title||qs[i].text||'').trim().toLowerCase(); if(title.length>=3&&(t.indexOf(title)>=0||(t.length>=4&&title.indexOf(t)>=0))) return i; }
+  for(let i=0;i<qs.length;i++){ if(new RegExp('(^|[^0-9])'+(i+1)+'(?![0-9])').test(t)) return i; }
+  return -1; }
 window.runCode=async(idx,lang)=>{ const out=$('out-'+idx); const code=$('code-'+idx).value; answers[idx]=code; saveLocal(); const stdin=($('stdin-'+idx).value||''); const q=(assessment.questions||[])[idx]||{}; const tests=(q.testCases&&q.testCases.length)?q.testCases.map(tc=>({input:tc.input||tc.stdin||'',expected:tc.expected||tc.output||''})):null; out.textContent='Running… (first load downloads the compiler, this can take a while on slow internet)';
   try{ let r; if((lang||'').includes('c++')||lang==='cpp'){ r=await runCpp({code,stdin,files:sandboxPayload(),tests:tests||undefined},null); } else { r=await runPythonWorker(tests?{mode:'tests',code,tests,files:sandboxPayload()}:{code,stdin,files:sandboxPayload()},null,120000); } showRunResult(out,r,tests); }
   catch(e){ out.textContent='Compiler could not load on this network. Your code is saved.'; } };
 window.runBlock=async(i)=>{ const b=blocks[i]; const out=$('bout-'+i); if(!out) return; const stdin=($('bstdin-'+i)?$('bstdin-'+i).value:'')||''; out.textContent='Running…';
-  if(b.type==='cpp'){ try{ const joined=nbJoinCpp(blocks.filter(x=>x.type==='cpp').map(x=>x.content)); const r=await runCpp({code:joined,stdin,files:sandboxPayload(),notebook:true},null); showRunResult(out,r,null); }catch(e){ out.textContent='Compiler could not load on this network. Your code is saved.'; } return; }
+  // If the typed label matches a built coding question that has test cases,
+  // this block runs those test cases (the same one-shot engines as the
+  // question's own Run button). No match: the block stays a plain block.
+  const qi=matchQuestion(b.label); const mq=qi>=0?(assessment.questions||[])[qi]:null;
+  const tests=(mq&&mq.type==='coding'&&mq.testCases&&mq.testCases.length)?mq.testCases.map(tc=>({input:tc.input||tc.stdin||'',expected:tc.expected||tc.output||''})):null;
+  if(b.type==='cpp'){ try{ if(tests){ const r=await runCpp({code:b.content,stdin,files:sandboxPayload(),tests},null); showRunResult(out,r,tests); } else { const joined=nbJoinCpp(blocks.filter(x=>x.type==='cpp').map(x=>x.content)); const r=await runCpp({code:joined,stdin,files:sandboxPayload(),notebook:true},null); showRunResult(out,r,null); } }catch(e){ out.textContent='Compiler could not load on this network. Your code is saved.'; } return; }
   // Python playground: persistent notebook worker (variables survive across blocks), %pip install lines supported
-  try{ const parts=nbSplitPip(b.content); if(parts.pkgs&&parts.pkgs.length){ out.textContent='Installing packages: '+parts.pkgs.join(', ')+'…'; await nbPyRequest({kind:'install',names:parts.pkgs},240000); }
-    if(parts.rest&&parts.rest.trim()){ const r=await nbPyRequest({code:parts.rest,stdin,files:sandboxPayload()},240000); showRunResult(out,r,null); } else if(!parts.pkgs||!parts.pkgs.length){ out.textContent='(nothing to run)'; } else { out.textContent='Packages installed.'; }
+  try{ if(tests){ const r=await runPythonWorker({mode:'tests',code:b.content,tests,files:sandboxPayload()},null,120000); showRunResult(out,r,tests); return; }
+    const parts=nbSplitPip(b.content); if(parts.pkgs&&parts.pkgs.length){ out.textContent='Installing packages: '+parts.pkgs.join(', ')+'…'; const iresp=await nbPyRequest({kind:'install',names:parts.pkgs},240000); if(iresp&&iresp.error){ out.textContent=iresp.error; return; } }
+    if(parts.rest&&parts.rest.trim()){ const resp=await nbPyRequest({code:parts.rest,stdin,files:sandboxPayload()},240000);
+      // nbPyRequest resolves {result:{...}} on success and {error:"..."} on
+      // failure — the run output lives on .result. Reading .stdout off the
+      // wrapper instead was the "(no output)" bug: every print was lost
+      // between the worker and the output box.
+      if(resp&&resp.error){ showRunResult(out,{stdout:'',stderr:resp.error},null); }
+      else { const rr=(resp&&resp.result)||{}; showRunResult(out,{mode:'run',stdout:rr.stdout||'',stderr:rr.stderr||'',status:rr.status,images:rr.images||[]},null); }
+    } else if(!parts.pkgs||!parts.pkgs.length){ out.textContent='(nothing to run)'; } else { out.textContent='Packages installed.'; }
   }catch(e){ out.textContent='Compiler could not load on this network. Your code is saved.'; } };
 
 // COMPATIBILITY — standard feature detection only, no browser sniffing.
@@ -296,14 +335,14 @@ function compatCheck(){
 function payload(status){ return {token,answers,blocks,log:logs,snaps,status:status||'in-progress',code:assessment?assessment.code:'',savedAt:new Date().toISOString()}; }
 function saveLocal(){ try{ localStorage.setItem('sep_local_save',JSON.stringify({attemptId,assessment,answers,blocks,logs,startAt,endAt,extraMinutes})); if(!submitted) setSave('Saved on this device • '+new Date().toLocaleTimeString()); }catch(e){} }
 async function saveHost(){ if(!attemptId||submitted) return; try{ const r=await fetch('/api/attempts/'+attemptId+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())}); if(r.ok) setSave('Saved to host • '+new Date().toLocaleTimeString()); else throw 0; }catch(e){ setSave('Host not reachable — saving on this device, will send when it returns'); } }
-function startTimers(){ setInterval(()=>{ const left=endAt+extraMinutes*60000-Date.now(); if(left<=0){ finish('finished'); return; } const m=Math.floor(left/60000),s=Math.floor(left%60000/1000); $('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); },1000);
+function startTimers(){ setInterval(()=>{ const left=endAt+extraMinutes*60000-Date.now(); if(left<=0){ if(!submitFailed&&!submitting) finish('finished'); $('timer').textContent='00:00'; return; } const m=Math.floor(left/60000),s=Math.floor(left%60000/1000); $('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); },1000);
  setInterval(saveHost,20000); setInterval(saveLocal,5000);
  setInterval(async()=>{ if(!attemptId) return; try{ const r=await fetch(`/api/student/attempt-state?attemptId=${attemptId}&token=${encodeURIComponent(token)}`); if(!r.ok){ await hostErrorMessage(r).catch(()=>HOST_ERROR_FALLBACK); return; } const j=await r.json().catch(()=>null); if(!j) return; if(typeof j.extraMinutes==='number'&&j.extraMinutes>baseExtra){ const added=j.extraMinutes-baseExtra; baseExtra=j.extraMinutes; extraMinutes=j.extraMinutes; $('extraMsg').classList.remove('hidden'); $('extraMsg').textContent=`Your teacher added ${added} minutes.`; logEv('extra-time',String(added)); } if(j.status&&j.status!=='active'&&j.status!=='in-progress'){ /* host ended */ } }catch(e){} },30000); }
 window.addEventListener('online',()=>{ setSave('Back online — sending saved work…'); saveHost(); tryResendPending(); });
 
 // LOCK
 let blurTimer=null;
-function triggerLock(reason){ if(submitted||!startAt) return; if(!$('lockView').classList.contains('hidden')) return; logEv('leave',reason); captureSnap(reason); leaveStart=Date.now(); try{ startLeaveEpisode('leave', reason); }catch(e){} $('lockReason').textContent=reason+'. Your work is saved. Return to fullscreen to continue.'; $('lockView').classList.remove('hidden'); }
+function triggerLock(reason){ if(submitted||submitting||!startAt) return; if(!$('lockView').classList.contains('hidden')) return; logEv('leave',reason); captureSnap(reason); leaveStart=Date.now(); try{ startLeaveEpisode('leave', reason); }catch(e){} $('lockReason').textContent=reason+'. Your work is saved. Return to fullscreen to continue.'; $('lockView').classList.remove('hidden'); }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&startAt&&!submitted){ blurTimer=setTimeout(()=>triggerLock('Tab hidden or switched away'),2000); } else clearTimeout(blurTimer); });
 window.addEventListener('blur',()=>{ if(startAt&&!submitted){ blurTimer=setTimeout(()=>triggerLock('Window lost focus'),2000); } }); window.addEventListener('focus',()=>clearTimeout(blurTimer));
 document.addEventListener('copy',()=>logEv('copy','')); document.addEventListener('paste',()=>logEv('paste','')); document.addEventListener('contextmenu',e=>{ if(startAt){ logEv('right-click',''); } });
@@ -320,18 +359,49 @@ function startEvidence(){ // Real evidence: segmented recorders (camera+screen) 
 }
 
 // SUBMIT + OFFLINE FILE
-let lastPayload=null;
-async function finish(status){ if(submitted) return; submitted=true; examActive=false; try{ finishLeaveEpisode(); }catch(e){} try{ stopEvidenceLoop(); }catch(e){} const full={token,answers,blocks,log:logs,snaps,files:Object.keys(sandboxFiles),status,code:assessment.code,roll:($('stuRoll').value||''),name:($('stuName').value||'')}; // include dataUrls for small files
-  full.fileData=sandboxFiles; lastPayload={attemptId,payload:{token, status, answers, blocks, log:logs, snaps, files:[]}};
+let lastPayload=null, submitting=false, submitFailed=false;
+function setSubmitStage(txt){ const a=$('submitProgress'),b=$('quitProgress'); if(a) a.textContent=txt; if(b) b.textContent=txt; }
+function downloadSubmission(){ if(!lastPayload) return; const obj={attemptId, ...lastPayload.payload, assessmentCode:assessment?assessment.code:'', downloadedAt:new Date().toISOString()}; const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`submission_${assessment?assessment.code:'EXAM'}_${$('stuRoll').value||'roll'}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+async function finish(status){
+  // Guard flag: the first click starts the send, and every repeat click (or
+  // the timer firing again) does nothing until the send succeeds or fails.
+  // The button disables at once and the progress line walks the stages, so
+  // a slow upload never looks like a dead button.
+  if(submitted||submitting) return; submitting=true; submitFailed=false;
+  const fBtn=$('finishBtn'), qBtn=$('quitBtn');
+  if(fBtn){ fBtn.disabled=true; fBtn.textContent='Sending... please wait'; }
+  if(qBtn){ qBtn.disabled=true; qBtn.textContent='Sending... please wait'; }
+  setSubmitStage('Saving answers...');
+  examActive=false;
+  try{ await finishLeaveEpisode(); }catch(e){}
+  try{ await stopEvidenceLoop(); }catch(e){}
   // Build exact submit object (what endpoint receives, plus file data for download file)
   const submitObj={token,status,answers,blocks,log:logs,snaps,clips:(typeof attempt!=='undefined'&&attempt.clips)||[],files:Object.entries(sandboxFiles).map(([name,data])=>({name,dataUrl:typeof data==='string'?data:''}))};
-  lastPayload.payload=submitObj;
-  try{ const r=await fetch('/api/attempts/'+attemptId+'/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(submitObj)}); if(!r.ok) throw 0;
-    $('examView').classList.add('hidden'); $('lockView').classList.add('hidden'); $('doneView').classList.remove('hidden'); $('doneTitle').textContent=status==='quit'?'Exam ended':'Submitted'; $('doneText').textContent='Your work was sent to your teacher. You cannot rejoin this exam with the same roll number.'; setSave('Submitted to host'); localStorage.removeItem('sep_pending_submit');
-  }catch(e){ localStorage.setItem('sep_pending_submit',JSON.stringify(lastPayload)); $('examView').classList.add('hidden'); $('lockView').classList.add('hidden'); $('doneView').classList.remove('hidden'); $('doneTitle').textContent='Saved on this device'; $('doneText').textContent='Your work is saved on this device and will send itself when the host returns. If your teacher needs it now, download your submission file and give it to your teacher.'; $('downloadWrap').classList.remove('hidden'); $('dlName').textContent=`submission_${assessment.code}_${$('stuRoll').value||'roll'}.json`; setSave('Host not reachable — saved on this device'); }
-  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  lastPayload={attemptId,payload:submitObj};
+  try{
+    setSubmitStage('Sending evidence...');
+    const r=await fetch('/api/attempts/'+attemptId+'/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(submitObj)});
+    if(!r.ok) throw new Error(await hostErrorMessage(r));
+    submitted=true; setSubmitStage('Done');
+    localStorage.removeItem('sep_pending_submit');
+    $('examView').classList.add('hidden'); $('lockView').classList.add('hidden'); $('doneView').classList.remove('hidden'); $('doneTitle').textContent=status==='quit'?'Exam ended':'Submitted'; $('doneText').textContent='Your work was sent to your teacher. You cannot rejoin this exam with the same roll number.'; setSave('Submitted to host');
+    if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  }catch(e){
+    // Send failed: nothing is lost. The payload stays on this device for
+    // auto-resend, the buttons come back with the error shown, and the
+    // student can retry or download the submission file right here.
+    try{ localStorage.setItem('sep_pending_submit',JSON.stringify(lastPayload)); }catch(_){}
+    submitting=false; submitFailed=true; examActive=true;
+    try{ startEvidenceLoop(); }catch(_){}
+    if(fBtn){ fBtn.disabled=false; fBtn.textContent='Finish and submit'; }
+    if(qBtn){ qBtn.disabled=false; qBtn.textContent='End exam and submit as-is'; }
+    setSubmitStage('Could not send to the host: '+sanitizeHostMessage(e)+' Your work is saved on this device and will send itself when the host returns. You can press the button to try again, or download your submission file and give it to your teacher.');
+    const dw=$('examDownloadWrap'); if(dw) dw.classList.remove('hidden');
+    setSave('Host not reachable — saved on this device');
+  }
 }
-$('downloadBtn').onclick=()=>{ const obj={attemptId, ...lastPayload.payload, assessmentCode:assessment?assessment.code:'', downloadedAt:new Date().toISOString()}; const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`submission_${assessment?assessment.code:'EXAM'}_${$('stuRoll').value||'roll'}.json`; a.click(); URL.revokeObjectURL(a.href); };
+$('downloadBtn').onclick=downloadSubmission;
+if($('downloadBtn2')) $('downloadBtn2').onclick=downloadSubmission;
 
 // Restore local save notice
 try{ const s=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(s&&s.answers){ /* keep for resilience; join still required by host */ } }catch(e){}
