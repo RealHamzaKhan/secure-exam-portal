@@ -392,7 +392,7 @@ async function handleApi(req, res, url, studentOnly) {
       p === '/api/health' ||
       p.startsWith('/api/student/') ||
       p === '/api/attempts' ||
-      /^\/api\/attempts\/[a-f0-9]+\/(save|submit)$/.test(p);
+      /^\/api\/attempts\/[a-f0-9]+\/(save|submit|start)$/.test(p);
     if (!isStudentRoute) return sendError(res, 404, 'not found');
   }
 
@@ -531,6 +531,18 @@ async function handleApi(req, res, url, studentOnly) {
 
     for (const rec of attempts.values()) {
       if (rec.code === code && rec.roll === roll) {
+        if (rec.status === 'joined') {
+          // Joined but the exam never started (still at the camera /
+          // screen-share checks). A refresh or a new tab here must NOT
+          // lock the student out: hand back the same attempt. The lock
+          // only applies once the exam has actually started.
+          return sendJson(res, 200, {
+            attemptId: rec.attemptId,
+            token: rec.token,
+            status: 'joined',
+            rejoined: true,
+          });
+        }
         if (rec.status === 'active') {
           if (rec.resumeAllowed) {
             // Teacher approved a resume (dead laptop, crash, new device):
@@ -562,9 +574,9 @@ async function handleApi(req, res, url, studentOnly) {
       code,
       name,
       roll,
-      status: 'active',
+      status: 'joined',
       extraMinutes: 0,
-      startedAt: new Date().toISOString(),
+      startedAt: null,
       submittedAt: null,
       answers: null,
       blocks: null,
@@ -573,7 +585,38 @@ async function handleApi(req, res, url, studentOnly) {
       files: [],
     };
     saveAttempt(rec);
-    return sendJson(res, 200, { attemptId: rec.attemptId, token: rec.token });
+    return sendJson(res, 200, { attemptId: rec.attemptId, token: rec.token, status: 'joined' });
+  }
+
+  // Attempts: start the exam (the lock applies from this moment, not join)
+  const startMatch = p.match(/^\/api\/attempts\/([a-f0-9]+)\/start$/);
+  if (startMatch && method === 'POST') {
+    const rec = attempts.get(startMatch[1]);
+    if (!rec) return sendError(res, 404, 'not found');
+    const body = await readJsonBody(req);
+    if (!body.token || body.token !== rec.token) {
+      return sendError(res, 403, 'This attempt token is wrong.');
+    }
+    if (rec.status === 'finished' || rec.status === 'quit') {
+      return sendError(res, 403, 'already submitted');
+    }
+    if (rec.status === 'joined') {
+      const a = loadAssessment(rec.code);
+      if (a && a.timingMode === 'deadline' && a.deadline) {
+        const dl = new Date(a.deadline).getTime() + (rec.extraMinutes || 0) * 60000;
+        if (Date.now() > dl) return sendError(res, 403, "This exam's deadline has passed.");
+      }
+      rec.status = 'active';
+      rec.startedAt = new Date().toISOString();
+      saveAttempt(rec);
+    }
+    // Already active: idempotent, returns the original start time.
+    return sendJson(res, 200, {
+      ok: true,
+      status: rec.status,
+      startedAt: rec.startedAt,
+      extraMinutes: rec.extraMinutes || 0,
+    });
   }
 
   // Attempts: save / submit
@@ -587,7 +630,7 @@ async function handleApi(req, res, url, studentOnly) {
     if (!body.token || body.token !== rec.token) {
       return sendError(res, 403, 'This attempt token is wrong.');
     }
-    if (rec.status !== 'active') {
+    if (rec.status === 'finished' || rec.status === 'quit') {
       return sendError(res, 403, 'already submitted');
     }
 
@@ -697,7 +740,7 @@ async function handleApi(req, res, url, studentOnly) {
     if ((url.searchParams.get('token') || '') !== rec.token) {
       return sendError(res, 403, 'This attempt token is wrong.');
     }
-    return sendJson(res, 200, { status: rec.status, extraMinutes: rec.extraMinutes || 0 });
+    return sendJson(res, 200, { status: rec.status, startedAt: rec.startedAt, extraMinutes: rec.extraMinutes || 0 });
   }
 
   // Teacher: download all submissions for one assessment as a zip

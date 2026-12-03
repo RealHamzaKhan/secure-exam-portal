@@ -103,6 +103,11 @@ const $=id=>document.getElementById(id);
 const qs=new URLSearchParams(location.search);
 let assessment=null, attemptId=null, token=null, answers={}, blocks=[], logs=[], snaps=[], extraMinutes=0, baseExtra=0;
 let camStream=null, screenStream=null, camOk=false, screenOk=false, startAt=null, endAt=null, submitted=false, zoom=1;
+// Lifecycle: joining only creates a "joined" attempt. The exam (and its
+// lock, clock and leave rules) begins only when POST /start succeeds.
+// examStarted stays false through join and the system check, so a refresh
+// or a camera/screen-share reload before Start can never lock a student out.
+let attemptStatus=null, examStarted=false, startingExam=false;
 let sandboxFiles={}; // name -> text/dataUrl
 let pyodideReady=null, leaveStart=null, media={camRec:null,scrRec:null,camSegs:[],scrSegs:[]};
 function logEv(type,detail){ logs.push({t:new Date().toISOString(),type,detail:detail||''}); saveLocal(); }
@@ -170,7 +175,11 @@ async function tryResendPending(){
 }
 tryResendPending();
 
-// JOIN
+// JOIN — joining never locks. A fresh join and a re-join of a not-yet-started
+// ("joined") attempt both land on the system check. The host only answers
+// "already active" for an attempt that has actually STARTED (and then only
+// without this device's token / a teacher Allow resume), and "already
+// submitted" for a finished one; those messages are shown as they are.
 $('joinBtn').onclick=async()=>{
   const name=$('stuName').value.trim(), roll=$('stuRoll').value.trim(), code=($('stuCode').value.trim()||codeFromUrl()).toUpperCase();
   $('joinError').classList.add('hidden');
@@ -178,24 +187,67 @@ $('joinBtn').onclick=async()=>{
   try{
     const ar=await fetch('/api/student/assessment?code='+encodeURIComponent(code)); if(!ar.ok){ throw new Error(await hostErrorMessage(ar)); } assessment=await ar.json().catch(()=>{ throw new Error(HOST_ERROR_FALLBACK); });
     const r=await fetch('/api/attempts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name,roll})});
-    if(!r.ok){ const hostMsg=await hostErrorMessage(r); if(/already active/i.test(hostMsg)&&!localStorage.getItem('sep_session')){ $('joinError').textContent='Your exam is still open on your other device. Ask your teacher to press Allow resume, then try again. Host said: '+sanitizeHostMessage(hostMsg); } else { $('joinError').textContent=sanitizeHostMessage(hostMsg); } $('joinError').classList.remove('hidden'); return; }
+    if(!r.ok){ const hostMsg=await hostErrorMessage(r); if(/already active/i.test(hostMsg)){ $('joinError').textContent='This exam has already started with this roll number. If this is you and you cannot continue on your other device, ask your teacher to press Allow resume, then try again.'; } else { $('joinError').textContent=sanitizeHostMessage(hostMsg); } $('joinError').classList.remove('hidden'); return; }
     const j=await r.json().catch(()=>({}));
     attemptId=j.attemptId; token=j.token;
-    if(assessment.timingMode==='deadline'&&assessment.deadline&&Date.now()>new Date(assessment.deadline).getTime()){ $('joinError').textContent='The deadline for this exam has passed.'; $('joinError').classList.remove('hidden'); return; }
-    localStorage.setItem('sep_session',JSON.stringify({attemptId,token,code,name,roll}));
-    if(j.resumed){ if(j.answers) answers=j.answers; if(j.blocks) blocks=j.blocks; if(j.log) logs=j.log; if(typeof j.extraMinutes==='number'){ extraMinutes=j.extraMinutes; baseExtra=j.extraMinutes; } window.__resumeStartAt=j.startedAt?new Date(j.startedAt).getTime():null; window.__resumed=true; $('resumeMsg').textContent='Welcome back. Your saved work is restored.'; $('resumeMsg').classList.remove('hidden'); logEv('resume-approved',''); }
+    // Status from the host decides the stage, never the join itself:
+    // "joined" (fresh or rejoined) = exam not started yet; "active" /
+    // resumed = the exam already started on the host (teacher-approved
+    // resume) and its original startedAt is kept for the clock.
+    attemptStatus=j.status||(j.resumed?'active':'joined');
+    examStarted=(attemptStatus==='active');
+    startAt=null; endAt=null;
+    if(j.answers) answers=j.answers; if(j.blocks) blocks=j.blocks; if(j.log) logs=j.log;
+    if(typeof j.extraMinutes==='number'){ extraMinutes=j.extraMinutes; baseExtra=j.extraMinutes; }
+    if(examStarted&&j.startedAt){ window.__resumeStartAt=new Date(j.startedAt).getTime(); window.__resumed=true; }
+    else { window.__resumeStartAt=null; window.__resumed=false; window.__resumeEndAt=null; }
+    // No deadline check here: the deadline is enforced by POST /start, so
+    // time spent on the system check never eats exam time and a passed
+    // deadline is reported at Start, in the host's own words.
+    localStorage.setItem('sep_session',JSON.stringify({attemptId,token,code,name,roll,status:attemptStatus,startedAt:examStarted&&j.startedAt?j.startedAt:null}));
+    if(j.resumed){ $('resumeMsg').textContent='Welcome back. Your saved work is restored.'; $('resumeMsg').classList.remove('hidden'); logEv('resume-approved',''); }
+    else if(j.rejoined){ logEv('rejoin-before-start',''); }
+    saveLocal();
     $('joinView').classList.add('hidden'); $('gateView').classList.remove('hidden'); compatCheck();
   }catch(e){ showJoinError(e); }
 };
 
-// SAME-DEVICE RESUME
-(function(){ try{ const sess=JSON.parse(localStorage.getItem('sep_session')||'null'); const loc=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(sess&&sess.attemptId&&sess.token&&loc&&loc.startAt&&!loc.submitted){ $('resumeWrap').classList.remove('hidden'); if(sess.code&&!$('stuCode').value){ $('stuCode').value=sess.code; } } }catch(e){} })();
+// RESTORE AFTER A REFRESH / RELOAD
+// Before Start: there is nothing to "resume" — the attempt is only joined,
+// so the student lands straight back on the system check with his name and
+// roll kept (or can simply join again; the host returns the same attempt).
+// After Start: the saved attempt is offered through "Continue your exam"
+// and the clock keeps the host's original startedAt.
+function restoreJoinedAttempt(sess,loc){
+  attemptId=sess.attemptId; token=sess.token; assessment=loc.assessment; answers=loc.answers||{}; blocks=loc.blocks||[]; logs=loc.logs||[]; extraMinutes=loc.extraMinutes||0; baseExtra=extraMinutes;
+  attemptStatus='joined'; examStarted=false; startAt=null; endAt=null; window.__resumeStartAt=null; window.__resumeEndAt=null; window.__resumed=false;
+  if(sess.name) $('stuName').value=sess.name; if(sess.roll) $('stuRoll').value=sess.roll; if(sess.code&&!$('stuCode').value) $('stuCode').value=sess.code;
+  $('joinView').classList.add('hidden'); $('gateView').classList.remove('hidden'); compatCheck();
+}
+(function(){ try{ const sess=JSON.parse(localStorage.getItem('sep_session')||'null'); const loc=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(!sess||!sess.attemptId||!sess.token||!loc||!loc.assessment||loc.submitted) return;
+    const startedMs=loc.startAt||(loc.startedAt?new Date(loc.startedAt).getTime():null)||(sess.startedAt?new Date(sess.startedAt).getTime():null);
+    const wasStarted=!!startedMs||loc.status==='active'||sess.status==='active';
+    if(sess.code&&!$('stuCode').value){ $('stuCode').value=sess.code; }
+    if(sess.name) $('stuName').value=sess.name; if(sess.roll) $('stuRoll').value=sess.roll;
+    if(wasStarted){ $('resumeWrap').classList.remove('hidden'); }
+    else { restoreJoinedAttempt(sess,loc); }
+  }catch(e){} })();
 $('resumeExamBtn').onclick=async()=>{
   const sess=JSON.parse(localStorage.getItem('sep_session')||'null'); const loc=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(!sess||!loc) return;
+  let hostStartedAt=null, hostStatus=null;
   try{ const r=await fetch('/api/student/attempt-state?attemptId='+encodeURIComponent(sess.attemptId)+'&token='+encodeURIComponent(sess.token)); if(!r.ok){ await hostErrorMessage(r).catch(()=>HOST_ERROR_FALLBACK); } const j=r.ok?await r.json().catch(()=>null):null;
-    if(j&&(j.status==='finished'||j.status==='quit'||j.status==='submitted'||j.status==='ended')){ localStorage.removeItem('sep_session'); localStorage.removeItem('sep_local_save'); $('resumeWrap').classList.add('hidden'); $('joinError').textContent='That exam is already finished, so there is nothing to continue.'; $('joinError').classList.remove('hidden'); return; }
-  }catch(e){ /* host unreachable: local copy still lets the student re-enter the gate; host decides on save */ }
-  attemptId=sess.attemptId; token=sess.token; assessment=loc.assessment; answers=loc.answers||{}; blocks=loc.blocks||[]; logs=loc.logs||[]; extraMinutes=loc.extraMinutes||0; baseExtra=extraMinutes; window.__resumeStartAt=loc.startAt; window.__resumeEndAt=loc.endAt; window.__resumed=true;
+    if(j&&(j.status==='finished'||j.status==='quit'||j.status==='submitted'||j.status==='ended')){ localStorage.removeItem('sep_session'); localStorage.removeItem('sep_local_save'); localStorage.removeItem('sep_timing'); $('resumeWrap').classList.add('hidden'); $('joinError').textContent='That exam is already finished, so there is nothing to continue.'; $('joinError').classList.remove('hidden'); return; }
+    if(j){ hostStatus=j.status||null; if(j.startedAt) hostStartedAt=new Date(j.startedAt).getTime(); if(typeof j.extraMinutes==='number'){ /* applied below once restored */ } window.__hostState=j; }
+  }catch(e){ /* host unreachable: local copy still lets the student re-enter the gate; the clock uses the saved startedAt */ }
+  attemptId=sess.attemptId; token=sess.token; assessment=loc.assessment; answers=loc.answers||{}; blocks=loc.blocks||[]; logs=loc.logs||[]; extraMinutes=loc.extraMinutes||0;
+  if(window.__hostState&&typeof window.__hostState.extraMinutes==='number') extraMinutes=window.__hostState.extraMinutes;
+  baseExtra=extraMinutes;
+  // The clock counts from the real start: prefer the host's startedAt,
+  // then the locally saved one. Never the join time.
+  const startedMs=hostStartedAt||loc.startAt||(loc.startedAt?new Date(loc.startedAt).getTime():null)||(sess.startedAt?new Date(sess.startedAt).getTime():null);
+  if(startedMs){ attemptStatus='active'; examStarted=true; window.__resumeStartAt=startedMs; window.__resumeEndAt=loc.endAt||null; window.__resumed=true; }
+  else { attemptStatus='joined'; examStarted=false; window.__resumeStartAt=null; window.__resumeEndAt=null; window.__resumed=false; }
+  window.__hostState=null;
   if(sess.name) $('stuName').value=sess.name; if(sess.roll) $('stuRoll').value=sess.roll;
   $('resumeMsg').textContent='Welcome back. Your saved work is restored.'; $('resumeMsg').classList.remove('hidden');
   $('joinView').classList.add('hidden'); $('gateView').classList.remove('hidden'); compatCheck(); logEv('resume-same-device','');
@@ -211,7 +263,44 @@ $('screenBtn').onclick=async()=>{ /* Always start clean: stop any previous share
 $('fsBtn').onclick=async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} checkGate(); };
 document.addEventListener('fullscreenchange',()=>{ checkGate(); if(startAt&&!document.fullscreenElement&&!submitted) triggerLock('Left fullscreen'); });
 
-$('startBtn').onclick=()=>{ startAt=window.__resumeStartAt||Date.now(); if(assessment.timingMode==='deadline'&&assessment.deadline){ endAt=new Date(assessment.deadline).getTime(); } else if(window.__resumed&&window.__resumeEndAt){ endAt=window.__resumeEndAt; } else { endAt=startAt+(assessment.minutes||60)*60000; } examActive=true; try{ attempt.id=attemptId; }catch(e){} localStorage.setItem('sep_timing',JSON.stringify({startAt,endAt,code:assessment.code})); $('gateView').classList.add('hidden'); $('examView').classList.remove('hidden'); $('timer').classList.remove('hidden'); renderExam(); startTimers(); logEv('start',''); saveLocal(); saveHost(); };
+$('startBtn').onclick=async()=>{
+  // The exam starts HERE, not at join. First the host marks the attempt
+  // active; only on success does the clock start (from the host's
+  // startedAt, so gate time never eats exam time) and the exam open.
+  // On any refusal the student stays on this screen with the host's
+  // message — nothing is locked and Start can be pressed again.
+  if(startingExam) return;
+  if(!attemptId||!token){ $('gateMsg').textContent='Your join was not saved on this device. Go back to the join screen and join again, then complete these checks.'; return; }
+  startingExam=true; $('startBtn').disabled=true; $('gateMsg').textContent='Starting your exam…';
+  let j=null;
+  try{
+    const r=await fetch('/api/attempts/'+encodeURIComponent(attemptId)+'/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
+    if(!r.ok){ throw new Error(await hostErrorMessage(r)); }
+    j=await r.json().catch(()=>({}));
+  }catch(e){
+    startingExam=false;
+    const msg=sanitizeHostMessage(e);
+    checkGate(); /* restores the Start button; it also rewrites gateMsg, so the host's message is set after it (and mirrored in the gate banner so a later check cannot wipe it) */
+    $('gateMsg').textContent=msg;
+    $('resumeMsg').textContent=msg;
+    $('resumeMsg').classList.remove('hidden');
+    return;
+  }
+  startingExam=false;
+  const serverStartAt=j&&j.startedAt?new Date(j.startedAt).getTime():NaN;
+  // Idempotent on the host: re-starting an active attempt returns the
+  // ORIGINAL startedAt, so a refresh after start keeps the same clock.
+  startAt=isFinite(serverStartAt)?serverStartAt:(window.__resumeStartAt||Date.now());
+  if(j&&typeof j.extraMinutes==='number'){ extraMinutes=j.extraMinutes; baseExtra=j.extraMinutes; }
+  attemptStatus='active'; examStarted=true;
+  if(assessment.timingMode==='deadline'&&assessment.deadline){ endAt=new Date(assessment.deadline).getTime(); }
+  else if(window.__resumed&&window.__resumeEndAt&&window.__resumeStartAt===startAt){ endAt=window.__resumeEndAt; }
+  else { endAt=startAt+(assessment.minutes||60)*60000; }
+  examActive=true; try{ attempt.id=attemptId; }catch(e){}
+  try{ const sess=JSON.parse(localStorage.getItem('sep_session')||'null'); if(sess){ sess.status='active'; sess.startedAt=new Date(startAt).toISOString(); localStorage.setItem('sep_session',JSON.stringify(sess)); } }catch(e){}
+  localStorage.setItem('sep_timing',JSON.stringify({startAt,endAt,code:assessment.code}));
+  $('gateView').classList.add('hidden'); $('examView').classList.remove('hidden'); $('timer').classList.remove('hidden'); renderExam(); startTimers(); logEv('start',''); saveLocal(); saveHost();
+};
 
 // EXAM RENDER
 function renderExam(){
@@ -333,11 +422,11 @@ function compatCheck(){
 
 // SAVE / RESILIENCE
 function payload(status){ return {token,answers,blocks,log:logs,snaps,status:status||'in-progress',code:assessment?assessment.code:'',savedAt:new Date().toISOString()}; }
-function saveLocal(){ try{ localStorage.setItem('sep_local_save',JSON.stringify({attemptId,assessment,answers,blocks,logs,startAt,endAt,extraMinutes})); if(!submitted) setSave('Saved on this device • '+new Date().toLocaleTimeString()); }catch(e){} }
-async function saveHost(){ if(!attemptId||submitted) return; try{ const r=await fetch('/api/attempts/'+attemptId+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())}); if(r.ok) setSave('Saved to host • '+new Date().toLocaleTimeString()); else throw 0; }catch(e){ setSave('Host not reachable — saving on this device, will send when it returns'); } }
+function saveLocal(){ try{ localStorage.setItem('sep_local_save',JSON.stringify({attemptId,assessment,answers,blocks,logs,startAt,endAt,extraMinutes,status:examStarted?'active':(attemptId?'joined':null),startedAt:startAt?new Date(startAt).toISOString():null,submitted:!!submitted})); if(!submitted) setSave('Saved on this device • '+new Date().toLocaleTimeString()); }catch(e){} }
+async function saveHost(){ if(!attemptId||submitted||!examStarted) return; try{ const r=await fetch('/api/attempts/'+attemptId+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())}); if(r.ok) setSave('Saved to host • '+new Date().toLocaleTimeString()); else throw 0; }catch(e){ setSave('Host not reachable — saving on this device, will send when it returns'); } }
 function startTimers(){ setInterval(()=>{ const left=endAt+extraMinutes*60000-Date.now(); if(left<=0){ if(!submitFailed&&!submitting) finish('finished'); $('timer').textContent='00:00'; return; } const m=Math.floor(left/60000),s=Math.floor(left%60000/1000); $('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); },1000);
  setInterval(saveHost,20000); setInterval(saveLocal,5000);
- setInterval(async()=>{ if(!attemptId) return; try{ const r=await fetch(`/api/student/attempt-state?attemptId=${attemptId}&token=${encodeURIComponent(token)}`); if(!r.ok){ await hostErrorMessage(r).catch(()=>HOST_ERROR_FALLBACK); return; } const j=await r.json().catch(()=>null); if(!j) return; if(typeof j.extraMinutes==='number'&&j.extraMinutes>baseExtra){ const added=j.extraMinutes-baseExtra; baseExtra=j.extraMinutes; extraMinutes=j.extraMinutes; $('extraMsg').classList.remove('hidden'); $('extraMsg').textContent=`Your teacher added ${added} minutes.`; logEv('extra-time',String(added)); } if(j.status&&j.status!=='active'&&j.status!=='in-progress'){ /* host ended */ } }catch(e){} },30000); }
+ setInterval(async()=>{ if(!attemptId) return; try{ const r=await fetch(`/api/student/attempt-state?attemptId=${attemptId}&token=${encodeURIComponent(token)}`); if(!r.ok){ await hostErrorMessage(r).catch(()=>HOST_ERROR_FALLBACK); return; } const j=await r.json().catch(()=>null); if(!j) return; if(typeof j.extraMinutes==='number'&&j.extraMinutes>baseExtra){ const added=j.extraMinutes-baseExtra; baseExtra=j.extraMinutes; extraMinutes=j.extraMinutes; $('extraMsg').classList.remove('hidden'); $('extraMsg').textContent=`Your teacher added ${added} minutes.`; logEv('extra-time',String(added)); } /* Keep the clock anchored to the host's startedAt. Deadline mode is a fixed wall-clock deadline and never moves; fixed-minutes mode re-derives the end from startedAt so extra time and the start anchor stay consistent. */ if(j.startedAt){ const hostStart=new Date(j.startedAt).getTime(); if(isFinite(hostStart)&&hostStart!==startAt){ startAt=hostStart; if(!(assessment&&assessment.timingMode==='deadline')){ endAt=startAt+(assessment?(assessment.minutes||60):60)*60000; } try{ localStorage.setItem('sep_timing',JSON.stringify({startAt,endAt,code:assessment?assessment.code:''})); }catch(e){} saveLocal(); } } if(j.status&&j.status!=='active'&&j.status!=='in-progress'){ /* host ended */ } }catch(e){} },30000); }
 window.addEventListener('online',()=>{ setSave('Back online — sending saved work…'); saveHost(); tryResendPending(); });
 
 // LOCK
@@ -384,6 +473,7 @@ async function finish(status){
     if(!r.ok) throw new Error(await hostErrorMessage(r));
     submitted=true; setSubmitStage('Done');
     localStorage.removeItem('sep_pending_submit');
+    try{ localStorage.removeItem('sep_session'); localStorage.removeItem('sep_local_save'); localStorage.removeItem('sep_timing'); }catch(_){}
     $('examView').classList.add('hidden'); $('lockView').classList.add('hidden'); $('doneView').classList.remove('hidden'); $('doneTitle').textContent=status==='quit'?'Exam ended':'Submitted'; $('doneText').textContent='Your work was sent to your teacher. You cannot rejoin this exam with the same roll number.'; setSave('Submitted to host');
     if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   }catch(e){
@@ -403,8 +493,9 @@ async function finish(status){
 $('downloadBtn').onclick=downloadSubmission;
 if($('downloadBtn2')) $('downloadBtn2').onclick=downloadSubmission;
 
-// Restore local save notice
-try{ const s=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(s&&s.answers){ /* keep for resilience; join still required by host */ } }catch(e){}
+// Restore after refresh is handled above: a joined (not started) attempt
+// returns straight to the system check; a started attempt is offered
+// through "Continue your exam" with the host's original startedAt.
 </script>
 
 <script>
