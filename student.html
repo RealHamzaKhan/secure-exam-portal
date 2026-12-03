@@ -110,8 +110,56 @@ function setSave(s){ $('saveStatus').textContent=s; }
 function codeFromUrl(){ var q=(qs.get('code')||'').toUpperCase(); if(q) return q; var m=location.pathname.match(/\/join\/([A-Za-z0-9_-]+)/); return m?decodeURIComponent(m[1]).toUpperCase():''; }
 if(codeFromUrl()){ $('stuCode').value=codeFromUrl(); $('codeWrap').classList.add('hidden'); }
 
+// Host error handling — never show raw JSON to a student.
+// If the host replies with JSON like {"error":"..."} we show only the
+// error text. If the body is not JSON (or has no usable error field)
+// we show one plain fallback line.
+const HOST_ERROR_FALLBACK='The host returned an error. Ask your teacher to check the host.';
+function sanitizeHostMessage(input){
+  if(input==null) return HOST_ERROR_FALLBACK;
+  if(typeof input==='object' && !(input instanceof Error)){
+    if(typeof input.error==='string' && input.error.trim()) return input.error.trim();
+    if(typeof input.message==='string' && input.message.trim()) return sanitizeHostMessage(input.message);
+    return HOST_ERROR_FALLBACK;
+  }
+  var msg='';
+  if(typeof input==='string') msg=input.trim();
+  else if(input instanceof Error) msg=(input.message||'').trim();
+  else msg=String(input).trim();
+  if(!msg) return HOST_ERROR_FALLBACK;
+  if(input instanceof Error && (input.name==='SyntaxError' || input.name==='TypeError')) return HOST_ERROR_FALLBACK;
+  if(/failed to fetch|networkerror|load failed/i.test(msg)) return HOST_ERROR_FALLBACK;
+  if(msg.charAt(0)==='{' || msg.charAt(0)==='['){
+    try{ var parsed=JSON.parse(msg); if(parsed && typeof parsed.error==='string' && parsed.error.trim()) return parsed.error.trim(); if(parsed && typeof parsed.message==='string' && parsed.message.trim()) return parsed.message.trim(); }catch(_){}
+    return HOST_ERROR_FALLBACK;
+  }
+  if(/\{\s*"(error|message)"\s*:/.test(msg)){
+    try{ var s=msg.indexOf('{'); var j2=JSON.parse(msg.slice(s)); if(j2 && typeof j2.error==='string' && j2.error.trim()) return j2.error.trim(); if(j2 && typeof j2.message==='string' && j2.message.trim()) return j2.message.trim(); }catch(_){}
+    return HOST_ERROR_FALLBACK;
+  }
+  if(/unexpected token|unexpected end of json|is not valid json|json\.parse/i.test(msg)) return HOST_ERROR_FALLBACK;
+  return msg;
+}
+async function hostErrorMessage(resp){
+  try{
+    var text=await resp.text();
+    if(!text || !text.trim()) return HOST_ERROR_FALLBACK;
+    try{
+      var j=JSON.parse(text);
+      if(j && typeof j.error==='string' && j.error.trim()) return j.error.trim();
+      if(j && typeof j.message==='string' && j.message.trim()) return j.message.trim();
+      return HOST_ERROR_FALLBACK;
+    }catch(_){ return HOST_ERROR_FALLBACK; }
+  }catch(_){ return HOST_ERROR_FALLBACK; }
+}
+function showJoinError(msg){
+  var el=$('joinError'); if(!el) return;
+  el.textContent=sanitizeHostMessage(msg);
+  el.classList.remove('hidden');
+}
+
 // Health
-fetch('/api/health').then(r=>r.json()).then(j=>{ $('hostStatus').textContent=j.host?'Connected to exam host.':'Host replied, but not as exam host.'; }).catch(()=>{ $('hostStatus').textContent='Host not reachable right now. You can still join when it returns.'; const saved=localStorage.getItem('sep_pending_submit')||localStorage.getItem('sep_local_save'); const extra=document.createElement('p'); extra.className='small'; extra.textContent=saved?'Saved work found on this device. It will send itself when the host returns — see the notice at the top of this page.':'No saved work on this device.'; $('hostStatus').after(extra); setSave('Host not reachable — saving on this device'); tryResendPending(); });
+fetch('/api/health').then(async r=>{ if(!r.ok){ throw new Error(await hostErrorMessage(r)); } return r.json().catch(()=>{ throw new Error(HOST_ERROR_FALLBACK); }); }).then(j=>{ $('hostStatus').textContent=j.host?'Connected to exam host.':'Host replied, but not as exam host.'; }).catch(()=>{ $('hostStatus').textContent='Host not reachable right now. You can still join when it returns.'; const saved=localStorage.getItem('sep_pending_submit')||localStorage.getItem('sep_local_save'); const extra=document.createElement('p'); extra.className='small'; extra.textContent=saved?'Saved work found on this device. It will send itself when the host returns — see the notice at the top of this page.':'No saved work on this device.'; $('hostStatus').after(extra); setSave('Host not reachable — saving on this device'); tryResendPending(); });
 
 // Pending submission resend on load
 async function tryResendPending(){
@@ -128,22 +176,23 @@ $('joinBtn').onclick=async()=>{
   $('joinError').classList.add('hidden');
   if(!name||!roll||!code){ $('joinError').textContent='Please fill name, roll number, and assessment code.'; $('joinError').classList.remove('hidden'); return; }
   try{
-    const ar=await fetch('/api/student/assessment?code='+encodeURIComponent(code)); if(!ar.ok){ const t=await ar.text(); throw new Error(t||'Assessment not found. Check the code.'); } assessment=await ar.json();
+    const ar=await fetch('/api/student/assessment?code='+encodeURIComponent(code)); if(!ar.ok){ throw new Error(await hostErrorMessage(ar)); } assessment=await ar.json().catch(()=>{ throw new Error(HOST_ERROR_FALLBACK); });
     const r=await fetch('/api/attempts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name,roll})});
-    const j=await r.json().catch(()=>({})); if(!r.ok){ const hostMsg=j.error||j.message||'Could not join. Check your details.'; if(/already active/i.test(hostMsg)&&!localStorage.getItem('sep_session')){ $('joinError').innerHTML=''; $('joinError').textContent='Your exam is still open on your other device. Ask your teacher to press Allow resume, then try again. Host said: '+hostMsg; } else { $('joinError').textContent=hostMsg; } $('joinError').classList.remove('hidden'); return; }
+    if(!r.ok){ const hostMsg=await hostErrorMessage(r); if(/already active/i.test(hostMsg)&&!localStorage.getItem('sep_session')){ $('joinError').textContent='Your exam is still open on your other device. Ask your teacher to press Allow resume, then try again. Host said: '+sanitizeHostMessage(hostMsg); } else { $('joinError').textContent=sanitizeHostMessage(hostMsg); } $('joinError').classList.remove('hidden'); return; }
+    const j=await r.json().catch(()=>({}));
     attemptId=j.attemptId; token=j.token;
     if(assessment.timingMode==='deadline'&&assessment.deadline&&Date.now()>new Date(assessment.deadline).getTime()){ $('joinError').textContent='The deadline for this exam has passed.'; $('joinError').classList.remove('hidden'); return; }
     localStorage.setItem('sep_session',JSON.stringify({attemptId,token,code,name,roll}));
     if(j.resumed){ if(j.answers) answers=j.answers; if(j.blocks) blocks=j.blocks; if(j.log) logs=j.log; if(typeof j.extraMinutes==='number'){ extraMinutes=j.extraMinutes; baseExtra=j.extraMinutes; } window.__resumeStartAt=j.startedAt?new Date(j.startedAt).getTime():null; window.__resumed=true; $('resumeMsg').textContent='Welcome back. Your saved work is restored.'; $('resumeMsg').classList.remove('hidden'); logEv('resume-approved',''); }
     $('joinView').classList.add('hidden'); $('gateView').classList.remove('hidden'); compatCheck();
-  }catch(e){ $('joinError').textContent=e.message; $('joinError').classList.remove('hidden'); }
+  }catch(e){ showJoinError(e); }
 };
 
 // SAME-DEVICE RESUME
 (function(){ try{ const sess=JSON.parse(localStorage.getItem('sep_session')||'null'); const loc=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(sess&&sess.attemptId&&sess.token&&loc&&loc.startAt&&!loc.submitted){ $('resumeWrap').classList.remove('hidden'); if(sess.code&&!$('stuCode').value){ $('stuCode').value=sess.code; } } }catch(e){} })();
 $('resumeExamBtn').onclick=async()=>{
   const sess=JSON.parse(localStorage.getItem('sep_session')||'null'); const loc=JSON.parse(localStorage.getItem('sep_local_save')||'null'); if(!sess||!loc) return;
-  try{ const r=await fetch('/api/student/attempt-state?attemptId='+encodeURIComponent(sess.attemptId)+'&token='+encodeURIComponent(sess.token)); const j=r.ok?await r.json():null;
+  try{ const r=await fetch('/api/student/attempt-state?attemptId='+encodeURIComponent(sess.attemptId)+'&token='+encodeURIComponent(sess.token)); if(!r.ok){ await hostErrorMessage(r).catch(()=>HOST_ERROR_FALLBACK); } const j=r.ok?await r.json().catch(()=>null):null;
     if(j&&(j.status==='finished'||j.status==='quit'||j.status==='submitted'||j.status==='ended')){ localStorage.removeItem('sep_session'); localStorage.removeItem('sep_local_save'); $('resumeWrap').classList.add('hidden'); $('joinError').textContent='That exam is already finished, so there is nothing to continue.'; $('joinError').classList.remove('hidden'); return; }
   }catch(e){ /* host unreachable: local copy still lets the student re-enter the gate; host decides on save */ }
   attemptId=sess.attemptId; token=sess.token; assessment=loc.assessment; answers=loc.answers||{}; blocks=loc.blocks||[]; logs=loc.logs||[]; extraMinutes=loc.extraMinutes||0; baseExtra=extraMinutes; window.__resumeStartAt=loc.startAt; window.__resumeEndAt=loc.endAt; window.__resumed=true;
@@ -247,7 +296,7 @@ function saveLocal(){ try{ localStorage.setItem('sep_local_save',JSON.stringify(
 async function saveHost(){ if(!attemptId||submitted) return; try{ const r=await fetch('/api/attempts/'+attemptId+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())}); if(r.ok) setSave('Saved to host • '+new Date().toLocaleTimeString()); else throw 0; }catch(e){ setSave('Host not reachable — saving on this device, will send when it returns'); } }
 function startTimers(){ setInterval(()=>{ const left=endAt+extraMinutes*60000-Date.now(); if(left<=0){ finish('finished'); return; } const m=Math.floor(left/60000),s=Math.floor(left%60000/1000); $('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); },1000);
  setInterval(saveHost,20000); setInterval(saveLocal,5000);
- setInterval(async()=>{ if(!attemptId) return; try{ const r=await fetch(`/api/student/attempt-state?attemptId=${attemptId}&token=${encodeURIComponent(token)}`); if(!r.ok) return; const j=await r.json(); if(typeof j.extraMinutes==='number'&&j.extraMinutes>baseExtra){ const added=j.extraMinutes-baseExtra; baseExtra=j.extraMinutes; extraMinutes=j.extraMinutes; $('extraMsg').classList.remove('hidden'); $('extraMsg').textContent=`Your teacher added ${added} minutes.`; logEv('extra-time',String(added)); } if(j.status&&j.status!=='active'&&j.status!=='in-progress'){ /* host ended */ } }catch(e){} },30000); }
+ setInterval(async()=>{ if(!attemptId) return; try{ const r=await fetch(`/api/student/attempt-state?attemptId=${attemptId}&token=${encodeURIComponent(token)}`); if(!r.ok){ await hostErrorMessage(r).catch(()=>HOST_ERROR_FALLBACK); return; } const j=await r.json().catch(()=>null); if(!j) return; if(typeof j.extraMinutes==='number'&&j.extraMinutes>baseExtra){ const added=j.extraMinutes-baseExtra; baseExtra=j.extraMinutes; extraMinutes=j.extraMinutes; $('extraMsg').classList.remove('hidden'); $('extraMsg').textContent=`Your teacher added ${added} minutes.`; logEv('extra-time',String(added)); } if(j.status&&j.status!=='active'&&j.status!=='in-progress'){ /* host ended */ } }catch(e){} },30000); }
 window.addEventListener('online',()=>{ setSave('Back online — sending saved work…'); saveHost(); tryResendPending(); });
 
 // LOCK
